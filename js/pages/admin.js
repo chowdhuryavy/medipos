@@ -1,6 +1,6 @@
 import { onSubmit, onAction, onDelegated, withBusy, APP_FONTS, reloadKeepingPage } from "../core.js";
 import { VERSION } from "../version.js";
-import { checkForUpdate } from "../updates.js";
+import { waitForLiveVersion } from "../updates.js";
 
 import {
   auth, db, initializeApp, deleteApp, getAuth, createUserWithEmailAndPassword, signOut,
@@ -276,6 +276,7 @@ const FIELDS = [
   ]],
   ["Numbering", [
     ["invoicePrefix", "Invoice prefix", "text"],
+    ["invoiceStart", "Starting check number (the next check uses this number if it is higher than the last one used)", "number"],
     ["purchasePrefix", "Purchase prefix", "text"],
   ]],
   ["Password reset", [
@@ -316,7 +317,7 @@ async function viewVersions(body) {
           <small>${esc(fmtDateTime(d.created))}</small>
           <small>${esc(d.commit)}</small>
         </div>
-        ${live ? "" : `<button type="button" class="btn ghost sm" data-go="${esc(d.id)}" data-ver="${esc(d.version ? "version " + d.version : "this release")}">${icon("sync")}<span>Go back</span></button>`}
+        ${live ? "" : `<button type="button" class="btn ghost sm" data-go="${esc(d.id)}" data-version="${esc(d.version || "")}" data-ver="${esc(d.version ? "version " + d.version : "this release")}">${icon("sync")}<span>Go back</span></button>`}
       </article>`;
   }).join("") : `<p class="muted">No earlier releases found.</p>`;
 
@@ -327,8 +328,9 @@ async function viewVersions(body) {
     if (!ok) return;
     try {
       await post("/api/admin/app", { action: "rollback", deploymentId: b.dataset.go }, { secure: true });
-      toast("Done. A banner will ask everyone to reload.", "success");
-      setTimeout(checkForUpdate, 4000);
+      toast("Switching to that version. This page will refresh by itself.", "success");
+      await waitForLiveVersion(b.dataset.version);
+      location.reload();
     } catch (err) {
       toast(err.message, "error");
     }

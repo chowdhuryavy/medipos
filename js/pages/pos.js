@@ -1,6 +1,7 @@
 import { reserveJv, writeVoucher, postWithVoucher } from "../journal.js";
 import { db, collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, query, where, orderBy, limit, runTransaction, serverTimestamp, increment } from "../firebase.js";
 import { post } from "../api.js";
+import { billTab } from "./bills.js";
 import { onAction, onSubmit, isPostable } from "../core.js";
 import { printReceipt } from "../print.js";
 import {
@@ -80,9 +81,9 @@ export async function render(el) {
         <div class="search-row">
         <div class="search-bar">${icon("search")}<input id="p-search" type="search" inputmode="search" placeholder="Search name or SKU, or scan barcode" autocomplete="off" /><button type="button" class="btn ghost sm scan-btn" data-scan-into="#p-search" data-scan-enter aria-label="Scan barcode" title="Scan barcode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M11 8v8M15 8v8"/></svg></button></div>
         <div class="bill-actions">
-          <button class="btn ghost sm" id="p-hold" title="Keep this bill open to finish later (F8)">${icon("pause")}<span>Open bill</span></button>
-          <button class="btn ghost sm" id="p-held" title="Open bills, closed bills and voids">${icon("refresh")}<span>Bills</span></button>
-          <button class="btn ghost sm" id="p-clear" title="Void this bill with a reason">${icon("x")}<span>Void bill</span></button>
+          <button class="btn ghost sm" id="p-openbills" title="Open bills: finish or void a kept bill">${icon("pause")}<span>Open bills</span></button>
+          <button class="btn ghost sm" id="p-closedbills" title="Closed bills: charged sales and reprints">${icon("accounting")}<span>Closed bills</span></button>
+          <button class="btn ghost sm" id="p-voidbills" title="Void: every voided bill, item or sale">${icon("x")}<span>Void</span></button>
         </div>
         </div>
         ${settings.posServiceButtons ? `<div class="service-bar" role="group" aria-label="Services">
@@ -124,6 +125,8 @@ export async function render(el) {
       <aside class="card pos-bill" id="p-bill">
         <header class="card-head"><h3>${icon("cart")} Current bill</h3><span class="badge" id="p-count">0 items</span></header>
         <p class="bill-meta muted small">${esc(session.name || "")} · ${esc(todayISO())}</p>
+        <span hidden><button type="button" id="p-hold"></button><button type="button" id="p-held"></button></span>
+        <div class="bill-controls"><button type="button" class="btn ghost sm" id="p-clear">Void check</button></div>
         <div class="bill-body">
         <label>Customer
           <select id="p-customer">
@@ -418,16 +421,16 @@ export async function render(el) {
     if (!(due > 0)) return;
     const notes = [20, 50, 100, 200, 500, 1000, 2000].filter((n) => n > due).slice(0, 3);
     openModal("Cash received", `
-      <form id="cash-form" class="item-adjust">
-        <p class="muted small">Total to collect <strong>${money(due)}</strong></p>
-        <label>Amount given by customer
+      <form id="cash-form" class="cash-form">
+        <div class="cf-due"><span>Total to collect</span><strong>${money(due)}</strong></div>
+        <label class="cf-field"><span>Amount given by customer</span>
           <input id="cash-amt" type="number" inputmode="decimal" min="0" step="0.01" value="${due}" required />
         </label>
-        <div class="quick-cash cash-quick">
+        <div class="cf-quick">
           <button type="button" class="quick-btn exact" data-amt="${due}">Exact ${money(due)}</button>
           ${notes.map((n) => `<button type="button" class="quick-btn" data-amt="${n}">${money(n)}</button>`).join("")}
         </div>
-        <p id="cash-msg" class="muted small" aria-live="polite"></p>
+        <p id="cash-msg" class="cf-change" aria-live="polite"></p>
         <div class="form-actions">
           <button type="button" class="btn ghost" data-cancel>Cancel</button>
           <button type="submit" class="btn primary">Confirm</button>
@@ -454,7 +457,7 @@ export async function render(el) {
           paintBill();
         });
         setTimeout(() => input.focus(), 30);
-      }, { center: true });
+      }, { dialog: true });
   }
   $("#p-tiles").addEventListener("click", (e) => {
     const b = e.target.closest("[data-pay]");
@@ -1021,10 +1024,20 @@ export async function render(el) {
   $("#p-pay").addEventListener("change", () => { st.pay = $("#p-pay").value; paintBill(); });
   $("#p-tender").addEventListener("input", paintBill);
   $("#p-hold").addEventListener("click", hold);
-  $("#p-held").addEventListener("click", async () => {
-    try { if (st.cart.size) await saveOpenBill(); } catch (err) { return toast(err.message, "error"); }
-    location.hash = "#/bills";
-  });
+  // Retrieve Bill: the open bills, as a dialog on this screen.
+  $("#p-held").addEventListener("click", () => openBillsModal("open"));
+  $("#p-openbills").addEventListener("click", () => openBillsModal("open"));
+  $("#p-closedbills").addEventListener("click", () => openBillsModal("closed"));
+  $("#p-voidbills").addEventListener("click", () => openBillsModal("void"));
+  function openBillsModal(key) {
+    const titles = { open: "Open bills", closed: "Closed bills", void: "Void" };
+    openModal(titles[key], `<div class="bills-modal"></div>`, (mb, close) => {
+      billTab(key)(mb.querySelector(".bills-modal"), {
+        close,
+        resume: async (id) => { close(); await resumeBill(id); },
+      });
+    }, { dialog: true });
+  }
   $("#p-clear").addEventListener("click", voidBill);
   onAction($("#p-charge"), charge);
   $("#p-totals").addEventListener("click", (e) => {
@@ -1216,7 +1229,8 @@ async function completeSale({ lines, billDisc = null, method, customer, tendered
     const counter = await tx.get(counterRef);
     const payAcc = await tx.get(doc(db, "accounts", method.account));
     if (payAcc.exists() && !isPostable(payAcc.data())) throw new Error(`The payment account for ${method.label} is ${payAcc.data().status}. Make it active in Chart of accounts first.`);
-    const seq = ((counter.exists() && counter.data().sale) || 0) + 1;
+    // The next check number: after the last one used, or the starting number the administrator set, whichever is higher.
+    const seq = Math.max(((counter.exists() && counter.data().sale) || 0) + 1, Math.max(1, Math.floor(Number(settings.invoiceStart)) || 1));
 
     const priced = [];
     const used = {};

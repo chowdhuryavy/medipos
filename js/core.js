@@ -351,7 +351,10 @@ export function openModal(title, html, onMount, opts = {}) {
     }
   }
   host.querySelector("[data-close]").addEventListener("click", close);
-  backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); });
+  // Close only when the press also started on the backdrop: a text selection dragged out of the form must not close it.
+  let pressedOnBackdrop = false;
+  backdrop.addEventListener("pointerdown", (e) => { pressedOnBackdrop = e.target === backdrop; });
+  backdrop.addEventListener("click", (e) => { if (e.target === backdrop && pressedOnBackdrop) close(); });
   onMount?.(host.querySelector(".modal-body"), close);
   return close;
 }

@@ -2546,3 +2546,41 @@ html[data-theme="light"] .pos-actionbar .act-tile:hover { border-color: var(--br
 
 /* Scan button icon: drawn as a line icon in the current colour (it was invisible) */
 .scan-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Loading screen in dark theme: the same gradient as the sidebar */
+html[data-theme="dark"] .splash {
+  background:
+    radial-gradient(120% 60% at 0% 0%, rgba(45, 212, 191, .28), transparent 60%),
+    radial-gradient(90% 50% at 100% 100%, rgba(20, 184, 166, .22), transparent 60%),
+    linear-gradient(175deg, #0d5f58 0%, #0a4a46 55%, #072f2d 100%);
+}
+html[data-theme="dark"] .splash .splash-name { color: #fff; }
+html[data-theme="dark"] .splash .splash-sub, html[data-theme="dark"] .splash .splash-msg { color: #cdeee9; }
+
+/* Bills: date filter and search above each list */
+.bills-filter { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 10px 0 14px; }
+.bills-filter label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.bills-filter input { min-height: 38px; }
+.bills-filter .bf-search { flex: 1 1 220px; min-width: 0; }
+.bills-filter .bf-search input { width: 100%; box-sizing: border-box; }
+.bills-filter .bf-count { margin-left: auto; align-self: center; }
+.modal-backdrop.modal-dialog .modal:has(.bills-modal) { width: min(960px, 100%); }
+.pos-bill .bill-controls { display: flex; justify-content: flex-end; }
+
+/* List view: one full-width row per product. The ID rule for the desktop grid (#p-grid) outranks the class rule, so the list needs the same ID level. */
+#p-grid.is-list { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+#p-grid.is-list .product-card { width: 100%; min-width: 0; min-height: 0; }
+
+/* Cash received dialog: a payment form with a visible title, the total, the amount and quick amounts */
+.cash-form { display: grid; gap: 14px; text-align: left; width: min(420px, 100%); }
+.cash-form .cf-due { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); }
+.cash-form .cf-due span { color: var(--muted); font-weight: 600; font-size: 14px; }
+.cash-form .cf-due strong { font-size: 22px; color: var(--text); font-variant-numeric: tabular-nums; }
+.cash-form .cf-field { display: grid; gap: 6px; font-weight: 600; font-size: 14px; color: var(--text); }
+.cash-form .cf-field input { height: 56px; font-size: 22px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.cash-form .cf-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cash-form .cf-quick .quick-btn { justify-content: center; min-height: 44px; padding: 8px 10px; font-size: 14px; animation: none; }
+.cash-form .cf-quick .quick-btn.exact { grid-column: 1 / -1; background: var(--brand); border-color: var(--brand); color: #fff; }
+.cash-form .cf-change { margin: 0; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--text); font-weight: 700; font-size: 16px; }
+.cash-form .cf-change:empty { display: none; }
+.cash-form .form-actions { grid-template-columns: 1fr 1fr; }

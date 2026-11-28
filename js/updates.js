@@ -10,6 +10,28 @@ async function liveVersion() {
   return (((await res.text()).match(/VERSION = "([^"]+)"/)) || [])[1] || "";
 }
 
+/** True when version a is a higher release than b (compares 1.3.45 against 1.3.11 by number, not text). */
+function isNewer(a, b) {
+  const pa = String(a).split(".").map(Number), pb = String(b).split(".").map(Number);
+  for (let i = 0; i < 3; i++) {
+    const x = pa[i] || 0, y = pb[i] || 0;
+    if (x !== y) return x > y;
+  }
+  return false;
+}
+
+/** Waits until the server serves the given version (after an admin goes back to an earlier release). */
+export async function waitForLiveVersion(target, timeoutMs = 90000) {
+  if (!target) { await new Promise((r) => setTimeout(r, 15000)); return false; }
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    await new Promise((r) => setTimeout(r, 3000));
+    const live = await liveVersion().catch(() => "");
+    if (live === target) return true;
+  }
+  return false;
+}
+
 function showBanner(latest) {
   let bar = document.getElementById("update-banner");
   if (!bar) {
@@ -20,7 +42,9 @@ function showBanner(latest) {
     document.body.appendChild(bar);
   }
   bar.innerHTML = `
-    <div class="ub-text"><strong>New version ${esc(latest)} is ready</strong><small>You are on ${esc(VERSION)}. Save your work, then reload.</small></div>
+    <div class="ub-text">${isNewer(latest, VERSION)
+      ? `<strong>New version ${esc(latest)} is ready</strong><small>You are on ${esc(VERSION)}. Save your work, then reload.</small>`
+      : `<strong>Version ${esc(latest)} is now live</strong><small>You are on ${esc(VERSION)}. Save your work, then reload to switch.</small>`}</div>
     <button type="button" class="btn primary sm" id="ub-reload">Reload</button>`;
   bar.querySelector("#ub-reload").addEventListener("click", () => location.reload());
 }
