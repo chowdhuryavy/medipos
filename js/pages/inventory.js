@@ -214,20 +214,28 @@ function packRow(k = {}) {
 
 // Scales a picture so its longer side is at most max pixels, and returns it as a small JPEG data string.
 function shrinkImage(file, max) {
+  // The picture is read as a data: URL first. The Content Security Policy allows data: images, not blob: ones.
   return new Promise((resolve, reject) => {
-    const img = new Image();
-    const src = URL.createObjectURL(file);
-    img.onload = () => {
-      const r = Math.min(1, max / Math.max(img.width, img.height));
-      const c = document.createElement("canvas");
-      c.width = Math.max(1, Math.round(img.width * r));
-      c.height = Math.max(1, Math.round(img.height * r));
-      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(src);
-      resolve(c.toDataURL("image/jpeg", 0.82));
+    const fr = new FileReader();
+    fr.onerror = () => reject(new Error("unreadable"));
+    fr.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const r = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(img.width * r));
+        c.height = Math.max(1, Math.round(img.height * r));
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL("image/jpeg", 0.82));
+      };
+      img.onerror = () => {
+        // This browser cannot draw the format (for example HEIC): keep the file itself if it is small enough.
+        if (String(fr.result).length <= 700000) resolve(fr.result);
+        else reject(new Error("too-large"));
+      };
+      img.src = fr.result;
     };
-    img.onerror = () => { URL.revokeObjectURL(src); reject(new Error("bad image")); };
-    img.src = src;
+    fr.readAsDataURL(file);
   });
 }
 
@@ -248,9 +256,10 @@ function productForm(p = {}) {
         <div class="photo-row">
           <span class="photo-preview" id="pf-photo">${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="" />` : `<small class="muted">No photo</small>`}</span>
           <div class="photo-tools">
-            <input type="file" id="pf-file" accept="image/*" />
-            <p class="muted small">Optional. Resized automatically and shown on the Sell screen.</p>
+            <label class="btn ghost sm photo-pick">Choose photo<input type="file" id="pf-file" accept="image/*" style="position:absolute;opacity:0;width:1px;height:1px;pointer-events:none" /></label>
+            <p class="muted small">Any picture file. It is resized and shown on the Sell screen.</p>
             <button type="button" class="btn ghost sm" id="pf-clear">Remove photo</button>
+            <p class="photo-note" id="pf-note" hidden></p>
           </div>
         </div>
         <input type="hidden" name="imageUrl" id="pf-url" value="${esc(p.imageUrl || "")}" />
@@ -291,17 +300,28 @@ export function openProduct(p, reload) {
       rowsEl.insertAdjacentHTML("beforeend", packRow({ name: b.dataset.preset, size: PRESETS[b.dataset.preset] }));
     }));
     body.querySelector("[data-add-pack]").addEventListener("click", () => rowsEl.insertAdjacentHTML("beforeend", packRow({})));
-    // Photo: resized in the browser to 240 px and saved with the product as a small image string.
+    // Photo: resized in the browser (any picture type), shown as a preview, and saved with the product.
     const fileIn = body.querySelector("#pf-file");
-    const setPhoto = (url) => {
+    const note = body.querySelector("#pf-note");
+    const setPhoto = (url, msg = "") => {
       body.querySelector("#pf-url").value = url;
-      body.querySelector("#pf-photo").innerHTML = url ? `<img src="${esc(url)}" alt="" />` : `<small class="muted">No photo</small>`;
+      const box = body.querySelector("#pf-photo");
+      box.innerHTML = url ? `<img src="${esc(url)}" alt="" />` : `<small class="muted">No photo</small>`;
+      const im = box.querySelector("img");
+      if (im) im.addEventListener("error", () => { box.innerHTML = `<small class="muted">Saved, but this browser cannot show a preview of this format</small>`; });
+      note.hidden = !msg;
+      note.textContent = msg;
     };
     fileIn.addEventListener("change", async () => {
       const f = fileIn.files?.[0];
       if (!f) return;
-      if (f.size > 8 * 1024 * 1024) return toast("Choose a photo under 8 MB", "error");
-      try { setPhoto(await shrinkImage(f, 240)); } catch { toast("That file is not a photo this browser can read", "error"); }
+      if (f.size > 15 * 1024 * 1024) return setPhoto(body.querySelector("#pf-url").value, "Choose a picture under 15 MB.");
+      try {
+        setPhoto(await shrinkImage(f, 240));
+      } catch (err) {
+        fileIn.value = "";
+        setPhoto(body.querySelector("#pf-url").value, err.message === "too-large" ? "That picture is too large to save. Choose a smaller one." : "This file could not be read as a picture. Try another file.");
+      }
     });
     body.querySelector("#pf-clear").addEventListener("click", () => { fileIn.value = ""; setPhoto(""); });
     rowsEl.addEventListener("click", (e) => {
@@ -352,6 +372,7 @@ export function openProduct(p, reload) {
         stub: false,
         updatedAt: serverTimestamp(),
       };
+      if (data.imageUrl.length > 900000) return toast("This photo is too large to save with the product. Choose a smaller one.", "error");
       // Opening stock (new products only) is received as a batch, so it needs its expiry date.
       const openingQty = p ? 0 : (parseInt(fd.get("openingQty"), 10) || 0);
       const openingExpiry = String(fd.get("openingExpiry") || "");

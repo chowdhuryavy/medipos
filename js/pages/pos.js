@@ -77,7 +77,14 @@ export async function render(el) {
   el.innerHTML = `
     <div class="pos">
       <section class="card pos-catalog">
+        <div class="search-row">
         <div class="search-bar">${icon("search")}<input id="p-search" type="search" inputmode="search" placeholder="Search name or SKU, or scan barcode" autocomplete="off" /><button type="button" class="btn ghost sm scan-btn" data-scan-into="#p-search" data-scan-enter aria-label="Scan barcode" title="Scan barcode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M11 8v8M15 8v8"/></svg></button></div>
+        <div class="bill-actions">
+          <button class="btn ghost sm" id="p-hold" title="Keep this bill open to finish later (F8)">${icon("pause")}<span>Open bill</span></button>
+          <button class="btn ghost sm" id="p-held" title="Open bills, closed bills and voids">${icon("refresh")}<span>Bills</span></button>
+          <button class="btn ghost sm" id="p-clear" title="Void this bill with a reason">${icon("x")}<span>Void bill</span></button>
+        </div>
+        </div>
         ${settings.posServiceButtons ? `<div class="service-bar" role="group" aria-label="Services">
           <button class="svc-btn" data-svc="recharge">${icon("plus")}<span>Mobile recharge</span></button>
           <button class="svc-btn" data-svc="cashin">${icon("plus")}<span>Wallet cash-in</span></button>
@@ -117,12 +124,6 @@ export async function render(el) {
       <aside class="card pos-bill" id="p-bill">
         <header class="card-head"><h3>${icon("cart")} Current bill</h3><span class="badge" id="p-count">0 items</span></header>
         <p class="bill-meta muted small">${esc(session.name || "")} · ${esc(todayISO())}</p>
-        <div class="bill-actions">
-          <button class="btn ghost sm" id="p-hold" title="Keep this bill open to finish later (F8)">${icon("pause")}<span>Open bill</span></button>
-          <button class="btn ghost sm" id="p-held" title="Open bills, closed bills and voids">${icon("refresh")}<span>Bills</span></button>
-          <button class="btn ghost sm" id="p-clear" title="Void this bill with a reason">${icon("x")}<span>Void bill</span></button>
-          <span class="kbd-hint">F2 search · F4 charge · F8 hold</span>
-        </div>
         <div class="bill-body">
         <label>Customer
           <select id="p-customer">
@@ -341,7 +342,7 @@ export async function render(el) {
     const extra = round2(lines.filter((l) => !isService(l)).reduce((s, l) => s + Math.max(0, l.price - l.listPrice) * l.qty, 0));
     $("#p-totals").innerHTML = `
       <div><span>Subtotal</span><span>${money(t.goods.subtotal)}</span></div>
-      <div><span>Discount</span><span>− ${money(t.goods.discount)}</span></div>
+      <div><span>Discount${st.billDisc ? ` <button type="button" class="link-btn" data-clear-bill>Remove</button>` : ""}</span><span>− ${money(t.goods.discount)}</span></div>
       ${extra > 0 ? `<div class="extra-row"><span>Price increase</span><span>+ ${money(extra)}</span></div>` : ""}
       <div><span>VAT</span><span>${money(t.goods.vat)}</span></div>
       ${t.fees > 0 ? `<div><span>Service fees</span><span>+ ${money(t.fees)}</span></div>` : ""}
@@ -945,7 +946,9 @@ export async function render(el) {
         <button type="button" class="dc-opt" data-dc="item"><span class="dc-ico">${DISC_ICON.item}</span><span><strong>Item discount</strong><small>Applies to one product you choose</small></span></button>
         <button type="button" class="dc-opt" data-dc="pct"><span class="dc-ico">${DISC_ICON.pct}</span><span><strong>Open % discount</strong><small>Type a percentage off the check</small></span></button>
         <button type="button" class="dc-opt" data-dc="amt"><span class="dc-ico">${DISC_ICON.amt}</span><span><strong>Open amount discount</strong><small>Type an amount off the check</small></span></button>
+        ${st.billDisc ? `<button type="button" class="dc-opt" data-dc="clear"><span class="dc-ico">${DISC_ICON.amt}</span><span><strong>Remove check discount</strong><small>${esc(st.billDisc.name || "Discount")} · ${esc(discountText(st.billDisc))}</small></span></button>` : ""}
       </div>`;
+    body.querySelector('[data-dc="clear"]')?.addEventListener("click", () => { st.billDisc = null; close(); paintBill(); paintGrid(); });
     const openCheck = (kind) => { close(); openCustomDiscount(kind, (d) => { st.billDisc = d; paintBill(); paintGrid(); }); };
     body.querySelector('[data-dc="pct"]').addEventListener("click", () => openCheck("pct"));
     body.querySelector('[data-dc="amt"]').addEventListener("click", () => openCheck("amt"));
@@ -977,7 +980,7 @@ export async function render(el) {
     };
     body.innerHTML = `
       <div class="dl-wrap">
-        <p class="muted small">${scope === "item" ? `For ${esc(line.name)}.` : "For the whole check."}</p>
+        ${scope === "item" ? `<div class="dl-item"><span class="bl-thumb">${byId[line.id]?.imageUrl ? `<img src="${esc(byId[line.id].imageUrl)}" alt="" />` : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3.5 20.5 13.5a3.5 3.5 0 0 1-5 5L5.5 8.5a3.5 3.5 0 0 1 5-5z"/><path d="m8 8 8 8"/></svg>`}</span><div><strong>${esc(line.name)}</strong><small>${line.qty} × ${money(line.price)} = ${money(line.price * line.qty)}${line.disc ? ` · now ${esc(line.disc.name || "Discount")} ${esc(discountText(line.disc))}` : ""}</small></div></div>` : `<p class="muted small">Applies to the whole check.</p>`}
         <div class="disc-list">${list.length
           ? list.map((d) => `<button type="button" class="disc-row ${current?.presetId === d.id ? "active" : ""}" data-preset="${esc(d.id)}"><strong>${esc(d.name)}</strong><span>${esc(discountText(d))}</span></button>`).join("")
           : `<p class="muted small">No ${scope === "item" ? "item" : "check"} discounts yet. The administrator creates them.</p>`}</div>
@@ -1024,6 +1027,12 @@ export async function render(el) {
   });
   $("#p-clear").addEventListener("click", voidBill);
   onAction($("#p-charge"), charge);
+  $("#p-totals").addEventListener("click", (e) => {
+    if (!e.target.closest("[data-clear-bill]")) return;
+    st.billDisc = null;
+    paintBill();
+    paintGrid();
+  });
   $("#p-mobile-btn").addEventListener("click", () => {
     $("#p-bill").scrollIntoView({ behavior: "smooth", block: "start" });
   });

@@ -2507,3 +2507,42 @@ html[data-theme="light"] .pos-actionbar .act-tile:hover { border-color: var(--br
 .cat-chips-wrap .sub-chips[hidden] { display: none !important; }
 .cat-chips-wrap .sub-chips .chip { font-size: 13px; padding: 6px 12px; min-height: 0; }
 .cat-chips-wrap .sub-chips .chip.active { border-color: var(--brand); color: var(--brand); }
+
+/* Catalogue: search bar, categories, sub groups and product cards fill the panel width */
+.pos-catalog > * { justify-self: stretch; width: 100%; box-sizing: border-box; min-width: 0; }
+.pos-catalog > .product-grid { display: grid; }
+
+/* Item discount dialog: the item from the check, shown at the top */
+.dl-item { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); margin-bottom: 12px; }
+.dl-item strong { display: block; font-size: 15px; }
+.dl-item small { color: var(--muted); font-size: 13px; }
+.dl-item .bl-thumb { flex: none; }
+
+/* Product form: even field widths, full-width inputs */
+#pf > label, #pf > .scan-field { min-width: 0; }
+#pf input, #pf select { width: 100%; box-sizing: border-box; min-width: 0; }
+#pf .scan-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+
+/* Product photo: a clear preview box, choose and remove beside it */
+.photo-box { border: 1px dashed var(--border); border-radius: 14px; padding: 12px 14px; margin: 0; }
+.photo-box legend { padding: 0 6px; font-size: 13px; color: var(--muted); }
+.photo-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 14px; align-items: center; }
+.photo-preview { width: 150px; height: 150px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); display: grid; place-items: center; overflow: hidden; text-align: center; padding: 8px; }
+.photo-preview img { width: 100%; height: 100%; object-fit: contain; }
+.photo-tools { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.photo-pick { position: relative; cursor: pointer; }
+.photo-note { margin: 0; color: var(--danger, #dc2626); font-size: 13px; }
+@media (max-width: 520px) { .photo-row { grid-template-columns: 1fr; } .photo-preview { width: 100%; height: 160px; } }
+
+/* Splash: version number readable on the light background */
+.splash .ac-ver { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+
+/* Sell screen: bill buttons sit beside the search bar on the top row */
+.search-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.search-row .search-bar { flex: 1 1 auto; min-width: 0; }
+.search-row .bill-actions { flex: none; flex-wrap: nowrap; gap: 6px; }
+.search-row .bill-actions .btn { white-space: nowrap; }
+@media (max-width: 900px) { .search-row { flex-wrap: wrap; } .search-row .bill-actions { flex-wrap: wrap; } }
+
+/* Scan button icon: drawn as a line icon in the current colour (it was invisible) */
+.scan-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
