@@ -2,28 +2,14 @@ import { reserveJv, writeVoucher, postWithVoucher } from "../journal.js";
 import { db, collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, query, where, orderBy, limit, runTransaction, serverTimestamp, increment } from "../firebase.js";
 import { post } from "../api.js";
 import { onAction, onSubmit, isPostable } from "../core.js";
-import { printReceipt, saleForPrint } from "../print.js";
+import { printReceipt } from "../print.js";
 import {
   session, settings, paymentMethod, money, esc, icon, toast, openModal, alertBox, todayISO, calcTotals,
-  buildJournal, allocateFEFO, audit, round2, ACCOUNTS, can, fmtDateTime,
+  buildJournal, allocateFEFO, audit, round2, ACCOUNTS, can,
 } from "../core.js";
 import { unitsOf, unitByKey, toPieces, unitOptions, baseName } from "../packs.js";
 import { notifyOnce, rolesWith } from "../notifications.js";
-import { openProduct } from "./inventory.js";
 import { SERVICE_TYPES, serviceProviders, serviceLine, serviceJournalLines, serviceBreakdown, floatKey, applyFloat, calcFee } from "../services.js";
-
-const GRID_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>';
-const QA_ICONS = {
-  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>',
-  hold: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>',
-  bills: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.5 9a9 9 0 0114.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0020.5 15"/></svg>',
-  discount: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M19 5L5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>',
-  cash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>',
-  card: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>',
-  other: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
-  charge: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>',
-};
-const LIST_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>';
 
 export async function render(el) {
   const [prodSnap, custSnap, batchSnap, floatSnap, shiftSnap, discSnap] = await Promise.all([
@@ -65,144 +51,86 @@ export async function render(el) {
   const allowChange = settings.allowPriceChange !== false;
 
   const st = {
-    cat: "All", sub: "", tab: "1", q: "", billDisc: null, discMode: null, showDisc: false, showPay: false,
+    cat: "All", sub: "", tab: "1", q: "", billDisc: null, discMode: "bill", showDisc: false, showPay: false,
     pay: methods.find((m) => !m.credit)?.key || methods[0]?.key || "cash",
     customerId: "",
-    split: null, // split payment rows: [{ key, amount }] when split payment is on
     cart: new Map(), // product lines: "productId|unitKey"; service lines: "svc|n"
     openId: null, // the open bill this cart was loaded from, if any
     svcSeq: 0,
   };
 
-  // Initials for the cashier chip and product monograms (hoisted so the template can use it).
-  function initialsFor(name) {
-    return String(name || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase();
-  }
   el.innerHTML = `
-    <div class="pv">
-      <header class="pv-top">
-        <div class="pv-search">
-          ${icon("search")}
-          <input id="p-search" type="search" inputmode="search" placeholder="Search name, SKU or barcode" autocomplete="off" aria-label="Search products" />
-          <button type="button" class="pv-scan scan-btn" data-scan-into="#p-search">Scan</button>
-          <kbd>F2</kbd>
-        </div>
-        <div class="pv-status">
-          <span class="pv-clock" id="p-clock"></span>
-          <span class="pv-cashier"><i>${esc(initialsFor(session.name))}</i><span>${esc(session.name || "")}<small>${esc(session.role || "")}</small></span></span>
-          ${openShift ? `<span class="shift-pill ok">Shift open</span>` : `<a class="shift-pill warn" href="#/shift">No shift open · Open shift</a>`}
-        </div>
+    <div class="pos">
+      <header class="pos-strip">
+        <div class="strip-item">${icon("pos")}<span><b>Sale</b> · ${esc(session.name || "")}</span></div>
+        <div class="strip-item muted">${esc(todayISO())}</div>
+        <div class="strip-item muted">${icon("search")}<span>F2 search · F4 charge · F8 hold</span></div>
       </header>
+      <section class="card pos-catalog">
+        <div class="search-bar">${icon("search")}<input id="p-search" type="search" inputmode="search" placeholder="Search name or SKU, or scan barcode" autocomplete="off" /><button type="button" class="btn ghost sm scan-btn" data-scan-into="#p-search" data-scan-enter>Scan</button></div>
+        ${settings.posServiceButtons ? `<div class="service-bar" role="group" aria-label="Services">
+          <button class="svc-btn" data-svc="recharge">${icon("plus")}<span>Mobile recharge</span></button>
+          <button class="svc-btn" data-svc="cashin">${icon("plus")}<span>Wallet cash-in</span></button>
+          <button class="svc-btn" data-svc="cashout">${icon("plus")}<span>Wallet cash-out</span></button>
+        </div>` : ""}
+        <div class="chips" id="p-cats" role="tablist"></div>
+        <div class="chips sub-chips" id="p-subs" aria-label="Sub-groups"></div>
+        <div class="product-grid" id="p-grid"></div>
+      </section>
 
-      <div class="pv-body">
-        <section class="pv-left" aria-label="Product catalogue">
-          <div class="pv-cats">
-            <div class="chips" id="p-cats" role="tablist"></div>
-            <div class="view-toggle" role="group" aria-label="View">
-              <button type="button" data-view="grid" aria-label="Grid view" title="Grid">${GRID_ICON}</button>
-              <button type="button" data-view="list" aria-label="List view" title="List">${LIST_ICON}</button>
-            </div>
+      <aside class="card pos-bill" id="p-bill">
+        <header class="card-head"><h3>${icon("cart")} Current bill</h3><span class="badge" id="p-count">0 items</span></header>
+        <p class="bill-meta muted small">${esc(session.name || "")} · ${esc(todayISO())}</p>
+        <div class="bill-actions">
+          <button class="btn ghost sm" id="p-hold" title="Keep this bill open to finish later (F8)">${icon("pause")}<span>Open bill</span></button>
+          <button class="btn ghost sm" id="p-held" title="Open bills, closed bills and voids">${icon("refresh")}<span>Bills</span></button>
+          <button class="btn ghost sm" id="p-clear" title="Void this bill with a reason">${icon("x")}<span>Void bill</span></button>
+          <span class="kbd-hint">F2 search · F4 charge · F8 hold</span>
+        </div>
+        <div class="bill-body">
+        <label>Customer
+          <select id="p-customer">
+            <option value="">Walk-in customer</option>
+            ${customers.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}${c.phone ? " · " + esc(c.phone) : ""}</option>`).join("")}
+          </select>
+        </label>
+        ${openShift ? "" : `<div class="shift-note" role="alert">No cash shift is open. <a href="#/shift">Open a shift</a> before you take payment.</div>`}
+        <div class="bill-lines" id="p-lines"></div>
+        <p class="muted small price-rule">${allowChange
+          ? "You can raise a price. It can never go below the lowest price shown. Service fees can be changed."
+          : "Prices are fixed by the shop. Ask an administrator to change them."}</p>
+        </div>
+        <div class="bill-foot">
+        <div class="totals" id="p-totals"></div>
+        <div class="step-btns" id="p-steps">
+          <button type="button" class="btn ghost" id="p-discbtn">Discount<b id="p-discbadge"></b></button>
+          <button type="button" class="btn ghost" id="p-paybtn">Process payment<b id="p-paybadge"></b></button>
+        </div>
+        <div class="step-panel" id="p-discsec" hidden>
+          <div class="chip-row" id="p-discmode">
+            <button type="button" class="chip" data-dmode="bill">Bill discount</button>
+            <button type="button" class="chip" data-dmode="item">Item discount</button>
           </div>
-          <div class="chips sub-chips" id="p-subs" aria-label="Sub-groups"></div>
-          ${settings.posServiceButtons ? `<div class="service-bar" role="group" aria-label="Services">
-            <button class="svc-btn" data-svc="recharge">${icon("plus")}<span>Mobile recharge</span></button>
-            <button class="svc-btn" data-svc="cashin">${icon("plus")}<span>Wallet cash-in</span></button>
-            <button class="svc-btn" data-svc="cashout">${icon("plus")}<span>Wallet cash-out</span></button>
-          </div>` : ""}
-          <div class="pv-toolbar">
-            <span class="muted small" id="p-result"></span>
-            <div class="cat-tools">
-              <select id="p-filter" aria-label="Filter products">
-                <option value="all">All products</option>
-                <option value="in">In stock</option>
-                <option value="low">Low stock</option>
-                <option value="out">Out of stock</option>
-              </select>
-              <select id="p-sort" aria-label="Sort products">
-                <option value="name">Name A–Z</option>
-                <option value="price-asc">Price: low to high</option>
-                <option value="price-desc">Price: high to low</option>
-                <option value="stock">Stock: lowest first</option>
-              </select>
-            </div>
+          <div id="p-discbox"></div>
+          <div class="itemdisc-list" id="p-itemdisc" hidden></div>
+        </div>
+        <div class="step-panel" id="p-paysec" hidden>
+          <div class="pay-field">
+            <span class="field-label">Paid by</span>
+            <div class="pay-seg" id="p-paychips" role="radiogroup" aria-label="Paid by"></div>
+            <select id="p-pay" hidden>
+              ${methods.filter((m) => !m.credit || creditOk).map((m) => `<option value="${esc(m.key)}" ${m.key === st.pay ? "selected" : ""}>${esc(m.label)}</option>`).join("")}
+            </select>
           </div>
-          <div class="product-grid" id="p-grid"></div>
-          <div class="more-row" id="p-more-row" hidden><button type="button" class="btn ghost" id="p-more"></button></div>
-          <nav class="pv-dock" id="p-actions" aria-label="Quick actions">
-            <button type="button" class="qa scan-btn" data-scan-into="#p-search" data-scan-enter>${icon("search")}<span>Scan barcode</span></button>
-            <button type="button" class="qa" data-qa="search">${QA_ICONS.search}<span>Search</span><kbd>F2</kbd></button>
-            <button type="button" class="qa" data-qa="hold">${QA_ICONS.hold}<span>Hold bill</span><kbd>F8</kbd></button>
-            <button type="button" class="qa" data-qa="bills">${QA_ICONS.bills}<span>Retrieve bill</span></button>
-            <button type="button" class="qa" data-qa="discount">${QA_ICONS.discount}<span>Discount</span><kbd>F6</kbd></button>
-            <button type="button" class="qa qa-sep" data-qa="cash">${QA_ICONS.cash}<span>Cash</span><kbd>F9</kbd></button>
-            <button type="button" class="qa" data-qa="card">${QA_ICONS.card}<span>Card</span><kbd>F10</kbd></button>
-            <button type="button" class="qa" data-qa="other">${QA_ICONS.other}<span>Other</span></button>
-            <button type="button" class="qa primary" data-qa="charge">${QA_ICONS.charge}<span>Complete</span><kbd>F4</kbd></button>
-          </nav>
-        </section>
-
-        <aside class="card pv-bill" id="p-bill" aria-label="Current bill">
-          <header class="bill-head">
-            <div><h3>Current bill</h3><small class="muted" id="p-billno">New bill</small></div>
-            <span class="badge" id="p-count">0 items</span>
-          </header>
-          <div class="bill-customer">
-            <label class="bc-label">Customer
-              <select id="p-customer">
-                <option value="">Walk-in customer</option>
-                ${customers.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}${c.phone ? " · " + esc(c.phone) : ""}</option>`).join("")}
-              </select>
-            </label>
-            <small class="muted" id="p-custinfo"></small>
-            <button type="button" class="btn ghost sm" id="p-history">${icon("refresh")}<span>History</span></button>
-          </div>
-          <div class="bill-tools">
-            <button class="btn ghost sm" id="p-hold" title="Keep this bill open to finish later (F8)">${icon("pause")}<span>Open bill</span></button>
-            <button class="btn ghost sm" id="p-held" title="Open bills, closed bills and voids">${icon("refresh")}<span>Bills</span></button>
-            <button class="btn ghost sm" id="p-clear" title="Void this bill with a reason">${icon("x")}<span>Void</span></button>
-          </div>
-          ${openShift ? "" : `<div class="shift-note" role="alert">No cash shift is open. <a href="#/shift">Open a shift</a> before you take payment.</div>`}
-          <div class="bill-body">
-            <div class="bill-lines" id="p-lines"></div>
-            <p class="muted small price-rule">${allowChange
-              ? "You can raise a price. It can never go below the lowest price shown. Service fees can be changed."
-              : "Prices are fixed by the shop. Ask an administrator to change them."}</p>
-          </div>
-          <div class="bill-foot">
-            <div class="totals" id="p-totals"></div>
-            <div class="step-btns" id="p-steps">
-              <button type="button" class="btn ghost" id="p-discbtn">Discount<b id="p-discbadge"></b></button>
-              <button type="button" class="btn ghost" id="p-paybtn">Payment<b id="p-paybadge"></b></button>
-            </div>
-            <div class="step-panel" id="p-discsec" hidden>
-              <div class="chip-row" id="p-discmode">
-                <button type="button" class="chip" data-dmode="item">Item discount</button>
-                <button type="button" class="chip" data-dmode="bill">Bill discount</button>
-              </div>
-              <div id="p-discbox"></div>
-              <div class="itemdisc-list" id="p-itemdisc" hidden></div>
-            </div>
-            <div class="step-panel" id="p-paysec" hidden>
-              <div class="split-head"><button type="button" class="btn ghost sm" id="p-splitbtn">Split payment</button></div>
-              <div class="split-box" id="p-split" hidden></div>
-              <div class="pay-field" hidden>
-                <span class="field-label">Paid by</span>
-                <div class="pay-seg" id="p-paychips" role="radiogroup" aria-label="Paid by"></div>
-                <select id="p-pay" hidden>
-                  ${methods.filter((m) => !m.credit || creditOk).map((m) => `<option value="${esc(m.key)}" ${m.key === st.pay ? "selected" : ""}>${esc(m.label)}</option>`).join("")}
-                </select>
-              </div>
-              <label id="p-cashrow" class="cash-row">Cash received
-                <input id="p-tender" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Amount given by customer" />
-              </label>
-              <div class="quick-cash" id="p-quick" hidden></div>
-              <div class="change-due" id="p-change" aria-live="polite"></div>
-            </div>
-            <div class="pay-tiles" id="p-tiles" role="group" aria-label="Payment"></div>
-            <button class="btn primary block xl pay-now" id="p-charge">${icon("check")}<span>Pay now</span><kbd>F4</kbd></button>
-          </div>
-        </aside>
-      </div>
+        <label id="p-cashrow" class="cash-row">Cash received
+          <input id="p-tender" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Amount given by customer" />
+        </label>
+        <div class="quick-cash" id="p-quick" hidden></div>
+        <div class="change-due" id="p-change" aria-live="polite"></div>
+        </div>
+        <button class="btn primary block xl" id="p-charge">${icon("check")}<span>Charge</span></button>
+        </div>
+      </aside>
     </div>
     <div class="mobile-charge" id="p-mobile"><span id="p-mobile-total"></span><button class="btn primary" id="p-mobile-btn">Review & charge</button></div>`;
 
@@ -249,44 +177,13 @@ export async function render(el) {
     return mine.length ? mine.includes(cat) : !other.includes(cat);
   }
 
-  // Catalogue view: sort, stock filter, grid or list, and "show more" paging (48 at a time).
-  const pageView = { sort: "name", filter: "all", view: "grid", limit: 48, key: "" };
-  const soonBy = () => new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10);
-  function stockPass(p) {
-    const stock = Number(p.stock) || 0;
-    const low = stock > 0 && stock <= (Number(p.reorderLevel) || 0);
-    if (pageView.filter === "in") return stock > 0;
-    if (pageView.filter === "low") return low;
-    if (pageView.filter === "out") return stock <= 0;
-    return true;
-  }
-  function visibleProducts() {
-    const q = st.q.trim().toLowerCase();
-    const list = products.filter((p) =>
-      (tabsOn() ? inTab(p, Number(st.tab)) : (st.cat === "All" || (p.category || "General") === st.cat)) &&
-      (!st.sub || p.subGroup === st.sub) &&
-      (!q || [p.name, p.sku, p.barcode].some((v) => String(v || "").toLowerCase().includes(q))) &&
-      stockPass(p));
-    const price = (p) => Number(p.salePrice) || 0;
-    const sorters = {
-      name: (a, b) => a.name.localeCompare(b.name),
-      "price-asc": (a, b) => price(a) - price(b),
-      "price-desc": (a, b) => price(b) - price(a),
-      stock: (a, b) => (Number(a.stock) || 0) - (Number(b.stock) || 0),
-    };
-    return list.sort(sorters[pageView.sort] || sorters.name);
-  }
-
   function paintCats() {
     if (tabsOn()) {
       $("#p-cats").innerHTML = [1, 2].map((n) => `<button class="chip ${String(n) === st.tab ? "active" : ""}" data-tab="${n}">${esc(tabLabel(n))}</button>`).join("");
       return;
     }
     const cats = ["All", ...new Set(products.map((p) => p.category || "General"))];
-    $("#p-cats").innerHTML = cats.map((c) => {
-      const n = c === "All" ? products.length : products.filter((p) => (p.category || "General") === c).length;
-      return `<button class="chip ${c === st.cat ? "active" : ""}" data-cat="${esc(c)}">${esc(c)}<small>${n}</small></button>`;
-    }).join("");
+    $("#p-cats").innerHTML = cats.map((c) => `<button class="chip ${c === st.cat ? "active" : ""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("");
   }
 
   // Sub-groups of the category (or button) in view. Shown only when there is more than one group to pick from.
@@ -300,49 +197,26 @@ export async function render(el) {
       : "";
   }
 
-  function productCard(p, i) {
-    const stock = Number(p.stock) || 0;
-    const out = stock <= 0;
-    const low = !out && stock <= (Number(p.reorderLevel) || 0);
-    const inBill = piecesInCart(p.id);
-    const exp = nearest[p.id];
-    const monogram = initialsOf(p.name);
-    const unit = esc(baseName(p));
-    return `<button type="button" class="product-card ${out ? "is-out" : ""} ${inBill ? "in-bill" : ""} ${low ? "is-low" : ""}" data-add="${esc(p.id)}" style="--i:${Math.min(i, 20)}" ${out ? "disabled" : ""}>
-      ${inBill ? `<span class="pc-incart" aria-label="${inBill} in bill">${inBill}</span>` : ""}
-      <span class="pc-img">${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="" loading="lazy" />` : `<span class="pc-mono">${esc(monogram)}</span>`}</span>
-      <span class="pc-name">${esc(p.name)}</span>
-      <span class="pc-sub">${esc([p.sku, p.category || "General", p.subGroup].filter(Boolean).join(" · "))}</span>
-      <span class="pc-foot"><strong>${money(p.salePrice)}</strong><span class="badge ${out ? "danger" : low ? "warn" : "ok"}">${out ? "Out of stock" : `${low ? "Low · " : ""}${stock} ${unit}`}</span></span>
-      ${exp ? `<span class="pc-exp ${exp <= soonBy() ? "soon" : ""}">Exp ${esc(exp)}</span>` : ""}
-      <span class="pc-add">${icon("plus")}<span>Add to Bill</span></span>
-    </button>`;
-  }
-
   function paintGrid() {
     paintSubs();
-    const key = [st.cat, st.tab, st.sub, st.q, pageView.sort, pageView.filter].join("|");
-    if (key !== pageView.key) { pageView.key = key; pageView.limit = 48; }
-    const list = visibleProducts();
-    const shown = list.slice(0, pageView.limit);
-    const grid = $("#p-grid");
-    grid.classList.toggle("is-list", pageView.view === "list");
-    // With "All" selected, products are grouped under their category, each group with a heading.
-    const grouped = st.cat === "All" && !tabsOn() && !st.q.trim();
-    const body = grouped
-      ? [...new Set(shown.map((p) => p.category || "General"))].map((g) => {
-          const items = shown.filter((p) => (p.category || "General") === g);
-          return `<div class="pv-group-h"><b>${esc(g)}</b><small>${items.length} item${items.length === 1 ? "" : "s"}</small></div>` + items.map(productCard).join("");
-        }).join("")
-      : shown.map(productCard).join("");
-    grid.innerHTML = shown.length
-      ? (pageView.view === "list" ? `<div class="pl-head"><span></span><span>Product</span><span>Category · SKU</span><span>Price · Stock</span><span>Expiry</span><span></span></div>` : "") + body
-      : `<div class="empty-state small">${icon("search")}<p>No products match your search or filter.</p>${can("inventory") ? `<button type="button" class="btn primary sm" data-new-product>${icon("plus")}<span>Add a new product</span></button>` : ""}</div>`;
-    $("#p-result").textContent = `${list.length} product${list.length === 1 ? "" : "s"}`;
-    const more = list.length - shown.length;
-    $("#p-more-row").hidden = more <= 0;
-    $("#p-more").textContent = `Show more · ${more} left`;
-    el.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === pageView.view));
+    const q = st.q.trim().toLowerCase();
+    const list = products.filter((p) =>
+      (tabsOn() ? inTab(p, Number(st.tab)) : (st.cat === "All" || (p.category || "General") === st.cat)) &&
+      (!st.sub || p.subGroup === st.sub) &&
+      (!q || [p.name, p.sku, p.barcode].some((v) => String(v || "").toLowerCase().includes(q))));
+    $("#p-grid").innerHTML = list.map((p, i) => {
+      const stock = Number(p.stock) || 0;
+      const out = stock <= 0;
+      const low = !out && stock <= (Number(p.reorderLevel) || 0);
+      const inBill = piecesInCart(p.id);
+      return `<button class="product-card ${out ? "is-out" : ""} ${inBill ? "in-bill" : ""}" data-add="${esc(p.id)}" style="--i:${Math.min(i, 20)}" ${out ? "disabled" : ""}>
+        ${inBill ? `<span class="pc-incart" aria-label="${inBill} in bill">${inBill}</span>` : ""}
+        <span class="pc-name">${esc(p.name)}</span>
+        <span class="pc-sub">${esc([p.category || "General", p.subGroup].filter(Boolean).join(" › "))}</span>
+        <span class="pc-foot"><strong>${money(p.salePrice)}</strong><span class="badge ${out ? "danger" : low ? "warn" : "ok"}">${out ? "Out" : `${stock} ${esc(baseName(p))}`}</span></span>
+        ${nearest[p.id] ? `<span class="pc-exp">Exp ${esc(nearest[p.id])}</span>` : ""}
+      </button>`;
+    }).join("") || `<div class="empty-state small">${icon("search")}<p>No products match your search.</p>${can("inventory") ? `<a class="btn primary sm" href="#/inventory">${icon("plus")}<span>Add a new product</span></a>` : ""}</div>`;
   }
 
   const serviceBillLine = (l) => {
@@ -366,24 +240,17 @@ export async function render(el) {
       </div>`;
   };
 
-  const initialsOf = (name) => String(name || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase();
   const billLine = (l) => {
     if (isService(l)) return serviceBillLine(l);
+    const p = byId[l.id];
     const extra = round2(l.price - l.listPrice);
     return `
-      <div class="bill-line">
-        <span class="bl-thumb">${byId[l.id]?.imageUrl ? `<img src="${esc(byId[l.id].imageUrl)}" alt="" loading="lazy" />` : esc(initialsOf(l.name))}</span>
+      <div class="bill-line compact">
         <div class="bl-info">
           <button type="button" class="bl-name" data-open="${esc(l.key)}" aria-label="Adjust ${esc(l.name)}">${esc(l.name)}</button>
-          <small>${money(l.price)} / ${esc(l.unit || "")}${l.disc ? ` · <b class="extra">${esc(l.disc.name || "Discount")} ${esc(discountText(l.disc))}</b>` : ""}${extra > 0 ? ` · <b class="extra">+${money(extra)}</b>` : ""}</small>
-        </div>
-        <div class="qty">
-          <button type="button" class="qty-btn" data-dec="${esc(l.key)}" aria-label="Decrease quantity">−</button>
-          <input class="qty-input" data-qty="${esc(l.key)}" value="${l.qty}" inputmode="numeric" aria-label="Quantity" />
-          <button type="button" class="qty-btn" data-inc="${esc(l.key)}" aria-label="Increase quantity">+</button>
+          <small>${l.qty} ${esc(l.unit || "")} × ${money(l.price)}${l.disc ? ` · <b class="extra">${esc(l.disc.name || "Discount")} ${esc(discountText(l.disc))}</b>` : ""}${extra > 0 ? ` · <b class="extra">+${money(extra)} extra</b>` : ""}</small>
         </div>
         <strong class="bl-total">${money(l.price * l.qty)}</strong>
-        <button type="button" class="icon-btn sm bl-remove" data-rm="${esc(l.key)}" aria-label="Remove ${esc(l.name)}">${icon("trash")}</button>
       </div>`;
   };
 
@@ -391,32 +258,17 @@ export async function render(el) {
     const lines = cartLines();
     const count = lines.reduce((s, l) => s + (isService(l) ? 1 : l.qty), 0);
     $("#p-count").textContent = `${count} item${count === 1 ? "" : "s"}`;
-    $("#p-count").className = `badge ${count ? "ok" : ""}`;
-    // One tile per payment method: cash and card keep their colours and shortcuts; the others share a teal tile.
-    $("#p-tiles").innerHTML = methods.filter((m) => !m.credit || creditOk).map((m) => {
-      const isCash = m.key === cashKey();
-      const isCard = !isCash && m.key === cardKey();
-      const wallet = /bkash/i.test(m.label) ? "pt-bkash" : /nagad/i.test(m.label) ? "pt-nagad" : "pt-alt";
-      return `<button type="button" class="pt ${isCash ? "pt-cash" : isCard ? "pt-card" : wallet} ${m.key === st.pay ? "is-on" : ""}" data-pay="${esc(m.key)}" aria-pressed="${m.key === st.pay}">
-        <span>${esc(m.label)}</span>${isCash ? "<kbd>F9</kbd>" : isCard ? "<kbd>F10</kbd>" : ""}</button>`;
-    }).join("");
-    $("#p-tiles").hidden = !lines.length;
-    $("#p-billno").textContent = st.openId ? `Open bill · ${String(st.openId).slice(-6).toUpperCase()}` : "New bill";
-    const cust = customers.find((c) => c.id === st.customerId);
-    $("#p-custinfo").textContent = cust
-      ? [cust.phone, Number(cust.balance) ? `Balance ${money(cust.balance)}` : ""].filter(Boolean).join(" · ") || "Registered customer"
-      : "Walk-in sale";
     $("#p-lines").innerHTML = lines.length ? lines.map(billLine).join("")
       : `<div class="empty-state small">${icon("cart")}<p>Tap a product, or a service above, to add it to the bill.</p></div>`;
     const t = billTotals(lines);
     const extra = round2(lines.filter((l) => !isService(l)).reduce((s, l) => s + Math.max(0, l.price - l.listPrice) * l.qty, 0));
     $("#p-totals").innerHTML = `
       <div><span>Subtotal</span><span>${money(t.goods.subtotal)}</span></div>
-      <div class="disc-row"><span>Discount</span><span>− ${money(t.goods.discount)}</span></div>
+      <div><span>Discount</span><span>− ${money(t.goods.discount)}</span></div>
       ${extra > 0 ? `<div class="extra-row"><span>Price increase</span><span>+ ${money(extra)}</span></div>` : ""}
       <div><span>VAT</span><span>${money(t.goods.vat)}</span></div>
       ${t.fees > 0 ? `<div><span>Service fees</span><span>+ ${money(t.fees)}</span></div>` : ""}
-      <div class="grand"><span>Total payable</span><span class="count-up">${money(t.saleTotal)}</span></div>
+      <div class="grand"><span>Total sale</span><span class="count-up">${money(t.saleTotal)}</span></div>
       ${t.transfersIn ? `<div><span>Sent to wallets / operators</span><span>+ ${money(t.transfersIn)}</span></div>` : ""}
       ${t.transfersOut ? `<div><span>Cash-out paid to customer</span><span>− ${money(t.transfersOut)}</span></div>` : ""}
       ${t.transfersIn || t.transfersOut ? `<div class="grand"><span>${t.collect >= 0 ? "To collect" : "To pay customer"}</span><span>${money(Math.abs(t.collect))}</span></div>` : ""}`;
@@ -439,16 +291,12 @@ export async function render(el) {
     if (chargeLabel && !$("#p-charge").classList.contains("loading")) {
       chargeLabel.textContent = t.collect < 0 ? `Pay customer ${money(Math.abs(t.collect))}` : `Charge ${money(t.saleTotal)}`;
     }
-    // Split payment: the cash part (if any) is what needs the cash-received box and change.
-    const splitCash = st.split ? round2(st.split.filter((r) => r.key === "cash").reduce((s, r) => s + (Number(r.amount) || 0), 0)) : 0;
-    const cashDueUi = st.split ? splitCash : t.collect;
-    const cash = st.split ? splitCash > 0 : paymentMethod(st.pay).key === "cash";
-    const needsTender = cash && cashDueUi > 0;
-    paintSplit(t);
+    const cash = paymentMethod(st.pay).key === "cash";
+    const needsTender = cash && t.collect > 0;
     $("#p-cashrow").hidden = !needsTender;
     $("#p-change").hidden = !(cash && count);
     if (needsTender && $("#p-tender").value !== "") {
-      const diff = round2(Number($("#p-tender").value) - cashDueUi);
+      const diff = round2(Number($("#p-tender").value) - t.collect);
       $("#p-change").textContent = diff >= 0 ? `Change due: ${money(diff)}` : `Still to collect: ${money(-diff)}`;
       $("#p-change").className = `change-due ${diff >= 0 ? "ok" : "warn"}`;
     } else if (cash && t.collect < 0) {
@@ -465,7 +313,7 @@ export async function render(el) {
     // Quick cash: the exact amount, then the next few notes above it.
     const quick = $("#p-quick");
     if (needsTender) {
-      const exact = round2(cashDueUi);
+      const exact = round2(t.collect);
       const notes = [20, 50, 100, 200, 500, 1000, 2000].filter((n) => n > exact).slice(0, 3);
       quick.innerHTML = [`<button type="button" class="quick-btn exact" data-tender="${exact}">Exact ${money(exact)}</button>`,
         ...notes.map((n) => `<button type="button" class="quick-btn" data-tender="${n}">${money(n)}</button>`)].join("");
@@ -475,75 +323,6 @@ export async function render(el) {
     }
   }
 
-  // Split payment rows: each is a payment method and the amount paid with it. Shown only when split payment is on.
-  function paintSplit(t) {
-    const box = $("#p-split");
-    $("#p-splitbtn").textContent = st.split ? "Single payment" : "Split payment";
-    box.hidden = !st.split;
-    if (!st.split) return;
-    const used = round2(st.split.reduce((s, r) => s + (Number(r.amount) || 0), 0));
-    const left = round2(t.collect - used);
-    const opts = (key) => methods.filter((m) => !m.credit || creditOk)
-      .map((m) => `<option value="${esc(m.key)}" ${m.key === key ? "selected" : ""}>${esc(m.label)}</option>`).join("");
-    box.innerHTML = `
-      ${st.split.map((r, i) => `<div class="split-row">
-        <select data-split-key="${i}" aria-label="Payment method">${opts(r.key)}</select>
-        <input type="number" inputmode="decimal" min="0" step="0.01" value="${r.amount}" data-split-amt="${i}" aria-label="Amount" />
-        <button type="button" class="icon-btn sm" data-split-rm="${i}" aria-label="Remove payment">${icon("x")}</button>
-      </div>`).join("")}
-      <div class="split-foot">
-        <span class="${left === 0 ? "ok-text" : "warn-text"}">${left === 0 ? "Fully paid" : left > 0 ? `Still to pay ${money(left)}` : `Over by ${money(-left)}`}</span>
-        <button type="button" class="btn ghost sm" data-split-add>Add payment</button>
-      </div>`;
-  }
-  function addSplit(key) {
-    const t = billTotals(cartLines());
-    const used = round2((st.split || []).reduce((s, r) => s + (Number(r.amount) || 0), 0));
-    st.split = st.split || [];
-    st.split.push({ key: key || st.pay, amount: Math.max(0, round2(t.collect - used)) });
-    st.showPay = true;
-    paintBill();
-  }
-  $("#p-splitbtn").addEventListener("click", () => {
-    if (st.split) st.split = null;
-    else st.split = [];
-    if (st.split) addSplit(st.pay); else paintBill();
-  });
-  $("#p-split").addEventListener("change", (e) => {
-    const t = e.target;
-    if (!st.split) return;
-    if (t.dataset.splitKey !== undefined) st.split[Number(t.dataset.splitKey)].key = t.value;
-    if (t.dataset.splitAmt !== undefined) st.split[Number(t.dataset.splitAmt)].amount = Number(t.value) || 0;
-    paintBill();
-  });
-  $("#p-split").addEventListener("click", (e) => {
-    const rm = e.target.closest("[data-split-rm]");
-    if (rm) {
-      st.split.splice(Number(rm.dataset.splitRm), 1);
-      if (!st.split.length) st.split = null;
-      return paintBill();
-    }
-    if (e.target.closest("[data-split-add]")) addSplit(st.pay);
-  });
-  // Purchase history: the registered customer's last sales, each with a reprint.
-  async function openCustomerHistory() {
-    if (!st.customerId) return toast("Choose a registered customer first", "error");
-    const cust = customers.find((c) => c.id === st.customerId);
-    const snap = await getDocs(query(collection(db, "sales"), where("customerId", "==", st.customerId), limit(50))).catch(() => ({ docs: [] }));
-    const when = (s) => s.createdAt?.toMillis?.() || 0;
-    const sales = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => when(b) - when(a));
-    openModal(`${cust.name} · purchases`, `<div class="stack">${sales.length ? sales.map((s) => `
-      <div class="held-row"><div><strong>${esc(s.invoiceNo || "")}</strong><small>${fmtDateTime(s.createdAt)} · ${esc(s.paymentLabel || s.payment || "")}</small></div>
-      <div class="row-actions"><strong>${money(s.total)}</strong><button type="button" class="btn ghost sm" data-hist-print="${esc(s.id)}">${icon("print")}<span>Reprint</span></button></div></div>`).join("")
-      : `<p class="muted">No purchases yet.</p>`}</div>`, (body) => {
-      body.addEventListener("click", (e) => {
-        const b = e.target.closest("[data-hist-print]");
-        const s = b && sales.find((x) => x.id === b.dataset.histPrint);
-        if (s) printReceipt(saleForPrint(s), "thermal");
-      });
-    });
-  }
-  $("#p-history").addEventListener("click", openCustomerHistory);
   $("#p-paychips").addEventListener("click", (e) => {
     const b = e.target.closest("[data-pay]");
     if (!b) return;
@@ -645,19 +424,16 @@ export async function render(el) {
   function paintDiscountBox() {
     const box = $("#p-discbox");
     if (!box) return;
-    el.querySelectorAll("[data-dmode]").forEach((b) => b.classList.toggle("active", b.dataset.dmode === st.discMode));
-    // Only the two buttons show until one is pressed; then that button's own discount options show.
-    if (!st.discMode) { box.hidden = true; $("#p-itemdisc").hidden = true; return; }
-    const isBill = st.discMode === "bill";
+    const isBill = st.discMode !== "item";
     box.hidden = !isBill;
     $("#p-itemdisc").hidden = isBill;
+    el.querySelectorAll("[data-dmode]").forEach((b) => b.classList.toggle("active", b.dataset.dmode === st.discMode));
     if (!isBill) return paintItemDiscounts();
     const key = JSON.stringify(st.billDisc);
     if (box.dataset.key === key) return;
     box.dataset.key = key;
     box.innerHTML = discountControls("bill", st.billDisc);
-    // Applying a discount opens the payment step next; clearing one does not.
-    bindDiscountControls(box, (d) => { st.billDisc = d; if (d) st.showPay = true; paintBill(); });
+    bindDiscountControls(box, (d) => { st.billDisc = d; paintBill(); });
   }
 
   // Small dialog to change one product line: unit, quantity, price, or remove it.
@@ -697,7 +473,7 @@ export async function render(el) {
         body.querySelector("#ia-dec").addEventListener("click", () => { change(cur, -1); paintBill(); draw(); });
         body.querySelector("#ia-inc").addEventListener("click", () => { change(cur, 1); paintBill(); draw(); });
         body.querySelector("#ia-price").addEventListener("change", (e) => { setPrice(cur, e.target.value); paintBill(); draw(); });
-        bindDiscountControls(body.querySelector(".disc-box"), (d) => { const l = st.cart.get(cur); if (l) l.disc = d; if (d) st.showPay = true; paintBill(); }, () => openItem(cur));
+        bindDiscountControls(body.querySelector(".disc-box"), (d) => { const l = st.cart.get(cur); if (l) l.disc = d; paintBill(); }, () => openItem(cur));
         body.querySelector("#ia-remove").addEventListener("click", () => { removeLine(cur); close(); });
         body.querySelector("#ia-done").addEventListener("click", close);
       };
@@ -816,7 +592,7 @@ export async function render(el) {
   }
 
   function clearBill() {
-    st.cart.clear(); st.billDisc = null; st.customerId = ""; st.split = null; $("#p-customer").value = ""; $("#p-tender").value = "";
+    st.cart.clear(); st.billDisc = null; st.customerId = ""; $("#p-customer").value = ""; $("#p-tender").value = "";
     paintBill();
   }
 
@@ -971,14 +747,7 @@ export async function render(el) {
   el.querySelectorAll("[data-svc]").forEach((b) => b.addEventListener("click", () => openServiceForm(b.dataset.svc)));
   $("#p-grid").addEventListener("click", (e) => {
     const b = e.target.closest("[data-add]");
-    if (b) return add(b.dataset.add);
-    // Same product form as Inventory, opened here. A new product is shown after the bill is finished, so the bill is not lost.
-    if (e.target.closest("[data-new-product]")) {
-      openProduct(null, () => {
-        if (st.cart.size) return toast("Product saved. It will appear in the catalogue after this sale.", "success");
-        render(el);
-      });
-    }
+    if (b) add(b.dataset.add);
   });
   $("#p-lines").addEventListener("click", (e) => {
     const o = e.target.closest("[data-open]");
@@ -991,13 +760,6 @@ export async function render(el) {
   });
   $("#p-lines").addEventListener("change", (e) => {
     const t = e.target;
-    if (t.dataset.qty) {
-      const l = st.cart.get(t.dataset.qty);
-      const want = Math.floor(Number(t.value));
-      if (!l) return;
-      if (!(want > 0)) { toast("Enter a quantity of 1 or more, or use Remove", "error"); return paintBill(); }
-      return change(t.dataset.qty, want - l.qty);
-    }
     if (t.dataset.unit) setUnit(t.dataset.unit, t.value);
     else if (t.dataset.price) setPrice(t.dataset.price, t.value);
   });
@@ -1017,7 +779,7 @@ export async function render(el) {
       toast(`No product has the code ${code}`, "error");
     }
   });
-  $("#p-customer").addEventListener("change", (e) => { st.customerId = e.target.value; paintBill(); });
+  $("#p-customer").addEventListener("change", (e) => { st.customerId = e.target.value; });
   $("#p-disc")?.addEventListener("input", (e) => {
     st.disc = Math.min(100, Math.max(0, Number(e.target.value) || 0));
     paintBill();
@@ -1053,58 +815,15 @@ export async function render(el) {
     $("#p-bill").scrollIntoView({ behavior: "smooth", block: "start" });
   });
 
-  // Cash and card use the payment method with that name, and open the payment step.
-  const cashKey = () => methods.find((m) => m.key === "cash" || /cash/i.test(m.label))?.key;
-  const cardKey = () => (methods.find((m) => /card/i.test(`${m.key} ${m.label}`)) || methods.find((m) => !m.credit && m.key !== cashKey()))?.key;
-  const pickPay = (key) => {
-    if (!key) return toast("That payment method is not set up in Settings.", "error");
-    if (st.split) return addSplit(key);
-    st.pay = key; $("#p-pay").value = key; st.showPay = true; paintBill();
-    if (key === cashKey()) $("#p-tender")?.focus();
-  };
-  const openDiscount = () => { if (!st.showDisc) $("#p-discbtn").click(); };
-  // Shortcuts press the same buttons on screen, so they respect each button's rules. F2 search, F4 charge, F6 discount,
-  // F8 open bill, F9 cash, F10 card. F5, F11 and F12 are left to the browser (reload, full screen, developer tools).
+  // Keyboard: F2 search, F4 charge, F8 hold. Ignored while a dialog is open or this page is gone.
   const onKey = (e) => {
     if (!el.isConnected) return document.removeEventListener("keydown", onKey);
     if (document.getElementById("modal-root")?.children.length) return;
-    const act = { F2: () => $("#p-search").focus(), F3: () => $("#p-search").focus(), F4: () => $("#p-charge").click(), F6: openDiscount,
-      F8: () => $("#p-hold").click(), F9: () => pickPay(cashKey()), F10: () => pickPay(cardKey()) }[e.key];
-    if (!act) return;
-    e.preventDefault();
-    act();
+    if (e.key === "F2") { e.preventDefault(); $("#p-search").focus(); }
+    else if (e.key === "F4") { e.preventDefault(); charge(); }
+    else if (e.key === "F8") { e.preventDefault(); hold(); }
   };
   document.addEventListener("keydown", onKey);
-
-  $("#p-tiles").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-pay]");
-    if (b) pickPay(b.dataset.pay);
-  });
-  $("#p-actions").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-qa]");
-    if (!b) return;
-    const act = { search: () => $("#p-search").focus(), hold: () => $("#p-hold").click(), bills: () => $("#p-held").click(),
-      discount: openDiscount, cash: () => pickPay(cashKey()), card: () => pickPay(cardKey()), charge: () => $("#p-charge").click(),
-      other: () => pickPay(methods.find((m) => !m.credit && m.key !== cashKey() && m.key !== cardKey())?.key) }[b.dataset.qa];
-    act?.();
-  });
-  $("#p-sort").addEventListener("change", (e) => { pageView.sort = e.target.value; paintGrid(); });
-  $("#p-filter").addEventListener("change", (e) => { pageView.filter = e.target.value; paintGrid(); });
-  $(".view-toggle").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-view]");
-    if (!b) return;
-    pageView.view = b.dataset.view;
-    paintGrid();
-  });
-  $("#p-more").addEventListener("click", () => { pageView.limit += 48; paintGrid(); });
-
-  // Live clock in the top bar; stops when the page is left.
-  const paintClock = () => {
-    const c = $("#p-clock");
-    if (c) c.textContent = new Date().toLocaleString([], { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-  };
-  paintClock();
-  const clockTick = setInterval(() => { if (!el.isConnected) return clearInterval(clockTick); paintClock(); }, 15000);
 
   async function charge() {
     if (!openShift) return toast("Open a cash shift before you take payment.", "error");
@@ -1112,29 +831,14 @@ export async function render(el) {
     const method = paymentMethod(st.pay);
     const lines = cartLines();
     const hasServices = lines.some(isService);
-    const t = billTotals(lines);
-    // Split payment: one row per payment method. Only for sales with no wallet or recharge services.
-    let splits = null;
-    if (st.split) {
-      if (hasServices) return toast("Wallet and recharge services must be paid in one payment", "error");
-      if (t.collect <= 0) return toast("Split payment is for sales that collect money", "error");
-      splits = st.split.map((r) => ({ method: paymentMethod(r.key), amount: round2(Number(r.amount) || 0) })).filter((r) => r.amount > 0);
-      if (!splits.length) return toast("Enter the amount for each payment", "error");
-      const sum = round2(splits.reduce((s, r) => s + r.amount, 0));
-      if (Math.abs(sum - t.collect) > 0.005) return toast(`The payments add up to ${money(sum)}. The total is ${money(t.collect)}.`, "error");
-    }
-    const usesCredit = splits ? splits.some((r) => r.method.credit) : method.credit;
-    if (usesCredit && !st.customerId) return toast("Choose a customer for an on-account sale", "error");
+    if (method.credit && !st.customerId) return toast("Choose a customer for an on-account sale", "error");
     if (method.credit && hasServices) return toast("Recharge and wallet services must be paid now, not on account", "error");
     const low = lines.find((l) => !isService(l) && l.price < l.minPrice - 0.005);
     if (low) return toast(`${low.name} can not be sold below ${money(low.minPrice)} per ${low.unit}`, "error");
-    // Cash: the whole bill when paid in cash, or the cash part of a split. The cash must cover it, so the till is never short.
-    const cashDue = splits ? round2(splits.filter((r) => r.method.key === "cash").reduce((s, r) => s + r.amount, 0))
-      : (method.key === "cash" && t.collect > 0 ? t.collect : 0);
-    const tendered = cashDue > 0 && $("#p-tender").value !== "" ? Number($("#p-tender").value) : null;
+    const t = billTotals(lines);
+    const cashOnBill = method.key === "cash" && t.collect > 0;
+    const tendered = cashOnBill && $("#p-tender").value !== "" ? Number($("#p-tender").value) : null;
     if (tendered !== null && tendered < 0) return toast("Cash received cannot be negative", "error");
-    if (cashDue > 0 && tendered === null) { $("#p-tender")?.focus(); return toast("Enter the cash received from the customer", "error"); }
-    if (cashDue > 0 && tendered < cashDue - 0.005) { $("#p-tender")?.focus(); return toast(`Cash received is ${money(tendered)}. The cash due is ${money(cashDue)}.`, "error"); }
     // A discount above the cashier limit needs an administrator to approve it first.
     let approvalId = null;
     const storedPct = Math.ceil((t.goods.effectivePct || 0) * 100) / 100;
@@ -1146,8 +850,8 @@ export async function render(el) {
     btn.classList.add("loading");
     try {
       const customer = customers.find((c) => c.id === st.customerId) || null;
-      const sale = await postWithVoucher(() => completeSale({ lines, billDisc: st.billDisc, method, customer, tendered, approvalId, splits }), (r) => r.jvNo);
-      await audit("sale", { invoiceNo: sale.invoiceNo, total: sale.total, payment: splits ? "split" : method.key, services: sale.serviceCount });
+      const sale = await postWithVoucher(() => completeSale({ lines, billDisc: st.billDisc, method, customer, tendered, approvalId }), (r) => r.jvNo);
+      await audit("sale", { invoiceNo: sale.invoiceNo, total: sale.total, payment: method.key, services: sale.serviceCount });
       for (const l of lines) if (!isService(l)) byId[l.id].stock = (Number(byId[l.id].stock) || 0) - l.pieces;
       Object.assign(floats, sale.floatBalances || {});
       if (st.openId) { await deleteDoc(doc(db, "openBills", st.openId)).catch(() => {}); st.openId = null; }
@@ -1272,7 +976,7 @@ function askDiscountApproval(pct) {
 
 /* Runs the whole sale atomically: stock in pieces (FEFO batches), lowest-price check, service fees and transfers,
    invoice number, one balanced journal, customer balance. */
-async function completeSale({ lines, billDisc = null, method, customer, tendered = null, approvalId = null, splits = null }) {
+async function completeSale({ lines, billDisc = null, method, customer, tendered = null, approvalId = null }) {
   const today = todayISO();
   const productLines = lines.filter((l) => l.kind !== "service");
   const serviceLines = lines.filter((l) => l.kind === "service");
@@ -1290,11 +994,6 @@ async function completeSale({ lines, billDisc = null, method, customer, tendered
     const counter = await tx.get(counterRef);
     const payAcc = await tx.get(doc(db, "accounts", method.account));
     if (payAcc.exists() && !isPostable(payAcc.data())) throw new Error(`The payment account for ${method.label} is ${payAcc.data().status}. Make it active in Chart of accounts first.`);
-    // A split payment posts each method to its own account; every account must be active.
-    for (const r of splits || []) {
-      const a = await tx.get(doc(db, "accounts", r.method.account));
-      if (a.exists() && !isPostable(a.data())) throw new Error(`The payment account for ${r.method.label} is ${a.data().status}. Make it active in Chart of accounts first.`);
-    }
     const seq = ((counter.exists() && counter.data().sale) || 0) + 1;
 
     const priced = [];
@@ -1376,13 +1075,11 @@ async function completeSale({ lines, billDisc = null, method, customer, tendered
     const cogsTotal = round2(cogs);
     const priceExtra = round2(priced.reduce((s, l) => s + Math.max(0, l.price - l.listPrice) * l.qty, 0));
     const invoiceNo = `${settings.invoicePrefix || "INV"}-${String(seq).padStart(6, "0")}`;
-    // Change is worked out from the cash part only (the whole bill when paid in cash).
-    const changeBase = splits ? round2(splits.filter((r) => r.method.key === "cash").reduce((s, r) => s + r.amount, 0)) : collect;
     const paid = collect >= 0 ? tendered : null;
 
     // Goods part of the entry, then each service's own balanced entry, all on the same bill.
     const journalLines = [
-      ...(splits ? splits.map((r) => ({ account: r.method.account, debit: r.amount })) : [{ account: method.account, debit: goods.total }]),
+      { account: method.account, debit: goods.total },
       { account: ACCOUNTS.SALES, credit: goods.net },
       { account: ACCOUNTS.VAT_PAYABLE, credit: goods.vat },
       { account: ACCOUNTS.COGS, debit: cogsTotal },
@@ -1401,8 +1098,7 @@ async function completeSale({ lines, billDisc = null, method, customer, tendered
     Object.entries(floatBalances).forEach(([k, b]) => tx.set(doc(db, "floats", k), { balance: b, updatedAt: serverTimestamp() }, { merge: true }));
     productWrites.forEach((w) => tx.update(w.ref, { stock: w.stock, updatedAt: serverTimestamp() }));
     batchWrites.forEach((w) => tx.update(w.ref, { remaining: w.remaining }));
-    const creditAmt = splits ? round2(splits.filter((r) => r.method.credit).reduce((s, r) => s + r.amount, 0)) : (method.credit ? saleTotal : 0);
-    if (creditAmt > 0) tx.update(doc(db, "customers", customer.id), { balance: increment(creditAmt) });
+    if (method.credit) tx.update(doc(db, "customers", customer.id), { balance: increment(saleTotal) });
     writeVoucher(tx, journalRef, journal, jvNo, "sale");
 
     const items = [
@@ -1429,10 +1125,8 @@ async function completeSale({ lines, billDisc = null, method, customer, tendered
       billDiscount: billDisc ? { name: billDisc.name || "", mode: billDisc.mode, value: Number(billDisc.value) || 0 } : null,
       net: saleNet, vat: goods.vat, total: saleTotal, cogs: cogsTotal, priceExtra,
       serviceFees: feesTotal, serviceCount: services.length, transfersIn, transfersOut, collect,
-      payment: splits ? "split" : method.key,
-      paymentLabel: splits ? splits.map((r) => `${r.method.label} ${money(r.amount)}`).join(" + ") : method.label,
-      payments: splits ? splits.map((r) => ({ key: r.method.key, label: r.method.label, amount: r.amount })) : null,
-      tendered: paid, change: paid === null ? null : round2(paid - changeBase),
+      payment: method.key, paymentLabel: method.label,
+      tendered: paid, change: paid === null ? null : round2(paid - collect),
       cashier: session.name, cashierUid: session.uid, journalId: journalRef.id,
       paymentAccount: method.account, approvalId: approvalId || null,
       createdAt: serverTimestamp(),
@@ -1449,8 +1143,8 @@ async function completeSale({ lines, billDisc = null, method, customer, tendered
           service: v.transfer ? `${v.serviceType === "cashout" ? "Cash-out" : v.serviceType === "cashin" ? "Cash-in" : "Recharge"} amount ${v.transfer}${v.phone ? ` · ${v.phone}` : ""}` : "",
         })),
       ],
-      paymentLabel: splits ? splits.map((r) => `${r.method.label} ${money(r.amount)}`).join(" + ") : method.label, customerName: customer?.name || "Walk-in", floatBalances,
-      tendered: paid, change: paid === null ? null : round2(paid - changeBase), priceExtra,
+      paymentLabel: method.label, customerName: customer?.name || "Walk-in", floatBalances,
+      tendered: paid, change: paid === null ? null : round2(paid - collect), priceExtra,
     };
   });
 }
