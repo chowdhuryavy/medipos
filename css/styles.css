@@ -1551,7 +1551,8 @@ body, button, input, select, textarea { font-family: var(--app-font); }
 /* Sale screen (desktop): the item list scrolls; the quick actions stay at the bottom */
 @media (min-width: 901px) {
   .pos-catalog { position: sticky; top: 84px; height: calc(100vh - 104px); display: flex; flex-direction: column; }
-  .pos-catalog .product-grid { flex: 1 1 auto; min-height: 0; max-height: none; }
+  .pos-catalog > * { flex: none; }
+  .pos-catalog > .product-grid { flex: 1 1 auto; min-height: 0; max-height: none; align-content: start; }
 }
 
 /* Cash received and change, shown on the check */
@@ -2315,6 +2316,7 @@ html[data-lang="bn"] body { line-height: 1.6; }
 .step-btns b { margin-left: 6px; font-size: 12px; color: var(--brand); }
 .step-btns .btn.active { border-color: var(--brand); color: var(--brand); }
 .step-panel { display: grid; gap: 10px; }
+.step-panel[hidden] { display: none !important; }
 .item-adjust { display: grid; gap: 12px; }
 .item-adjust .item-name { font-size: 16px; }
 .qty-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }

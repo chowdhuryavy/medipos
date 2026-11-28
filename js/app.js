@@ -441,7 +441,8 @@ function openChangePassword() {
 const MENU_STYLE_KEYS = ["classic", "orbit", "pulse", "flip", "neon"];
 
 function navItems() {
-  return effectivePages().map((p) => ({ key: p, label: PAGES[p], icon: PAGE_ICON[p] }));
+  // Discounts opens from the Sell screen, so it is not a menu item of its own.
+  return effectivePages().filter((p) => p !== "discounts").map((p) => ({ key: p, label: PAGES[p], icon: PAGE_ICON[p] }));
 }
 
 // Sidebar sections: pages are grouped by what people do with them. Pages not listed here go under "More".
