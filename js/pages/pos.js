@@ -84,7 +84,7 @@ export async function render(el) {
         <div class="pv-search">
           ${icon("search")}
           <input id="p-search" type="search" inputmode="search" placeholder="Search name, SKU or barcode" autocomplete="off" aria-label="Search products" />
-          <button type="button" class="pv-scan scan-btn" data-scan-into="#p-search" data-scan-enter>Scan</button>
+          <button type="button" class="pv-scan scan-btn" data-scan-into="#p-search">Scan</button>
           <kbd>F2</kbd>
         </div>
         <div class="pv-status">
