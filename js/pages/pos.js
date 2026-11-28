@@ -312,7 +312,7 @@ export async function render(el) {
         <span class="bl-thumb">${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="" />` : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3.5 20.5 13.5a3.5 3.5 0 0 1-5 5L5.5 8.5a3.5 3.5 0 0 1 5-5z"/><path d="m8 8 8 8"/></svg>`}</span>
         <div class="bl-info">
           <button type="button" class="bl-name" data-open="${esc(l.key)}" aria-label="Adjust ${esc(l.name)}">${esc(l.name)}</button>
-          <small>${money(l.price)} per ${esc(l.unit || "piece")}${l.disc ? ` · <b class="extra">${esc(l.disc.name || "Discount")} ${esc(discountText(l.disc))}</b>` : ""}${extra > 0 ? ` · <b class="extra">+${money(extra)} extra</b>` : ""}</small>
+          <small>${money(l.price)} per ${esc(l.unit || "piece")}${l.disc ? ` · <b class="extra">${esc(l.disc.name || "Discount")} ${esc(discountText(l.disc))}</b>` : ""}${l.disc?.reference ? ` · <b class="extra">Ref: ${esc(l.disc.reference)}</b>` : ""}${extra > 0 ? ` · <b class="extra">+${money(extra)} extra</b>` : ""}</small>
         </div>
         <div class="qty">
           <button type="button" class="icon-btn sm" data-dec="${esc(l.key)}" aria-label="Less">−</button>
@@ -336,7 +336,7 @@ export async function render(el) {
     const extra = round2(lines.filter((l) => !isService(l)).reduce((s, l) => s + Math.max(0, l.price - l.listPrice) * l.qty, 0));
     $("#p-totals").innerHTML = `
       <div><span>Subtotal</span><span>${money(t.goods.subtotal)}</span></div>
-      <div><span>Discount${st.billDisc ? ` <button type="button" class="btn ghost sm danger-text disc-del" data-clear-bill title="Delete discount">${icon("trash")}<span>Delete</span></button>` : ""}</span><span>− ${money(t.goods.discount)}</span></div>
+      <div><span>Discount${st.billDisc ? ` <button type="button" class="btn ghost sm danger-text disc-del" data-clear-bill title="Delete discount">${icon("trash")}<span>Delete</span></button>` : ""}${st.billDisc?.reference ? `<small class="disc-ref">Ref: ${esc(st.billDisc.reference)}</small>` : ""}</span><span>− ${money(t.goods.discount)}</span></div>
       ${extra > 0 ? `<div class="extra-row"><span>Price increase</span><span>+ ${money(extra)}</span></div>` : ""}
       <div><span>VAT</span><span>${money(t.goods.vat)}</span></div>
       ${t.fees > 0 ? `<div><span>Service fees</span><span>+ ${money(t.fees)}</span></div>` : ""}
@@ -412,6 +412,8 @@ export async function render(el) {
 
   // Discounts: the administrator's presets plus open % and open amount typed by the cashier.
   const discountText = (d) => !d ? "" : d.mode === "pct" ? `${d.value}%` : money(d.value);
+  // The optional reference typed with a discount (staff card, doctor's slip, approval number). It is kept with the discount and shown on the check.
+  const refOf = (root) => root?.querySelector("[data-disc-ref]")?.value.trim() || "";
   function discountControls(scope, current) {
     const list = presets.filter((d) => d.scope === scope);
     const applied = current
@@ -419,6 +421,7 @@ export async function render(el) {
       : `<span class="disc-now muted">No discount applied</span>`;
     return `
       <div class="disc-box">
+        <label class="disc-ref-field"><span class="field-label">Reference (optional)</span><input type="text" data-disc-ref maxlength="60" value="${esc(current?.reference || "")}" placeholder="e.g. staff card, doctor's slip, approval no." /></label>
         <div class="disc-section">
           <span class="field-label">Saved discounts</span>
           <div class="disc-presets">${list.length ? list.map((d) => `<button type="button" class="chip ${current?.presetId === d.id ? "active" : ""}" data-preset="${esc(d.id)}">${esc(d.name)} · ${esc(discountText(d))}</button>`).join("")
@@ -438,12 +441,15 @@ export async function render(el) {
       </div>`;
   }
   // Open % and open amount ask for the value in a small dialog, and only when the button is pressed.
-  function openCustomDiscount(kind, onSet, afterwards) {
+  function openCustomDiscount(kind, onSet, afterwards, refPrefill = "") {
     const isPct = kind === "pct";
     openModal(isPct ? "Open % discount" : "Open amount discount", `
       <form id="od-form" class="item-adjust">
         <label>${isPct ? "Percentage off" : "Amount off"}
           <input id="od-val" type="number" inputmode="decimal" min="0" ${isPct ? 'max="100" step="0.5"' : 'step="0.01"'} placeholder="${isPct ? "e.g. 10" : "e.g. 50"}" required />
+        </label>
+        <label>Reference (optional)
+          <input id="od-ref" type="text" maxlength="60" value="${esc(refPrefill)}" placeholder="e.g. staff card, doctor's slip, approval no." />
         </label>
         <p class="muted small">${isPct ? "Taken off the price as a percentage, from 0 to 100." : "Taken off the price as a fixed amount."}</p>
         <div class="form-actions">
@@ -459,7 +465,7 @@ export async function render(el) {
           const v = Number(input.value);
           if (isPct && !(v > 0 && v <= 100)) return toast("Enter a percentage between 0 and 100", "error");
           if (!isPct && !(v > 0)) return toast("Enter an amount above 0", "error");
-          onSet({ name: isPct ? "Open %" : "Open amount", mode: isPct ? "pct" : "amt", value: isPct ? v : round2(v) });
+          onSet({ name: isPct ? "Open %" : "Open amount", mode: isPct ? "pct" : "amt", value: isPct ? v : round2(v), reference: body.querySelector("#od-ref").value.trim() });
           done();
         });
         setTimeout(() => input.focus(), 30);
@@ -468,10 +474,10 @@ export async function render(el) {
   function bindDiscountControls(root, onSet, afterwards) {
     root.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => {
       const d = presets.find((x) => x.id === b.dataset.preset);
-      if (d) onSet({ presetId: d.id, name: d.name, mode: d.mode, value: Number(d.value) });
+      if (d) onSet({ presetId: d.id, name: d.name, mode: d.mode, value: Number(d.value), reference: refOf(root) });
     }));
     root.querySelector("[data-disc-clear]").addEventListener("click", () => onSet(null));
-    root.querySelectorAll("[data-open-kind]").forEach((b) => b.addEventListener("click", () => openCustomDiscount(b.dataset.openKind, onSet, afterwards)));
+    root.querySelectorAll("[data-open-kind]").forEach((b) => b.addEventListener("click", () => openCustomDiscount(b.dataset.openKind, onSet, afterwards, refOf(root))));
   }
   // Item discounts: one row per product on the bill; each opens its own discount dialog.
   function paintItemDiscounts() {
@@ -928,6 +934,7 @@ export async function render(el) {
     const current = scope === "item" ? line.disc : st.billDisc;
     const list = presets.filter((d) => d.scope === scope);
     const apply = (disc) => {
+      if (disc) disc = { ...disc, reference: body.querySelector("#dl-ref")?.value.trim() || "" };
       if (scope === "bill") st.billDisc = disc;
       else line.disc = disc;
       close();
@@ -937,6 +944,7 @@ export async function render(el) {
     body.innerHTML = `
       <div class="dl-wrap">
         ${scope === "item" ? `<div class="dl-item"><span class="bl-thumb">${byId[line.id]?.imageUrl ? `<img src="${esc(byId[line.id].imageUrl)}" alt="" />` : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3.5 20.5 13.5a3.5 3.5 0 0 1-5 5L5.5 8.5a3.5 3.5 0 0 1 5-5z"/><path d="m8 8 8 8"/></svg>`}</span><div><strong>${esc(line.name)}</strong><small>${line.qty} × ${money(line.price)} = ${money(line.price * line.qty)}${line.disc ? ` · now ${esc(line.disc.name || "Discount")} ${esc(discountText(line.disc))}` : ""}</small></div></div>` : `<p class="muted small">Applies to the whole check.</p>`}
+        <label class="disc-ref-field">Reference (optional)<input id="dl-ref" type="text" maxlength="60" value="${esc(current?.reference || "")}" placeholder="e.g. staff card, doctor's slip, approval no." /></label>
         <div class="disc-list">${list.length
           ? list.map((d) => `<button type="button" class="disc-row ${current?.presetId === d.id ? "active" : ""}" data-preset="${esc(d.id)}"><strong>${esc(d.name)}</strong><span>${esc(discountText(d))}</span></button>`).join("")
           : `<p class="muted small">No ${scope === "item" ? "item" : "check"} discounts yet. The administrator creates them.</p>`}</div>
@@ -1427,7 +1435,7 @@ async function completeSale({ lines, billDisc = null, payments, customer, tender
       customerName: customer?.name || "Walk-in",
       items,
       subtotal: goods.subtotal, discount: goods.discount, discountPct: storedPct,
-      billDiscount: billDisc ? { name: billDisc.name || "", mode: billDisc.mode, value: Number(billDisc.value) || 0 } : null,
+      billDiscount: billDisc ? { name: billDisc.name || "", mode: billDisc.mode, value: Number(billDisc.value) || 0, reference: billDisc.reference || "" } : null,
       net: saleNet, vat: goods.vat, total: saleTotal, cogs: cogsTotal, priceExtra,
       serviceFees: feesTotal, serviceCount: services.length, transfersIn, transfersOut, collect,
       payment: method.key, paymentLabel: payments.map((p) => p.method.label).join(" + "),

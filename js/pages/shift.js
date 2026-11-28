@@ -1,6 +1,6 @@
 // Cash shift: the till is opened with a counted float and closed with a counted cash figure.
 // Expected cash = opening cash + cash sales − cash refunds, all since the shift opened. Sales can't be charged without an open shift.
-import { db, collection, doc, getDocs, addDoc, updateDoc, query, where, orderBy, limit, serverTimestamp } from "../firebase.js";
+import { db, collection, doc, getDocs, addDoc, updateDoc, deleteDoc, query, where, orderBy, limit, serverTimestamp } from "../firebase.js";
 import { session, settings, money, esc, icon, toast, audit, onSubmit, confirmBox, canWrite } from "../core.js";
 import { printHtml } from "../print.js";
 
@@ -131,7 +131,7 @@ export async function render(el) {
       ${open ? openCard(live, canAct) : openForm(canAct)}
       <section class="card">
         <header class="card-head"><h3>Recent shifts</h3></header>
-        ${historyTable(shifts)}
+        ${historyTable(shifts, session.role === "admin")}
       </section>
     </div>`;
 
@@ -147,6 +147,22 @@ export async function render(el) {
     } finally {
       b.disabled = false;
     }
+  }));
+
+  el.querySelectorAll("[data-delete-shift]").forEach((b) => b.addEventListener("click", async () => {
+    const shift = byId[b.dataset.deleteShift];
+    if (!shift) return;
+    const state = shift.status === "open" ? "This shift is still open." : "";
+    const ok = await confirmBox(`Delete the shift opened ${when(shift.openedAt)} by ${shift.openedBy || "staff"}? ${state} The shift record is removed from the database. Sales are not changed.`.replace(/\s+/g, " ").trim(), { title: "Delete shift", confirmText: "Delete", tone: "error" });
+    if (!ok) return;
+    try {
+      await deleteDoc(doc(db, "shifts", shift.id));
+    } catch (err) {
+      return toast(err?.code === "permission-denied" ? "Only an administrator can delete a shift." : err.message || "Could not delete.", "error");
+    }
+    await audit("shift.delete", { openedAt: when(shift.openedAt), status: shift.status, openingCash: num(shift.openingCash) });
+    toast("Shift deleted", "info");
+    await render(el);
   }));
 
   const form = el.querySelector("#sh-open");
@@ -228,10 +244,10 @@ function openCard(s, canAct) {
     </section>`;
 }
 
-function historyTable(list) {
+function historyTable(list, admin = false) {
   if (!list.length) return `<div class="empty-state small">${icon("cart")}<p>No shifts yet.</p></div>`;
   return `<div class="table-wrap"><table>
-    <thead><tr><th>Opened</th><th>By</th><th class="num">Opening</th><th class="num">Expected</th><th class="num">Counted</th><th class="num">Difference</th><th>Closed by</th><th></th></tr></thead>
+    <thead><tr><th>Opened</th><th>By</th><th class="num">Opening</th><th class="num">Expected</th><th class="num">Counted</th><th class="num">Difference</th><th>Closed by</th><th></th>${admin ? "<th></th>" : ""}</tr></thead>
     <tbody>${list.map((s) => `<tr>
       <td data-label="Opened">${esc(when(s.openedAt))}</td>
       <td data-label="By">${esc(s.openedBy || "")}</td>
@@ -241,5 +257,6 @@ function historyTable(list) {
       <td data-label="Difference" class="num">${s.status === "open" ? "" : `<span class="badge ${num(s.difference) === 0 ? "ok" : "danger"}">${money(num(s.difference))}</span>`}</td>
       <td data-label="Closed by">${esc(s.closedBy || (s.status === "open" ? "Still open" : ""))}</td>
       <td data-label="Report"><button class="btn ghost sm" type="button" data-report="${esc(s.id)}">${icon("print")}<span>Report</span></button></td>
+      ${admin ? `<td data-label="Delete"><button class="btn ghost sm danger-text" type="button" data-delete-shift="${esc(s.id)}">Delete</button></td>` : ""}
     </tr>`).join("")}</tbody></table></div>`;
 }

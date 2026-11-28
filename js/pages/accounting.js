@@ -1,5 +1,5 @@
 import { isPostable, ACCOUNT_STATUSES, statusLabel } from "../core.js";
-import { reserveJv, writeVoucher, reverseVoucher, numberExistingVouchers, voucherHtml, postWithVoucher, isPastDay } from "../journal.js";
+import { reserveJv, writeVoucher, reverseVoucher, numberExistingVouchers, voucherHtml, postWithVoucher, showVoucher, isPastDay } from "../journal.js";
 import { billInputHtml, readBillFrom, billRecord, viewBills } from "../bills.js";
 import { branding } from "../branding.js";
 import { manageExpenseCategories, expenseCategories } from "../expense-categories.js";
@@ -314,7 +314,7 @@ async function viewJournal(body) {
 
   body.querySelector("#j-table").addEventListener("click", (e) => {
     const tab = e.target.closest("[data-tab]");
-    if (tab) return window.open(`/voucher?jv=${encodeURIComponent(tab.dataset.tab)}`, "_blank");
+    if (tab) return showVoucher(tab.dataset.tab);
     const view = e.target.closest("[data-view]");
     if (view) return openVoucher(byId.get(view.dataset.view), name, () => load());
     const rev = e.target.closest("[data-reverse]");

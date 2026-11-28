@@ -319,7 +319,8 @@ service cloud.firestore {
         && request.resource.data.closedByUid == request.auth.uid
         && request.resource.data.openedByUid == resource.data.openedByUid
         && request.resource.data.openingCash == resource.data.openingCash;
-      allow delete: if false;
+      // Only an administrator can delete a shift record (for example a test shift). Sales are not changed.
+      allow delete: if isAdmin();
     }
 
     // Prescription register: append-only. Sales users record; readers of reports, accounting and the sale screen can view.

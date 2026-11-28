@@ -1,8 +1,10 @@
 // Journal vouchers (JV). Every posting gets the next JV number inside the same transaction as the money,
 // so a number is never used twice or left out. A posted voucher is never edited or deleted:
 // a correction is a reversal, which is a new voucher with its own number.
-import { db, doc, collection, getDoc, getDocs, query, orderBy, writeBatch, setDoc, runTransaction } from "./firebase.js";
-import { buildJournal, esc, money, todayISO } from "./core.js";
+import { db, doc, collection, getDoc, getDocs, query, where, limit, orderBy, writeBatch, setDoc, runTransaction } from "./firebase.js";
+import { buildJournal, esc, money, todayISO, openModal, toast, icon, session, settings } from "./core.js";
+import { branding } from "./branding.js";
+import { printHtml } from "./print.js";
 
 export const jvNumber = (n) => `JV-${String(n).padStart(6, "0")}`;
 const counterRef = () => doc(db, "counters", "main");
@@ -73,40 +75,65 @@ export async function numberExistingVouchers() {
 
 /**
  * Runs a posting started by a button click and shows its voucher in a new tab.
- * The tab is opened first, synchronously, because browsers only allow pop-ups during the click itself.
- * jvOf picks the JV number out of run()'s result (identity by default). When it is set, the tab opens that voucher. If the posting fails or has no voucher, the tab is closed.
- * Call it before any await in the click handler.
+ * jvOf picks the JV number out of run()'s result (identity by default). When it is set, that voucher opens in a pop-up dialog.
+ * The dialog opens after the caller has shown its own dialog (for example the receipt), so it sits on top of it.
  */
 export async function postWithVoucher(run, jvOf = (r) => r) {
-  const tab = window.open("about:blank", "_blank");
+  const result = await run();
+  const jvNo = jvOf(result);
+  if (jvNo) setTimeout(() => showVoucher(jvNo), 0);
+  return result;
+}
+
+/** Opens a posted voucher in a pop-up dialog on top of the current screen, with Print. */
+export async function showVoucher(jvNo) {
+  let v;
   try {
-    const result = await run();
-    const jvNo = jvOf(result);
-    if (jvNo) showVoucher(tab, jvNo);
-    else closeTab(tab);
-    return result;
+    v = await fetchVoucher(jvNo);
   } catch (err) {
-    closeTab(tab);
-    throw err;
+    toast(err.message || "Could not open the voucher.", "error");
+    return false;
   }
+  const names = await accountNames();
+  const accountName = (c) => names[c] || c;
+  const html = voucherHtml(v, {
+    shop: settings.shopName || branding.shopName || branding.appName || "MediPOS",
+    address: settings.shopAddress || "", phone: settings.shopPhone || "", tax: settings.taxNumber || "",
+    logo: branding.logoUrl || "", by: v.by || "", accountName,
+  });
+  openModal(`Voucher ${v.jvNo}`, `
+    <div class="jv-view">${html}</div>
+    <div class="form-actions"><button class="btn ghost" type="button" data-cancel>Close</button><button class="btn primary" type="button" data-print>${icon("print")}<span>Print</span></button></div>`,
+  (body, close) => {
+    body.querySelector("[data-cancel]").addEventListener("click", close);
+    body.querySelector("[data-print]").addEventListener("click", () => printHtml(`Journal voucher ${v.jvNo || ""}`, html));
+  }, { dialog: true, stack: true });
+  return true;
 }
 
-/** Points the tab at the voucher page. If the tab was blocked, the JV number is still shown in the app. */
-export function showVoucher(tab, jvNo) {
-  const url = new URL("/voucher", location.origin);
-  url.searchParams.set("jv", jvNo);
-  if (tab && !tab.closed) {
-    tab.location.href = url.href;
-    return true;
-  }
-  return false;
-}
-
-function closeTab(tab) {
+// The voucher is found by its JV number. The poster can always read their own; accounting and reports staff can read any.
+async function fetchVoucher(jvNo) {
+  const own = await getDocs(query(collection(db, "journal"), where("jvNo", "==", jvNo), where("byUid", "==", session.uid), limit(1)));
+  if (!own.empty) return own.docs[0].data();
+  let any;
   try {
-    if (tab && !tab.closed) tab.close();
+    any = await getDocs(query(collection(db, "journal"), where("jvNo", "==", jvNo), limit(1)));
   } catch {
-    /* the browser refused to close it: nothing to do */
+    throw new Error("You do not have access to this voucher.");
+  }
+  if (any.empty) throw new Error(`No voucher ${jvNo} was found.`);
+  return any.docs[0].data();
+}
+
+// Account names are for display only. Staff without access to the chart still see the codes.
+async function accountNames() {
+  try {
+    const snap = await getDocs(collection(db, "accounts"));
+    const names = {};
+    snap.forEach((d) => { names[d.id] = d.data().name || d.id; });
+    return names;
+  } catch {
+    return {};
   }
 }
 

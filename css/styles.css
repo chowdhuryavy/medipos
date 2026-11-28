@@ -1573,12 +1573,12 @@ body, button, input, select, textarea { font-family: var(--app-font); }
 .pay-tile svg, .pay-tile .pay-logo { width: 22px; height: 22px; }
 .pay-tile svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .pay-tile .pay-logo { object-fit: contain; }
-.pay-tile.pt-cash { grid-column: span 4; background: #1f5fbf; }
-.pay-tile.pt-card { grid-column: span 4; background: #3b82f6; }
-.pay-tile.pt-bkash { grid-column: span 4; background: #d61c7f; }
-.pay-tile.pt-nagad { grid-column: span 3; background: #f25a1e; }
-.pay-tile.pt-other { grid-column: span 3; background: #4f5bd5; }
-.pay-now { grid-column: span 6; min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.pay-tile.pt-cash { background: #1f5fbf; }
+.pay-tile.pt-card { background: #3b82f6; }
+.pay-tile.pt-bkash { background: #d61c7f; }
+.pay-tile.pt-nagad { background: #f25a1e; }
+.pay-tile.pt-other { background: #4f5bd5; }
+.pay-now { grid-column: 1 / -1; min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 10px; }
 .pay-now svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Discount list page */
@@ -2646,6 +2646,8 @@ html[data-theme="dark"] .splash .splash-sub, html[data-theme="dark"] .splash .sp
 
 /* Split payment: payment rows above the payment tiles */
 .split-box { display: grid; gap: 8px; padding: 10px; margin-bottom: 10px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); }
+/* Inside the payment dock the split box takes the full width, above the tiles (it was squeezed into one of 12 columns). */
+.pay-dock > .split-box { grid-column: 1 / -1; margin: 0; }
 .split-box[hidden] { display: none; }
 .split-list { display: grid; gap: 6px; }
 .split-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px; gap: 8px; align-items: center; }
@@ -2717,3 +2719,19 @@ html[data-theme="dark"] .rc-preview { background: #1e293b; }
   .kpi small { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .1px; }
   .kpi strong { font-size: clamp(22px, 2vw, 26px); line-height: 1.15; white-space: nowrap; }
 }
+
+/* Bills: tick boxes, select-all and the bulk action bar */
+.bulk-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.sel-all { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.sel-all input, .sel-box { width: 18px; height: 18px; margin: 0; accent-color: var(--brand); cursor: pointer; flex: none; }
+.bulk-count { color: var(--muted); font-size: 12px; }
+.bulk-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.bulk-actions [hidden] { display: none !important; }
+.bill-row { align-items: center; }
+.bill-row > .sel-box { align-self: flex-start; margin-top: 4px; }
+.sel-col { width: 36px; }
+
+/* Discount reference: a small optional box in the discount dialogs and on the check */
+.disc-ref-field { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.disc-ref-field input { min-height: 38px; box-sizing: border-box; width: 100%; }
+.disc-ref { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
