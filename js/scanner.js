@@ -80,7 +80,7 @@ export function scanCode(onCode) {
         toast(`Camera is not available: ${err.message}`, "error");
       }
     })();
-  });
+  }, { stack: true });
 }
 
 // Any button with data-scan-into="selector" fills that field with the scanned code.
