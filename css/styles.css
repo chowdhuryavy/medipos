@@ -2735,3 +2735,7 @@ html[data-theme="dark"] .rc-preview { background: #1e293b; }
 .disc-ref-field { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
 .disc-ref-field input { min-height: 38px; box-sizing: border-box; width: 100%; }
 .disc-ref { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
+
+/* Loading screen credit in light theme: the white text is for the dark splash only, so use the brand colour here. */
+html[data-theme="light"] .splash .app-credit .ac-by { color: var(--brand, #0f766e); text-shadow: none; }
+html[data-theme="light"] .splash .app-credit .ac-ver { color: #0f172a; background: #e6fffa; border: 1px solid #99f6e4; }
