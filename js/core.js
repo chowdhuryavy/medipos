@@ -95,11 +95,11 @@ export function applyAppFont() {
 export const WRITE_AREAS = ["pos", "inventory", "purchasing", "partners", "accounting"];
 
 export const DEFAULT_ROLES = {
-  admin:       { label: "Administrator", pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "purchasing", "partners", "accounting", "reports", "revenue", "pos-daily", "menu-engineering", "admin"], write: [...WRITE_AREAS] },
+  admin:       { label: "Administrator", pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "purchasing", "partners", "accounting", "reports", "admin"], write: [...WRITE_AREAS] },
   pharmacist:  { label: "Pharmacist",    pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "purchasing", "partners", "reports"], write: ["pos", "inventory", "purchasing", "partners"] },
   cashier:     { label: "Cashier",       pages: ["dashboard", "pos", "bills", "shift", "returns", "partners"], write: ["pos", "partners"] },
   storekeeper: { label: "Storekeeper",   pages: ["inventory", "purchasing", "partners"], write: ["inventory", "purchasing"] },
-  accountant:  { label: "Accountant",    pages: ["dashboard", "accounting", "reports", "revenue", "pos-daily", "menu-engineering", "purchasing", "partners"], write: ["accounting"] },
+  accountant:  { label: "Accountant",    pages: ["dashboard", "accounting", "reports", "purchasing", "partners"], write: ["accounting"] },
 };
 
 // Filled by loadSettings() from settings/roles in Firestore; edited by the admin.
@@ -187,7 +187,6 @@ export async function loadSettings() {
     if (pages.includes("pos") && !pages.includes("prescriptions")) add.push("prescriptions");
     if (pages.includes("pos") && !pages.includes("bills")) add.push("bills");
     if (pages.includes("inventory") && !pages.includes("import")) add.push("import");
-    if (pages.includes("reports")) for (const p of ["revenue", "pos-daily", "menu-engineering"]) if (!pages.includes(p)) add.push(p);
     if (add.length) roles[key].pages = [...pages, ...add];
     // A saved role with its own per-screen actions gets Bills with the same actions as the sale screen.
     if (roles[key].actions && !roles[key].actions.bills && roles[key].actions.pos) roles[key].actions.bills = [...roles[key].actions.pos];

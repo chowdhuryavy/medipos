@@ -11,8 +11,21 @@ const GROUPS = [["day", "Day"], ["month", "Month"], ["year", "Year"]];
 // Only admins can read the Sheets secret (settings/integrations), so only they can send reports.
 const CAN_SYNC = ["admin"];
 
+// The other report views open in this page's own tabs. Each one is loaded when its tab is chosen.
+const VIEWS = [
+  ["revenue", "Revenue comparison", "../report-views/revenue.js"],
+  ["pos-daily", "Daily POS sales", "../report-views/pos-daily.js"],
+  ["menu-engineering", "Menu engineering", "../report-views/menu-engineering.js"],
+];
+
 export async function render(el) {
   el.innerHTML = `
+    <div class="tabs" role="tablist" id="rep-tabs">
+      <button class="tab active" data-rtab="main" role="tab">Reports</button>
+      ${VIEWS.map(([k, l]) => `<button class="tab" data-rtab="${k}" role="tab">${l}</button>`).join("")}
+    </div>
+    <div id="rep-sub" hidden></div>
+    <div id="rep-main">
     <section class="card">
       <div class="toolbar wrap">
         <div class="seg" id="r-kind" role="radiogroup">
@@ -40,7 +53,24 @@ export async function render(el) {
         ${CAN_SYNC.includes(session.role) ? `<button class="btn ghost" id="r-sync">${icon("sync")}<span>Send to Google Sheets</span></button>` : ""}
       </div>
     </section>
-    <div id="r-out"></div>`;
+    <div id="r-out"></div>
+    </div>`;
+
+  const sub = el.querySelector("#rep-sub");
+  el.querySelector("#rep-tabs").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-rtab]");
+    if (!b) return;
+    const key = b.dataset.rtab;
+    el.querySelectorAll("#rep-tabs .tab").forEach((t) => t.classList.toggle("active", t === b));
+    el.querySelector("#rep-main").hidden = key !== "main";
+    sub.hidden = key === "main";
+    if (key === "main") return;
+    const view = VIEWS.find(([k]) => k === key);
+    sub.innerHTML = `<div class="skeleton"></div>`;
+    const mod = await import(view[2]);
+    sub.innerHTML = "";
+    await mod.render(sub);
+  });
 
   let tables = null;
   const out = el.querySelector("#r-out");
