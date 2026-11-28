@@ -303,6 +303,7 @@ async function viewJournal(body) {
                 ${e.jvNo ? `<button class="btn ghost sm" data-tab="${esc(e.jvNo)}" type="button">Open</button>` : ""}
                 ${canEdit && e.jvNo && !e.reverses && e.status !== "reversed"
                   ? `<button class="btn ghost sm" data-reverse="${esc(e.id)}">Reverse</button>` : ""}
+                ${session.role === "admin" ? `<button class="btn ghost sm danger-text" data-delete-jv="${esc(e.id)}">Delete</button>` : ""}
               </td>
             </tr>
             <tr class="detail hidden" data-detail="${esc(e.id)}"><td colspan="8">
@@ -319,6 +320,8 @@ async function viewJournal(body) {
     if (view) return openVoucher(byId.get(view.dataset.view), name, () => load());
     const rev = e.target.closest("[data-reverse]");
     if (rev) return openReverse(byId.get(rev.dataset.reverse), () => load());
+    const del = e.target.closest("[data-delete-jv]");
+    if (del) return deleteVoucher(byId.get(del.dataset.deleteJv), () => load());
     if (e.target.closest("button, a")) return;
     const tr = e.target.closest(".expandable");
     if (tr) body.querySelector(`[data-detail="${CSS.escape(tr.dataset.jid)}"]`)?.classList.toggle("hidden");
@@ -345,6 +348,22 @@ async function viewJournal(body) {
 }
 
 // Printable voucher, shown in a dialog first.
+// Admin only: removes a voucher from the journal (for example a test posting). Stock, balances on sales and
+// other records are not changed, so use it for test data or a voucher entered by mistake.
+async function deleteVoucher(v, reload) {
+  if (!v) return;
+  const ok = await confirmBox(`Delete voucher ${v.jvNo || "(no number)"}? It is removed from the journal and every report. Stock and sales are not changed.`, { title: "Delete voucher", confirmText: "Delete", tone: "error" });
+  if (!ok) return;
+  try {
+    await deleteDoc(doc(db, "journal", v.id));
+  } catch (err) {
+    return toast(err?.code === "permission-denied" ? "Only an administrator can delete a voucher." : err.message || "Could not delete.", "error");
+  }
+  await audit("journal.delete", { jvNo: v.jvNo || "", amount: v.debit || v.credit || 0, memo: v.memo || "" });
+  toast("Voucher deleted", "info");
+  reload();
+}
+
 function openVoucher(v, name, reload) {
   if (!v) return;
   const html = voucherHtml(v, {

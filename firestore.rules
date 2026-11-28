@@ -175,7 +175,8 @@ service cloud.firestore {
     }
     match /saleReturns/{id} {
       allow read: if can('returns', 'view');
-      allow write: if false;
+      allow create, update: if false;
+      allow delete: if isAdmin();
     }
     // Discount approvals: written by the server only.
     match /approvals/{id} {
@@ -191,7 +192,8 @@ service cloud.firestore {
           && request.resource.data.data is string && request.resource.data.data.size() <= 900000
           && request.resource.data.copied == false
           && request.resource.data.uploadedByUid == request.auth.uid;
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if isAdmin();
       }
       allow read: if can('purchasing', 'view') || can('reports', 'view') || can('accounting', 'view') || can('partners', 'edit');
       allow create: if can('purchasing', 'add');
@@ -201,7 +203,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid', 'status', 'paidAt'])
         && request.resource.data.paid >= resource.data.paid
         && request.resource.data.paid <= resource.data.total;
-      allow delete: if false;
+      allow delete: if isAdmin();
     }
     match /journal/{id} {
       // Accounting and reports staff read every voucher. Anyone else reads only the vouchers they posted themselves
@@ -221,7 +223,8 @@ service cloud.firestore {
         // Voiding a closed sale reverses its own sale entry (marks it reversed).
         || (can('pos', 'add') && resource.data.get('type', '') == 'sale'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reversedBy']));
-      allow delete: if false;
+      // Only an administrator can delete a voucher (for example test data). Normal staff never delete one.
+      allow delete: if isAdmin();
     }
     match /expenses/{id} {
       match /bills/{bid} {
@@ -233,11 +236,13 @@ service cloud.firestore {
           && request.resource.data.data is string && request.resource.data.data.size() <= 900000
           && request.resource.data.copied == false
           && request.resource.data.uploadedByUid == request.auth.uid;
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if isAdmin();
       }
       allow read: if can('accounting', 'view');
       allow create: if can('accounting', 'add');
-      allow update, delete: if false;
+      allow update: if false;
+        allow delete: if isAdmin();
     }
 
     // ───── accounting setup ─────
@@ -253,7 +258,8 @@ service cloud.firestore {
       allow read: if isActive();
       // Every area that posts to the journal takes a journal voucher number from here.
       allow create: if canWrite('pos') || canWrite('purchasing') || canWrite('accounting') || canWrite('partners') || canWrite('inventory');
-      allow update: if (canWrite('pos') || canWrite('purchasing') || canWrite('accounting') || canWrite('partners') || canWrite('inventory'))
+      // Administrators may restart the numbers (Reset transactions). Everyone else can only move them forward.
+      allow update: if isAdmin() || (canWrite('pos') || canWrite('purchasing') || canWrite('accounting') || canWrite('partners') || canWrite('inventory'))
         && request.resource.data.get('sale', 0) >= resource.data.get('sale', 0)
         && request.resource.data.get('purchase', 0) >= resource.data.get('purchase', 0)
         && request.resource.data.get('jv', 0) >= resource.data.get('jv', 0);
@@ -328,7 +334,8 @@ service cloud.firestore {
       allow read: if can('pos', 'view') || can('reports', 'view') || can('accounting', 'view');
       allow create: if can('pos', 'add') && request.resource.data.recordedByUid == request.auth.uid
         && request.resource.data.items is list && request.resource.data.items.size() >= 1;
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isAdmin();
     }
     // Doctors and clinics used on prescriptions. Sales users add; only administrators remove.
     match /doctors/{id} {

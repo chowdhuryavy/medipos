@@ -38,6 +38,7 @@ const TABS = [
   ["branding", "Branding & email", "image"],
   ["reports", "Scheduled reports", "reports"],
   ["backup", "Daily backup", "download"],
+  ["reset", "Reset transactions", "shield"],
   ["integrations", "Integrations", "send"],
   ["buttons", "Button style", "menu"],
   ["audit", "Activity log", "search"],
@@ -54,7 +55,7 @@ export async function render(el) {
     </div>
     <div id="adm-body"></div>`;
   const body = el.querySelector("#adm-body");
-  const views = { users: viewUsers, locked: viewLocked, settings: viewSettings, versions: viewVersions, health: viewHealth, emailtest: viewEmailTest, lists: viewLists, discounts: viewDiscounts, roles: viewRoles, branding: viewBranding, reports: viewScheduledReports, backup: viewBackup, integrations: viewIntegrations, audit: viewAudit, buttons: viewButtonStyle };
+  const views = { users: viewUsers, locked: viewLocked, settings: viewSettings, versions: viewVersions, health: viewHealth, emailtest: viewEmailTest, lists: viewLists, discounts: viewDiscounts, roles: viewRoles, branding: viewBranding, reports: viewScheduledReports, backup: viewBackup, integrations: viewIntegrations, audit: viewAudit, buttons: viewButtonStyle, reset: viewReset };
   const go = async (tab) => {
     el.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
     body.innerHTML = `<div class="skeleton"></div>`;
@@ -2275,5 +2276,65 @@ async function viewEmailTest(body) {
     } finally {
       btn.disabled = false;
     }
+  });
+}
+
+/* ───────── Reset transactions (test data) ───────── */
+
+// Postings deleted by the reset. Products, customers, suppliers, accounts, settings, staff and the activity log are kept.
+const RESET_TOP = ["sales", "returns", "saleReturns", "journal", "shifts", "openBills", "voidedBills", "prescriptions"];
+const RESET_WITH_BILLS = ["purchases", "expenses"];
+
+// Deletes every document in a collection (or sub-collection), 400 at a time, and counts them.
+async function deleteAllIn(segments, label, counts) {
+  for (;;) {
+    const snap = await getDocs(query(collection(db, ...segments), limit(400)));
+    if (snap.empty) return;
+    const batch = writeBatch(db);
+    snap.docs.forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+    counts[label] = (counts[label] || 0) + snap.size;
+  }
+}
+
+async function viewReset(body) {
+  body.innerHTML = `
+    <section class="card">
+      <header class="card-head"><h3>${icon("shield")}<span>Reset transactions</span></h3></header>
+      <p class="muted small">Deletes every posting: journal vouchers, sales, returns, voids, purchases and their bills, expenses and their bills, cash shifts, open bills, void records and prescriptions. Receipt, purchase and voucher numbers start again from the beginning.</p>
+      <p class="muted small"><b>Kept:</b> products, batches, customers, suppliers, chart of accounts, settings, staff and the activity log. <b>Stock and customer balances are not changed.</b></p>
+      <p class="muted small"><b>This cannot be undone.</b> Use it only for test data.</p>
+      <form id="rs-reset" class="form-grid">
+        <label class="span-2">Type RESET to confirm<input name="confirm" autocomplete="off" placeholder="RESET" /></label>
+        <div class="form-actions span-2"><button class="btn danger" type="submit" id="rs-go" disabled>Delete all transactions</button></div>
+      </form>
+      <div id="rs-result" class="muted small" aria-live="polite"></div>
+    </section>`;
+  const form = body.querySelector("#rs-reset");
+  const input = form.querySelector('[name="confirm"]');
+  const go = form.querySelector("#rs-go");
+  input.addEventListener("input", () => { go.disabled = input.value.trim() !== "RESET"; });
+  onSubmit(form, async () => {
+    if (input.value.trim() !== "RESET") throw new Error("Type RESET to confirm.");
+    if (!(await confirmBox("Delete every transaction now? This cannot be undone.", { title: "Final check", confirmText: "Yes, delete", tone: "error" }))) return;
+    const out = body.querySelector("#rs-result");
+    const counts = {};
+    for (const name of RESET_TOP) {
+      out.textContent = `Deleting ${name}…`;
+      await deleteAllIn([name], name, counts);
+    }
+    for (const parent of RESET_WITH_BILLS) {
+      out.textContent = `Deleting ${parent} and their bills…`;
+      const parents = await getDocs(collection(db, parent));
+      for (const p of parents.docs) await deleteAllIn([parent, p.id, "bills"], `${parent} bills`, counts);
+      await deleteAllIn([parent], parent, counts);
+    }
+    // Numbers start again: the next receipt, purchase and voucher are number 1.
+    out.textContent = "Restarting the numbers…";
+    await setDoc(doc(db, "counters", "main"), { sale: 0, purchase: 0, jv: 0 }, { merge: true });
+    await audit("transactions.reset", { counts });
+    const lines = Object.entries(counts).map(([k, v]) => `${k}: ${v}`);
+    out.textContent = lines.length ? `Deleted ${lines.join(", ")}. Numbers restart from 1.` : "Nothing to delete. Numbers restart from 1.";
+    toast("Transactions deleted", "success");
   });
 }
