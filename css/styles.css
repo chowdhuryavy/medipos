@@ -2281,6 +2281,15 @@ html[data-theme="light"] .login-card label, html[data-theme="light"] .login-card
 }
 
 /* Camera view for the bundled barcode library (iPhone, Firefox and other browsers). */
+/* Phone: manual entry lines use two columns; the account takes the top row and Remove sits beside it.
+   Inputs can shrink to the phone width, so the date field no longer runs off the right edge. */
+@media (max-width: 600px) {
+  .jl-row { grid-template-columns: 1fr 1fr auto; }
+  .jl-row select { grid-column: 1 / 3; grid-row: 1; }
+  .jl-row [data-rm] { grid-column: 3; grid-row: 1; }
+  .modal-body input, .modal-body select { min-width: 0; max-width: 100%; }
+}
+
 /* Camera scanner: a fixed-height window that the camera fills, so the barcode is large enough to read. */
 .scan-view { width: 100%; height: min(52vh, 360px); border-radius: 18px; overflow: hidden; background: #000; position: relative; }
 .scan-view div, .scan-view video, .scan-view canvas { width: 100% !important; height: 100% !important; }

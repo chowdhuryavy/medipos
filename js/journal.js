@@ -180,6 +180,7 @@ export function voucherHtml(v, { shop, address = "", phone = "", tax = "", logo 
     </header>
     <dl class="jv-strip">
       <div><dt>Date</dt><dd>${esc(v.date || "—")}</dd></div>
+      <div><dt>Period</dt><dd>${esc(String(v.date || "").slice(0, 7) || "—")}</dd></div>
       <div><dt>Reference</dt><dd>${esc(v.ref || "—")}</dd></div>
       <div><dt>Entry type</dt><dd>${esc(typeLabel)}</dd></div>
       <div><dt>Posted by</dt><dd>${esc(v.by || "—")}</dd></div>

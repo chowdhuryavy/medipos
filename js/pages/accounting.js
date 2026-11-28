@@ -3,7 +3,7 @@ import { reserveJv, writeVoucher, reverseVoucher, numberExistingVouchers, vouche
 import { billInputHtml, readBillFrom, billRecord, viewBills } from "../bills.js";
 import { branding } from "../branding.js";
 import { manageExpenseCategories, expenseCategories } from "../expense-categories.js";
-import { periodOf, closedDateCheck, assertPeriodsOpen, setOpenRange, openRange, openRangeText } from "../periods.js";
+import { periodOf, closedDateCheck, assertPeriodsOpen, setOpenRange, openRange, openRangeText, isOpenMonth } from "../periods.js";
 import { onSubmit, onAction, downloadCSV, canAct } from "../core.js";
 import { printHtml } from "../print.js";
 import { SERVICE_TYPES, serviceProviders, floatKey } from "../services.js";
@@ -491,6 +491,7 @@ function openManualEntry(accounts, reload) {
   openModal("Manual journal entry", `
     <form id="me" class="form-grid">
       <label>Date<input name="date" type="date" value="${todayISO()}" required /></label>
+      <p class="span-2 muted small" id="me-period">Checking period…</p>
       <label>Reference<input name="ref" placeholder="Optional" /></label>
       <label class="span-2">Memo<input name="memo" required /></label>
     </form>
@@ -517,6 +518,25 @@ function openManualEntry(accounts, reload) {
       badge.className = `badge ${ok ? "ok" : "danger"}`;
     };
     jl.addEventListener("input", recalc);
+
+    // Shows which period the date falls in, and whether it is open for posting.
+    const dateIn = body.querySelector('#me [name="date"]');
+    const periodLine = body.querySelector("#me-period");
+    const showPeriod = async () => {
+      const key = periodOf(dateIn.value);
+      if (!key) { periodLine.textContent = ""; return; }
+      try {
+        const open = isOpenMonth(key, await openRange());
+        periodLine.textContent = `Period ${key}: ${open ? "open for posting" : "closed. Entries cannot be dated in this period."}`;
+        periodLine.style.color = open ? "" : "var(--danger, #b91c1c)";
+      } catch {
+        periodLine.textContent = "Period: could not be checked.";
+      }
+    };
+    dateIn.addEventListener("input", showPeriod);
+    dateIn.addEventListener("change", showPeriod);
+    showPeriod();
+
     body.querySelector("#jl-add").addEventListener("click", () => {
       jl.insertAdjacentHTML("beforeend", rowHtml());
     });
