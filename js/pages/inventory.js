@@ -282,7 +282,7 @@ function productForm(p = {}) {
     </form>`;
 }
 
-function openProduct(p, reload) {
+export function openProduct(p, reload) {
   openModal(p ? `Edit ${p.name}` : "New product", productForm(p || {}), (body, close) => {
     const form = body.querySelector("#pf");
     const rowsEl = body.querySelector("#pk-rows");

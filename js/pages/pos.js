@@ -9,6 +9,7 @@ import {
 } from "../core.js";
 import { unitsOf, unitByKey, toPieces, unitOptions, baseName } from "../packs.js";
 import { notifyOnce, rolesWith } from "../notifications.js";
+import { openProduct } from "./inventory.js";
 import { SERVICE_TYPES, serviceProviders, serviceLine, serviceJournalLines, serviceBreakdown, floatKey, applyFloat, calcFee } from "../services.js";
 
 const GRID_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>';
@@ -336,7 +337,7 @@ export async function render(el) {
       : shown.map(productCard).join("");
     grid.innerHTML = shown.length
       ? (pageView.view === "list" ? `<div class="pl-head"><span></span><span>Product</span><span>Category · SKU</span><span>Price · Stock</span><span>Expiry</span><span></span></div>` : "") + body
-      : `<div class="empty-state small">${icon("search")}<p>No products match your search or filter.</p>${can("inventory") ? `<a class="btn primary sm" href="#/inventory">${icon("plus")}<span>Add a new product</span></a>` : ""}</div>`;
+      : `<div class="empty-state small">${icon("search")}<p>No products match your search or filter.</p>${can("inventory") ? `<button type="button" class="btn primary sm" data-new-product>${icon("plus")}<span>Add a new product</span></button>` : ""}</div>`;
     $("#p-result").textContent = `${list.length} product${list.length === 1 ? "" : "s"}`;
     const more = list.length - shown.length;
     $("#p-more-row").hidden = more <= 0;
@@ -970,7 +971,14 @@ export async function render(el) {
   el.querySelectorAll("[data-svc]").forEach((b) => b.addEventListener("click", () => openServiceForm(b.dataset.svc)));
   $("#p-grid").addEventListener("click", (e) => {
     const b = e.target.closest("[data-add]");
-    if (b) add(b.dataset.add);
+    if (b) return add(b.dataset.add);
+    // Same product form as Inventory, opened here. A new product is shown after the bill is finished, so the bill is not lost.
+    if (e.target.closest("[data-new-product]")) {
+      openProduct(null, () => {
+        if (st.cart.size) return toast("Product saved. It will appear in the catalogue after this sale.", "success");
+        render(el);
+      });
+    }
   });
   $("#p-lines").addEventListener("click", (e) => {
     const o = e.target.closest("[data-open]");
