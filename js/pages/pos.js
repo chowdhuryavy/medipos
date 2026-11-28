@@ -86,6 +86,7 @@ export async function render(el) {
         <div class="cat-bar">
           <div class="cat-chips-wrap" id="p-catwrap">
             <div class="chips cat-chips" id="p-cats" role="tablist"></div>
+            <div class="chips sub-chips" id="p-subs" role="group" aria-label="Sub groups" hidden></div>
             <div class="more-menu" id="p-more" hidden></div>
           </div>
           <div class="cat-tools">
@@ -224,10 +225,12 @@ export async function render(el) {
     const items = tabsOn()
       ? [1, 2].map((n) => ({ kind: "tab", key: String(n), label: tabLabel(n), active: String(n) === st.tab }))
       : ["All", ...new Set(products.map((p) => p.category || "General"))].map((c) => ({ kind: "cat", key: c, label: c, active: c === st.cat }));
-    const subs = tabsOn() ? [] : scopeSubs();
-    if (subs.length) {
-      items.push({ kind: "sep" });
-      ["", ...subs].forEach((s) => items.push({ kind: "sub", key: s, label: s || "All groups", active: s === st.sub }));
+    // Sub groups get their own row. They appear when a category is chosen and follow it live.
+    const subs = tabsOn() || st.cat === "All" ? [] : scopeSubs();
+    const subRow = $("#p-subs");
+    if (subRow) {
+      subRow.hidden = !subs.length;
+      subRow.innerHTML = subs.length ? ["", ...subs].map((s) => `<button type="button" class="chip sub${s === st.sub ? " active" : ""}" data-kind="sub" data-key="${esc(s)}">${esc(s || "All groups")}</button>`).join("") : "";
     }
     $("#p-cats").innerHTML = items.map((it) => it.kind === "sep"
       ? `<span class="chip-sep" aria-hidden="true"></span>`

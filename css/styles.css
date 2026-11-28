@@ -2501,3 +2501,9 @@ html[data-theme="light"] .pos-actionbar .act-tile:hover { border-color: var(--br
 #od-form .form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
 
 .pos-bill .step-btns { grid-template-columns: minmax(0, 1fr); }
+
+/* Sub groups: their own row under the categories, shown when a category is chosen */
+.cat-chips-wrap .sub-chips { flex-wrap: nowrap; overflow-x: auto; margin-top: 6px; padding: 2px; }
+.cat-chips-wrap .sub-chips[hidden] { display: none !important; }
+.cat-chips-wrap .sub-chips .chip { font-size: 13px; padding: 6px 12px; min-height: 0; }
+.cat-chips-wrap .sub-chips .chip.active { border-color: var(--brand); color: var(--brand); }
