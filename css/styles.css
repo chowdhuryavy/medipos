@@ -2739,3 +2739,11 @@ html[data-theme="dark"] .rc-preview { background: #1e293b; }
 /* Loading screen credit in light theme: the white text is for the dark splash only, so use the brand colour here. */
 html[data-theme="light"] .splash .app-credit .ac-by { color: var(--brand, #0f766e); text-shadow: none; }
 html[data-theme="light"] .splash .app-credit .ac-ver { color: #0f172a; background: #e6fffa; border: 1px solid #99f6e4; }
+
+/* Sign-in on phones and short windows: the card is centred without its top being cut off, and it scrolls when it is taller
+   than the window. The version, "Designed by" and rights lines stay visible (they were hidden on short screens). */
+.login-screen { place-items: safe center; overflow-y: auto; }
+@media (max-height: 700px) {
+  .login-card .app-credit { display: flex; }
+  .login-card .login-rights { display: block; font-size: 11px; }
+}

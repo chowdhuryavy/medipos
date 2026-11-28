@@ -83,8 +83,9 @@ export function scanCode(onCode) {
             { facingMode: "environment" },
             {
               fps: 10,
-              // Higher resolution and continuous autofocus so small barcodes on the box are sharp enough to read.
-              videoConstraints: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: "continuous" }] },
+              // Higher resolution so small barcodes on the box are sharp enough to read. Focus is left to the phone:
+              // iPhone Safari rejects the "continuous focus" constraint and the camera then fails to start.
+              videoConstraints: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } },
             },
             (text) => found(text),
             () => {}
