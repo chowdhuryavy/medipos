@@ -326,8 +326,16 @@ export async function render(el) {
     const shown = list.slice(0, pageView.limit);
     const grid = $("#p-grid");
     grid.classList.toggle("is-list", pageView.view === "list");
+    // With "All" selected, products are grouped under their category, each group with a heading.
+    const grouped = st.cat === "All" && !tabsOn() && !st.q.trim();
+    const body = grouped
+      ? [...new Set(shown.map((p) => p.category || "General"))].map((g) => {
+          const items = shown.filter((p) => (p.category || "General") === g);
+          return `<div class="pv-group-h"><b>${esc(g)}</b><small>${items.length} item${items.length === 1 ? "" : "s"}</small></div>` + items.map(productCard).join("");
+        }).join("")
+      : shown.map(productCard).join("");
     grid.innerHTML = shown.length
-      ? (pageView.view === "list" ? `<div class="pl-head"><span></span><span>Product</span><span>Category · SKU</span><span>Price · Stock</span><span>Expiry</span><span></span></div>` : "") + shown.map(productCard).join("")
+      ? (pageView.view === "list" ? `<div class="pl-head"><span></span><span>Product</span><span>Category · SKU</span><span>Price · Stock</span><span>Expiry</span><span></span></div>` : "") + body
       : `<div class="empty-state small">${icon("search")}<p>No products match your search or filter.</p>${can("inventory") ? `<a class="btn primary sm" href="#/inventory">${icon("plus")}<span>Add a new product</span></a>` : ""}</div>`;
     $("#p-result").textContent = `${list.length} product${list.length === 1 ? "" : "s"}`;
     const more = list.length - shown.length;

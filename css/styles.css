@@ -2711,3 +2711,8 @@ kbd { font: 700 11px/1 var(--app-font, inherit); padding: 4px 6px; border-radius
   .pv-dock { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .pv .qa.qa-sep { margin-left: 0; }
 }
+
+/* Sell screen: group headings in the catalogue */
+.pv .pv-group-h { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; margin-top: 6px; padding-bottom: 4px; border-bottom: 2px solid var(--pv-line); }
+.pv .pv-group-h b { font-size: 14px; color: var(--pv-ink); }
+.pv .pv-group-h small { color: var(--pv-muted); font-size: 12px; }
