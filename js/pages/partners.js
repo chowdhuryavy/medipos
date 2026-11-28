@@ -2,7 +2,7 @@ import { openPaySupplier } from "../payables.js";
 import { reserveJv, writeVoucher, postWithVoucher } from "../journal.js";
 import { onSubmit, onAction, onDelegated } from "../core.js";
 import { db, collection, doc, getDocs, addDoc, updateDoc, deleteDoc, runTransaction, serverTimestamp } from "../firebase.js";
-import { settings, money, esc, icon, toast, openModal, confirmBox, round2, buildJournal, audit, ACCOUNTS, can, session } from "../core.js";
+import { settings, money, esc, icon, toast, openModal, confirmBox, round2, buildJournal, audit, ACCOUNTS, can, canAct, session } from "../core.js";
 
 export async function render(el) {
   const showSuppliers = can("purchasing");
@@ -28,7 +28,7 @@ export async function render(el) {
 
 function paint(body, type, list, reload) {
   const isCustomer = type === "customers";
-  const canDelete = session.role === "admin";
+  const canDelete = canAct("partners", "delete");
   body.innerHTML = `
     <div class="toolbar">
       <div class="search-bar">${icon("search")}<input id="pt-q" type="search" placeholder="Search by name or phone" /></div>

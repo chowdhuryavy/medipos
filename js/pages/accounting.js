@@ -311,7 +311,7 @@ async function viewJournal(body) {
                 ${canEdit && e.jvNo && !e.reverses && e.status !== "reversed" && !isClosed(e.date)
                   ? `<button class="btn ghost sm" data-reverse="${esc(e.id)}">Reverse</button>`
                   : isClosed(e.date) ? `<span class="badge">Period closed</span>` : ""}
-                ${session.role === "admin" ? `<button class="btn ghost sm danger-text" data-delete-jv="${esc(e.id)}">Delete</button>` : ""}
+                ${canAct("accounting", "delete") ? `<button class="btn ghost sm danger-text" data-delete-jv="${esc(e.id)}">Delete</button>` : ""}
               </td>
             </tr>
             <tr class="detail hidden" data-detail="${esc(e.id)}"><td colspan="8">

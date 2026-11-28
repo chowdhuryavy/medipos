@@ -2,7 +2,7 @@
 // Each tab has a date filter (from / to) and a search box. The lists are kept in memory, so a tab shows at once and refreshes in the background.
 // Rows can be ticked one by one, or all shown rows at once with the top box, and then voided or deleted together.
 import { db, collection, doc, getDocs, addDoc, deleteDoc, query, orderBy, limit, serverTimestamp, runTransaction, increment } from "../firebase.js";
-import { esc, icon, toast, openModal, money, fmtDateTime, calcTotals, round2, audit, session, confirmBox, settings, buildJournal, todayISO, onSubmit } from "../core.js";
+import { esc, icon, toast, openModal, money, fmtDateTime, calcTotals, round2, audit, session, confirmBox, settings, buildJournal, todayISO, onSubmit, canAct } from "../core.js";
 import { reserveJv, writeVoucher } from "../journal.js";
 import { unitsOf } from "../packs.js";
 import { choosePrint, saleForPrint } from "../print.js";
@@ -119,7 +119,7 @@ function syncBulk(body) {
   all.checked = shown.length > 0 && shownOn === shown.length;
   all.indeterminate = shownOn > 0 && shownOn < shown.length;
   head.querySelector("[data-bulk-count]").textContent = sel.size ? `${sel.size} selected` : "Tick rows to act on several at once";
-  head.querySelectorAll("[data-bulk]").forEach((b) => { b.hidden = !sel.size || (b.dataset.admin === "1" && !isAdmin()); });
+  head.querySelectorAll("[data-bulk]").forEach((b) => { b.hidden = !sel.size || (b.dataset.admin === "1" && !canDelete()); });
   body.querySelectorAll("[data-sel]").forEach((cb) => { cb.checked = sel.has(cb.dataset.sel); });
 }
 
@@ -241,11 +241,11 @@ const openRow = (b) => `
     <div class="row-actions">
       <button class="btn primary sm" data-open-bill="${esc(b.id)}">Open</button>
       <button class="btn ghost sm" data-void-open="${esc(b.id)}">Void</button>
-      ${isAdmin() ? `<button class="btn ghost sm danger-text" data-delete-open="${esc(b.id)}">Delete</button>` : ""}
+      ${canDelete() ? `<button class="btn ghost sm danger-text" data-delete-open="${esc(b.id)}">Delete</button>` : ""}
     </div>
   </div>`;
 
-const isAdmin = () => session.role === "admin";
+const canDelete = () => canAct("pos", "delete");
 
 /**
  * Voids a closed sale: its stock goes back into the batches it came from, a credit sale comes off the customer's balance,
@@ -353,7 +353,7 @@ async function closedTab(body, ctx = {}) {
           <td class="sel-col"><input type="checkbox" class="sel-box" data-sel="${esc(s.id)}" aria-label="Select this bill" /></td>
           <td>${esc(s.invoiceNo || "")}</td><td>${fmtDateTime(s.createdAt)}</td><td>${esc(s.cashier || "")}</td>
           <td>${esc(s.paymentLabel || s.payment || "")}</td><td class="r">${money(s.total)}</td><td>${statusText(s)}</td>
-          <td class="r row-actions"><button type="button" class="btn ghost sm" data-reprint="${esc(s.id)}">${icon("print")}<span>Reprint</span></button>${s.status === "voided" ? "" : `<button type="button" class="btn ghost sm" data-reopen-sale="${esc(s.id)}">Reopen</button><button type="button" class="btn ghost sm" data-void-sale="${esc(s.id)}">Void</button>`}${isAdmin() ? `<button type="button" class="btn ghost sm danger-text" data-delete-sale="${esc(s.id)}">Delete</button>` : ""}</td></tr>`).join("")
+          <td class="r row-actions"><button type="button" class="btn ghost sm" data-reprint="${esc(s.id)}">${icon("print")}<span>Reprint</span></button>${s.status === "voided" ? "" : `<button type="button" class="btn ghost sm" data-reopen-sale="${esc(s.id)}">Reopen</button><button type="button" class="btn ghost sm" data-void-sale="${esc(s.id)}">Void</button>`}${canDelete() ? `<button type="button" class="btn ghost sm danger-text" data-delete-sale="${esc(s.id)}">Delete</button>` : ""}</td></tr>`).join("")
           : `<tr><td colspan="8" class="muted">${total ? "No bills match this filter." : "No closed bills yet."}</td></tr>`}</tbody>
       </table></div>`,
     bulk: [
@@ -437,7 +437,7 @@ async function voidTab(body, ctx = {}) {
           <td class="sel-col"><input type="checkbox" class="sel-box" data-sel="${esc(keyOf(r))}" aria-label="Select this record" /></td>
           <td>${fmtDateTime(r.when)}</td><td>${esc(r.kind)}</td><td>${esc(r.ref || "")}</td><td>${esc(r.reason || "")}</td>
           <td>${esc(r.by || "")}</td><td class="r">${money(r.total || 0)}</td>
-          <td class="r">${isAdmin() ? `<button type="button" class="btn ghost sm danger-text" data-delete-void="${esc(r.id)}" data-coll="${esc(r.coll)}">Delete</button>` : ""}</td></tr>`).join("")
+          <td class="r">${canDelete() ? `<button type="button" class="btn ghost sm danger-text" data-delete-void="${esc(r.id)}" data-coll="${esc(r.coll)}">Delete</button>` : ""}</td></tr>`).join("")
           : `<tr><td colspan="8" class="muted">${total ? "No voids match this filter." : "No voids yet."}</td></tr>`}</tbody>
       </table></div>`,
     bulk: [

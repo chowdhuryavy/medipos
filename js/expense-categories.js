@@ -1,7 +1,7 @@
 // Expense categories. The administrator creates them. Each category gets its own expense account in the ledger,
 // so every expense is posted to the right place.
 import { db, collection, getDocs, doc, setDoc, serverTimestamp } from "./firebase.js";
-import { settings, session, esc, icon, toast, openModal, confirmBox, audit, onSubmit } from "./core.js";
+import { settings, session, esc, icon, toast, openModal, confirmBox, audit, onSubmit, canAct } from "./core.js";
 
 /** The categories in use: the saved list, or (before any is created) every expense account. */
 export function expenseCategories(expenseAccounts = []) {
@@ -28,7 +28,8 @@ async function saveCategories(list) {
 export async function manageExpenseCategories(onChange) {
   const accSnap = await getDocs(collection(db, "accounts"));
   const accounts = accSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  const isAdmin = session.role === "admin";
+  // Adding and removing expense categories follows Lists & payments (Edit) in the matrix.
+  const isAdmin = canAct("admin-lists", "edit");
   const current = () => expenseCategories(accounts.filter((a) => a.type === "expense"));
 
   const listHtml = () => current().map((c, i) => `

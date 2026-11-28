@@ -92,10 +92,11 @@ service cloud.firestore {
 
     // ───── staff ─────
     match /users/{uid} {
-      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
-      allow create, delete: if isAdmin();
+      allow read: if signedIn() && (request.auth.uid == uid || can('admin-staff', 'view'));
+      allow create: if can('admin-staff', 'add');
+      allow delete: if can('admin-staff', 'delete');
       // Admins manage profiles. A user may only clear their own "must change password" flag.
-      allow update: if isAdmin()
+      allow update: if can('admin-staff', 'edit')
         || (request.auth.uid == uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mustChangePassword', 'passwordChangedAt'])
             && request.resource.data.mustChangePassword == false);
@@ -105,7 +106,7 @@ service cloud.firestore {
     match /branding/public {
       allow read: if true;
       // The logo must be a small embedded PNG, JPEG or WebP image: nothing else can be stored there.
-      allow write: if isAdmin()
+      allow write: if can('admin-branding', 'edit')
         && (!('logoUrl' in request.resource.data) || request.resource.data.logoUrl == ''
             || (request.resource.data.logoUrl.size() < 400000
                 && request.resource.data.logoUrl.matches('^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$')));
@@ -129,7 +130,7 @@ service cloud.firestore {
       allow create: if can('inventory', 'add') || can('purchasing', 'add');
       allow update: if can('inventory', 'edit')
         || (can('pos', 'edit') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remaining']));
-      allow delete: if isAdmin();
+      allow delete: if can('inventory', 'delete');
     }
 
     // ───── customers & suppliers ─────
@@ -138,13 +139,13 @@ service cloud.firestore {
       allow create: if can('partners', 'add');
       allow update: if can('partners', 'edit')
         || (can('pos', 'edit') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'updatedAt']));
-      allow delete: if isAdmin();
+      allow delete: if can('partners', 'delete');
     }
     match /suppliers/{id} {
       allow read: if isActive();
       allow create: if can('purchasing', 'add') || can('partners', 'add');
       allow update: if can('purchasing', 'edit') || can('partners', 'edit');
-      allow delete: if isAdmin();
+      allow delete: if can('partners', 'delete');
     }
 
     // ───── transactions (append-only) ─────
@@ -164,19 +165,19 @@ service cloud.firestore {
       // Voiding or reopening a closed sale (staff with the till) only changes its status and void fields.
       allow update: if isAdmin() || (can('pos', 'add') && resource.data.get('status', 'closed') != 'voided'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'voidReason', 'voidedBy', 'voidedAt', 'voidedJv', 'reopened']));
-      // Only an administrator can delete a sale (for example a test sale); its stock and journal entries are not reversed.
-      allow delete: if isAdmin();
+      // Deleting a sale (for example a test sale) follows the Delete action on Sell. Its stock and journal entries are not reversed.
+      allow delete: if can('pos', 'delete');
     }
     // Returns and voids are written only by the server, after the approver's password is checked.
     match /returns/{id} {
       allow read: if can('returns', 'view') || can('reports', 'view') || can('accounting', 'view');
       allow create, update: if false;
-      allow delete: if isAdmin();
+      allow delete: if can('returns', 'delete');
     }
     match /saleReturns/{id} {
       allow read: if can('returns', 'view');
       allow create, update: if false;
-      allow delete: if isAdmin();
+      allow delete: if can('returns', 'delete');
     }
     // Discount approvals: written by the server only.
     match /approvals/{id} {
@@ -193,7 +194,7 @@ service cloud.firestore {
           && request.resource.data.copied == false
           && request.resource.data.uploadedByUid == request.auth.uid;
         allow update: if false;
-        allow delete: if isAdmin();
+        allow delete: if can('purchasing', 'delete');
       }
       allow read: if can('purchasing', 'view') || can('reports', 'view') || can('accounting', 'view') || can('partners', 'edit');
       allow create: if can('purchasing', 'add');
@@ -203,7 +204,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid', 'status', 'paidAt'])
         && request.resource.data.paid >= resource.data.paid
         && request.resource.data.paid <= resource.data.total;
-      allow delete: if isAdmin();
+      allow delete: if can('purchasing', 'delete');
     }
     match /journal/{id} {
       // Accounting and reports staff read every voucher. Anyone else reads only the vouchers they posted themselves
@@ -223,8 +224,8 @@ service cloud.firestore {
         // Voiding a closed sale reverses its own sale entry (marks it reversed).
         || (can('pos', 'add') && resource.data.get('type', '') == 'sale'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reversedBy']));
-      // Only an administrator can delete a voucher (for example test data). Normal staff never delete one.
-      allow delete: if isAdmin();
+      // Deleting a voucher (for example test data) follows the Delete action on Accounting.
+      allow delete: if can('accounting', 'delete');
     }
     match /expenses/{id} {
       match /bills/{bid} {
@@ -237,12 +238,12 @@ service cloud.firestore {
           && request.resource.data.copied == false
           && request.resource.data.uploadedByUid == request.auth.uid;
         allow update: if false;
-        allow delete: if isAdmin();
+        allow delete: if can('accounting', 'delete');
       }
       allow read: if can('accounting', 'view');
       allow create: if can('accounting', 'add');
       allow update: if false;
-        allow delete: if isAdmin();
+        allow delete: if can('accounting', 'delete');
     }
 
     // ───── accounting setup ─────
@@ -267,7 +268,7 @@ service cloud.firestore {
       // Every area that posts to the journal takes a journal voucher number from here.
       allow create: if canWrite('pos') || canWrite('purchasing') || canWrite('accounting') || canWrite('partners') || canWrite('inventory');
       // Administrators may restart the numbers (Reset transactions). Everyone else can only move them forward.
-      allow update: if isAdmin() || (canWrite('pos') || canWrite('purchasing') || canWrite('accounting') || canWrite('partners') || canWrite('inventory'))
+      allow update: if can('admin-reset', 'delete') || (canWrite('pos') || canWrite('purchasing') || canWrite('accounting') || canWrite('partners') || canWrite('inventory'))
         && request.resource.data.get('sale', 0) >= resource.data.get('sale', 0)
         && request.resource.data.get('purchase', 0) >= resource.data.get('purchase', 0)
         && request.resource.data.get('jv', 0) >= resource.data.get('jv', 0);
@@ -275,23 +276,24 @@ service cloud.firestore {
     }
     match /settings/general {
       allow read: if isActive();
-      allow write: if isAdmin();
+      allow write: if can('admin-settings', 'edit') || can('admin-lists', 'edit');
     }
     match /settings/roles {
       allow read: if isActive();
       // Administrators must keep access to Administration.
-      allow write: if isAdmin() && 'admin' in request.resource.data && 'admin' in request.resource.data.admin.pages;
+      allow write: if can('admin-roles', 'edit') && 'admin' in request.resource.data && 'admin' in request.resource.data.admin.pages;
     }
     match /settings/emails {
-      // Email subject and body templates. Read by the server, edited by admins.
-      allow read, write: if isAdmin();
+      // Email subject and body templates. Read by the server, changed by whoever the matrix gives Email edit.
+      allow read: if can('admin-email', 'view');
+      allow write: if can('admin-email', 'edit');
     }
     match /floats/{id} {
       // Wallet and operator float balances: sales and top-ups update them; staff who sell or keep accounts can read them.
       allow read: if can('pos', 'view') || can('accounting', 'view') || can('dashboard', 'view');
       allow create, update: if canWrite('pos') || canWrite('accounting');
       // Only administrators delete a float, and only when a wallet or operator is renamed (its balance moves) or removed at zero.
-      allow delete: if isAdmin();
+      allow delete: if can('pos', 'delete');
     }
     match /notifications/{id} {
       // Bell notifications: each person sees those addressed to their role (admins see all). Anyone active may raise one.
@@ -308,22 +310,25 @@ service cloud.firestore {
       allow delete: if false;
     }
     match /settings/reportSchedules {
-      // Scheduled report emails: admins only. The server reads it with full rights.
-      allow read, write: if isAdmin();
+      // Scheduled report emails: follows Scheduled reports in the matrix. The server reads it with full rights.
+      allow read: if can('admin-reports', 'view');
+      allow write: if can('admin-reports', 'edit');
     }
     match /settings/backupSchedule {
-      // Daily backup email settings: admins only. The server reads it with full rights.
-      allow read, write: if isAdmin();
+      // Daily backup email settings: follows Daily backup in the matrix. The server reads it with full rights.
+      allow read: if can('admin-backup', 'view');
+      allow write: if can('admin-backup', 'edit');
     }
     match /settings/integrations {
-      // Holds the Google Sheets secret: administrators only. Email keys are NOT stored here any more.
-      allow read, write: if isAdmin();
+      // Holds the Google Sheets secret: follows Integrations in the matrix. Email keys are NOT stored here any more.
+      allow read: if can('admin-integrations', 'view');
+      allow write: if can('admin-integrations', 'edit');
     }
     match /settings/secrets {
       // Email API key and SMTP password. Write-only from the browser: no client can read them back.
       // The server reads them with full rights.
       allow read: if false;
-      allow write: if isAdmin();
+      allow write: if can('admin-integrations', 'edit');
     }
     // Cash shifts: opened with a counted float and closed with a counted cash figure, by the same person.
     match /shifts/{id} {
@@ -333,8 +338,8 @@ service cloud.firestore {
         && request.resource.data.closedByUid == request.auth.uid
         && request.resource.data.openedByUid == resource.data.openedByUid
         && request.resource.data.openingCash == resource.data.openingCash;
-      // Only an administrator can delete a shift record (for example a test shift). Sales are not changed.
-      allow delete: if isAdmin();
+      // Deleting a shift record (for example a test shift) follows the Delete action on Sell. Sales are not changed.
+      allow delete: if can('pos', 'delete');
     }
 
     // Prescription register: append-only. Sales users record; readers of reports, accounting and the sale screen can view.
@@ -343,18 +348,18 @@ service cloud.firestore {
       allow create: if can('pos', 'add') && request.resource.data.recordedByUid == request.auth.uid
         && request.resource.data.items is list && request.resource.data.items.size() >= 1;
       allow update: if false;
-      allow delete: if isAdmin();
+      allow delete: if can('prescriptions', 'delete');
     }
     // Doctors and clinics used on prescriptions. Sales users add; only administrators remove.
     match /doctors/{id} {
       allow read: if isActive();
       allow create: if can('pos', 'add') && request.resource.data.createdByUid == request.auth.uid;
       allow update: if false;
-      allow delete: if isAdmin();
+      allow delete: if can('prescriptions', 'delete');
     }
 
     match /audit/{id} {
-      allow read: if isAdmin();
+      allow read: if can('admin-audit', 'view');
       // Entries must name the signed-in person, so nobody can write a log entry as someone else.
       allow create: if isActive() && request.resource.data.byUid == request.auth.uid;
       allow update, delete: if false;
@@ -371,13 +376,15 @@ service cloud.firestore {
       allow read: if can('pos', 'view') || can('returns', 'view') || can('reports', 'view');
       allow create: if can('pos', 'add');
       allow update: if false;
-      // Only an administrator can delete a void record.
-      allow delete: if isAdmin();
+      // Deleting a void record follows the Delete action on Sell.
+      allow delete: if can('pos', 'delete');
     }
     // Discounts the administrator creates: every signed-in staff member reads them, only administrators change them.
     match /discounts/{id} {
       allow read: if isActive();
-      allow create, update, delete: if isAdmin();
+      allow create: if can('admin-discounts', 'add');
+      allow update: if can('admin-discounts', 'edit');
+      allow delete: if can('admin-discounts', 'delete');
     }
 
     match /{document=**} {

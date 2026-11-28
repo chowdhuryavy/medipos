@@ -94,8 +94,10 @@ export function applyAppFont() {
 // the screens only mirror them so people are not shown buttons that would fail.
 export const WRITE_AREAS = ["pos", "inventory", "purchasing", "partners", "accounting"];
 
+// Administration is split into one screen per area, so each can be ticked in the matrix.
+export const ADMIN_PAGES = ["admin-staff", "admin-settings", "admin-lists", "admin-discounts", "admin-roles", "admin-branding", "admin-email", "admin-reports", "admin-backup", "admin-integrations", "admin-audit", "admin-reset"];
 export const DEFAULT_ROLES = {
-  admin:       { label: "Administrator", pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "purchasing", "partners", "accounting", "reports", "admin"], write: [...WRITE_AREAS] },
+  admin:       { label: "Administrator", pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "purchasing", "partners", "accounting", "reports", "admin", ...ADMIN_PAGES], write: [...WRITE_AREAS] },
   pharmacist:  { label: "Pharmacist",    pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "purchasing", "partners", "reports"], write: ["pos", "inventory", "purchasing", "partners"] },
   cashier:     { label: "Cashier",       pages: ["dashboard", "pos", "bills", "shift", "returns", "partners"], write: ["pos", "partners"] },
   storekeeper: { label: "Storekeeper",   pages: ["inventory", "purchasing", "partners"], write: ["inventory", "purchasing"] },
@@ -116,6 +118,15 @@ export const canWrite = (area) => !!session.role && effectiveWrite().includes(ar
 /* Per-screen actions: view, add, edit, delete, print. Matches the rules: add/edit/delete follow the screen's data area. */
 export const ACTIONS = ["view", "add", "edit", "delete", "print", "close"];
 export const AREA_OF_PAGE = { pos: "pos", inventory: "inventory", purchasing: "purchasing", partners: "partners", accounting: "accounting" };
+// Actions a screen without a data area can still take. Returns can be deleted by whoever is given Delete on Returns.
+export const EXTRA_ACTS = {
+  returns: ["delete"], prescriptions: ["delete"],
+  "admin-staff": ["add", "edit", "delete"], "admin-settings": ["edit"], "admin-lists": ["edit"], "admin-discounts": ["add", "edit", "delete"],
+  "admin-roles": ["edit"], "admin-branding": ["edit"], "admin-email": ["edit"], "admin-reports": ["edit"], "admin-backup": ["edit"],
+  "admin-integrations": ["edit"], "admin-reset": ["delete"],
+};
+// True when the matrix shows a tick box for this screen and action.
+export const actOn = (page, act) => act === "view" || act === "print" || !!AREA_OF_PAGE[page] || (EXTRA_ACTS[page] || []).includes(act);
 // Turns older screen and area lists into actions. Viewing and printing follow the screen; add, edit and delete follow its data area.
 export function actionsFromLists(pages = [], write = []) {
   const out = {};
@@ -130,7 +141,7 @@ export function actionsFromLists(pages = [], write = []) {
 export const effectiveActions = () => session.access
   ? (session.access.actions ?? actionsFromLists(session.access.pages || [], session.access.write || []))
   : (roles[session.role]?.actions ?? actionsFromLists(effectivePages(), effectiveWrite()));
-export const canAct = (page, act) => !!session.role && (effectiveActions()[page] || []).includes(act);
+export const canAct = (page, act) => session.role === "admin" || (!!session.role && (effectiveActions()[page] || []).includes(act));
 
 // A saved role: its per-screen actions when the admin set them, otherwise the older screen and area lists.
 const DATA_ACTS = ["add", "edit", "delete"];
@@ -187,7 +198,11 @@ export async function loadSettings() {
     if (pages.includes("pos") && !pages.includes("prescriptions")) add.push("prescriptions");
     if (pages.includes("pos") && !pages.includes("bills")) add.push("bills");
     if (pages.includes("inventory") && !pages.includes("import")) add.push("import");
+    // Administration: a role that had the whole screen gets each area; a role with an area gets the Administration screen.
+    if (pages.includes("admin") && !pages.some((p) => p.startsWith("admin-"))) add.push(...ADMIN_PAGES);
+    if (pages.some((p) => p.startsWith("admin-")) && !pages.includes("admin")) add.push("admin");
     if (add.length) roles[key].pages = [...pages, ...add];
+    if (roles[key].actions) for (const p of add) if (p.startsWith("admin-") && roles[key].actions.admin) roles[key].actions[p] = [...roles[key].actions.admin];
     // A saved role with its own per-screen actions gets Bills with the same actions as the sale screen.
     if (roles[key].actions && !roles[key].actions.bills && roles[key].actions.pos) roles[key].actions.bills = [...roles[key].actions.pos];
   }

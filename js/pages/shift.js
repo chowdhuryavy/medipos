@@ -1,7 +1,7 @@
 // Cash shift: the till is opened with a counted float and closed with a counted cash figure.
 // Expected cash = opening cash + cash sales − cash refunds, all since the shift opened. Sales can't be charged without an open shift.
 import { db, collection, doc, getDocs, addDoc, updateDoc, deleteDoc, query, where, orderBy, limit, serverTimestamp } from "../firebase.js";
-import { session, settings, money, esc, icon, toast, audit, onSubmit, confirmBox, canWrite } from "../core.js";
+import { session, settings, money, esc, icon, toast, audit, onSubmit, confirmBox, canWrite, canAct } from "../core.js";
 import { printHtml } from "../print.js";
 
 const num = (v) => Number(v) || 0;
@@ -131,7 +131,7 @@ export async function render(el) {
       ${open ? openCard(live, canAct) : openForm(canAct)}
       <section class="card">
         <header class="card-head"><h3>Recent shifts</h3></header>
-        ${historyTable(shifts, session.role === "admin")}
+        ${historyTable(shifts, canAct("pos", "delete"))}
       </section>
     </div>`;
 

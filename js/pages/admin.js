@@ -12,7 +12,7 @@ import { nextExpenseCode, expenseCategories } from "../expense-categories.js";
 import { showRouteLoader, hideRouteLoader, LOADING_STYLES } from "../splash.js";
 import {
   session, roles, DEFAULT_ROLES, WRITE_AREAS, settings, DEFAULT_SETTINGS, esc, icon, toast, openModal, confirmBox, alertBox,
-  audit, ensureChartOfAccounts, fmtDateTime, money, ACTIONS, AREA_OF_PAGE, actionsFromLists,
+  audit, ensureChartOfAccounts, fmtDateTime, money, ACTIONS, AREA_OF_PAGE, actionsFromLists, actOn, canAct,
 } from "../core.js";
 
 const WRITE_LABEL = {
@@ -25,6 +25,11 @@ import { DEFAULT_TEMPLATES, EMAIL_PLACEHOLDERS, DEFAULT_BRAND_COLOR } from "../e
 import { DEFAULT_SERVICE_FEES, SERVICE_TYPES, floatKey } from "../services.js";
 import { REPORTS } from "../report-tables.js";
 
+const TAB_PAGE = {
+  users: "admin-staff", locked: "admin-staff", settings: "admin-settings", versions: "admin-settings", health: "admin-settings", buttons: "admin-settings",
+  emailtest: "admin-email", lists: "admin-lists", discounts: "admin-discounts", roles: "admin-roles", branding: "admin-branding",
+  reports: "admin-reports", backup: "admin-backup", reset: "admin-reset", integrations: "admin-integrations", audit: "admin-audit",
+};
 const TABS = [
   ["users", "Staff", "userPlus"],
   ["locked", "Locked accounts", "lock"],
@@ -46,12 +51,20 @@ const TABS = [
 const PAGE_NAMES = {
   dashboard: "Dashboard", pos: "Sell", shift: "Cash shift", prescriptions: "Prescriptions & doctors", inventory: "Inventory", import: "Import products", purchasing: "Purchasing", partners: "Customers & suppliers",
   accounting: "Accounting", reports: "Reports", returns: "Returns & voids", activity: "Staff activity", admin: "Administration",
+  "admin-staff": "Admin · Staff and locked accounts", "admin-settings": "Admin · Shop & rules, app version, health and button style",
+  "admin-lists": "Admin · Lists & payments", "admin-discounts": "Admin · Discounts", "admin-roles": "Admin · Role access",
+  "admin-branding": "Admin · Branding", "admin-email": "Admin · Email settings and test", "admin-reports": "Admin · Scheduled reports",
+  "admin-backup": "Admin · Daily backup", "admin-integrations": "Admin · Integrations", "admin-audit": "Admin · Activity log",
+  "admin-reset": "Admin · Reset transactions",
 };
+
+// A tab shows only when the person may view its screen in the matrix (the administrator may see all).
+const SHOWN = TABS.filter(([k]) => session.role === "admin" || canAct(TAB_PAGE[k], "view"));
 
 export async function render(el) {
   el.innerHTML = `
     <div class="tabs" role="tablist">
-      ${TABS.map(([k, l, ic], i) => `<button class="tab ${i === 0 ? "active" : ""}" data-tab="${k}" role="tab">${icon(ic)}<span>${l}</span></button>`).join("")}
+      ${SHOWN.map(([k, l, ic], i) => `<button class="tab ${i === 0 ? "active" : ""}" data-tab="${k}" role="tab">${icon(ic)}<span>${l}</span></button>`).join("")}
     </div>
     <div id="adm-body"></div>`;
   const body = el.querySelector("#adm-body");
@@ -73,7 +86,7 @@ export async function render(el) {
     const b = e.target.closest(".tab");
     if (b) go(b.dataset.tab);
   });
-  go("users");
+  go(SHOWN[0]?.[0] || "users");
 }
 
 /* ───────── Staff ───────── */
@@ -1056,6 +1069,9 @@ async function viewButtonStyle(body) {
 /* ───────── Role access ───────── */
 
 const PAGE_KEYS = Object.keys(PAGE_NAMES);
+// The matrix shows a screen only to someone who can use it. Rows they cannot see keep what they had.
+const viewerSees = (p) => session.role === "admin" || canAct(p, "view");
+const VISIBLE_KEYS = () => PAGE_KEYS.filter(viewerSees);
 const ROLE_ACT_LABEL = { view: "View", add: "Add", edit: "Edit", delete: "Delete", print: "Print", close: "Close" };
 const AREA_ACTS = ["add", "edit", "delete"];
 const slugRole = (name) => String(name).trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30);
@@ -1074,10 +1090,10 @@ function viewRoles(body) {
   const actionGrid = (acts, locked) => `
     <div class="table-wrap"><table class="mx-table">
       <thead><tr><th>Screen</th>${ACTIONS.map((a) => `<th class="c mx-me">${ROLE_ACT_LABEL[a]}</th>`).join("")}</tr></thead>
-      <tbody>${PAGE_KEYS.map((p) => `
+      <tbody>${VISIBLE_KEYS().map((p) => `
         <tr>
           <th scope="row"><span class="mx-name">${icon(ACCESS_ICON[p] || "dashboard")}<span>${esc(PAGE_NAMES[p])}${PAGE_DESC[p] ? `<small class="mx-desc">${esc(PAGE_DESC[p])}</small>` : ""}</span></span></th>
-          ${ACTIONS.map((act) => (act !== "view" && act !== "print" && !AREA_OF_PAGE[p])
+          ${ACTIONS.map((act) => (!actOn(p, act))
             ? `<td class="c"><span class="mx-dot">—</span></td>`
             : `<td class="c mx-me"><label class="mx-toggle"><input type="checkbox" name="act__${p}__${act}" ${locked || (acts[p] || []).includes(act) ? "checked" : ""} ${locked ? "disabled" : ""} aria-label="${ROLE_ACT_LABEL[act]} ${esc(PAGE_NAMES[p])}" /><span></span></label></td>`).join("")}
         </tr>`).join("")}</tbody>
@@ -1197,12 +1213,15 @@ function viewRoles(body) {
           if (!label) throw new Error("Enter a role name.");
 
           const actions = {};
+          const existing = (!isNew && roles[key]?.actions) || {};
           for (const p of PAGE_KEYS) {
-            const acts = ACTIONS.filter((a) => (a === "view" || a === "print" || AREA_OF_PAGE[p]) && f.get(`act__${p}__${a}`) === "on");
+            if (!viewerSees(p)) { if (existing[p]) actions[p] = existing[p]; continue; }
+            const acts = ACTIONS.filter((a) => actOn(p, a) && f.get(`act__${p}__${a}`) === "on");
             if (acts.length && !acts.includes("view")) acts.unshift("view");
             if (acts.includes("view")) actions[p] = acts;
           }
           if (!Object.keys(actions).length) throw new Error("Tick View on at least one screen.");
+          if (Object.keys(actions).some((p) => p.startsWith("admin-")) && !actions.admin) actions.admin = ["view"];
 
           const roleKey = isNew ? slugRole(label) : key;
           if (!roleKey) throw new Error("Enter a name with letters or numbers.");
@@ -1401,6 +1420,9 @@ async function viewIntegrations(body) {
 const ACCESS_ICON = {
   dashboard: "dashboard", pos: "cart", shift: "accounting", prescriptions: "reports", inventory: "inventory", import: "inventory", purchasing: "purchase",
   partners: "partners", accounting: "accounting", reports: "reports", activity: "partners", admin: "admin",
+  "admin-staff": "partners", "admin-settings": "admin", "admin-lists": "accounting", "admin-discounts": "accounting", "admin-roles": "shield",
+  "admin-branding": "admin", "admin-email": "send", "admin-reports": "reports", "admin-backup": "download", "admin-integrations": "send",
+  "admin-audit": "activity", "admin-reset": "shield",
 };
 const AREA_ICON = { pos: "cart", inventory: "inventory", purchasing: "purchase", partners: "partners", accounting: "accounting" };
 // What each screen lets someone do, shown under its name in the permission matrix.
@@ -1417,7 +1439,19 @@ const PAGE_DESC = {
   reports: "Sales, stock and accounting reports, including revenue comparison, daily POS sales and menu engineering",
   returns: "Returns and voids",
   activity: "Staff activity log",
-  admin: "Settings, staff, roles and branding",
+  admin: "Opens Administration. Each area below is ticked on its own",
+  "admin-staff": "Create, change and lock staff accounts",
+  "admin-settings": "Shop details, rules, app version, health and button style",
+  "admin-lists": "Payment methods, categories, units and other lists",
+  "admin-discounts": "Create, change and remove discounts",
+  "admin-roles": "Create and change roles and their screens",
+  "admin-branding": "App name, shop name and logo",
+  "admin-email": "Email templates and the email test",
+  "admin-reports": "Scheduled report emails",
+  "admin-backup": "Daily backup email settings",
+  "admin-integrations": "Google Sheets and email keys",
+  "admin-audit": "Read the activity log",
+  "admin-reset": "Delete all transactions for testing",
 };
 const AREA_DESC = {
   pos: "Sales, customer balances and wallet floats",
@@ -1473,10 +1507,10 @@ function renderStaffAccess(root, u, { close, reload }) {
   // Permission matrix: one row per screen. Columns: View, Add, Edit, Delete, Print. Add, Edit and Delete apply only to screens with a data area.
   const matrixHtml = () => {
     const cell = (p, act) => {
-      if (act !== "view" && act !== "print" && !AREA_OF_PAGE[p]) return `<td class="c"><span class="mx-dot">—</span></td>`;
+      if (!actOn(p, act)) return `<td class="c"><span class="mx-dot">—</span></td>`;
       return `<td class="c mx-me"><label class="mx-toggle"><input type="checkbox" data-pact="${p}" data-act="${act}" ${hasAct(p, act) ? "checked" : ""} ${isAdminRole() ? "disabled" : ""} aria-label="${esc(ACT_LABEL[act])} ${esc(PAGE_NAMES[p])} for this person" /><span></span></label></td>`;
     };
-    const rows = PAGE_KEYS.map((p) => {
+    const rows = VISIBLE_KEYS().map((p) => {
       const desc = PAGE_DESC[p] || "";
       const status = isAdminRole() ? `<span class="mx-same">Always</span>` : sameAsRole(p) ? `<span class="mx-same">Same as role</span>` : `<span class="mx-add">Changed</span>`;
       return `
@@ -1609,6 +1643,8 @@ function renderStaffAccess(root, u, { close, reload }) {
       if (isSelf && !st.active) throw new Error("You cannot disable your own account.");
       if (!isAdminRole() && st.custom && screensOn() === 0) throw new Error("Give them at least one screen.");
       // The screen list and the area list are derived from the actions, so older checks keep working.
+      // Any Administration area needs the Administration screen itself to open.
+      if (Object.keys(st.actions).some((p) => p.startsWith("admin-") && (st.actions[p] || []).includes("view")) && !(st.actions.admin || []).includes("view")) st.actions.admin = ["view", ...(st.actions.admin || [])];
       const pages = Object.keys(st.actions).filter((p) => (st.actions[p] || []).includes("view"));
       const write = [...new Set(Object.keys(AREA_OF_PAGE)
         .filter((p) => (st.actions[p] || []).some((a) => AREA_ACTS.includes(a)))
