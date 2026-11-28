@@ -2,7 +2,7 @@
 // Each tab has a date filter (from / to) and a search box. The lists are kept in memory, so a tab shows at once and refreshes in the background.
 import { db, collection, doc, getDocs, addDoc, deleteDoc, query, orderBy, limit, serverTimestamp } from "../firebase.js";
 import { esc, icon, toast, openModal, money, fmtDateTime, calcTotals, round2, audit, session, confirmBox } from "../core.js";
-import { printReceipt, saleForPrint } from "../print.js";
+import { choosePrint, saleForPrint } from "../print.js";
 
 const TABS = [["open", "Open bills", "pause"], ["closed", "Closed bills", "receipt"], ["void", "Void", "x"]];
 // Last loaded lists, per tab. Opening a tab draws these immediately; the fresh data replaces them when it arrives.
@@ -186,7 +186,7 @@ async function closedTab(body, ctx = {}) {
     bind: (c, list) => {
       c.querySelectorAll("[data-reprint]").forEach((b) => b.addEventListener("click", () => {
         const s = list.find((x) => x.id === b.dataset.reprint);
-        if (s) printReceipt(saleForPrint(s), "thermal");
+        if (s) choosePrint(saleForPrint(s));
       }));
       c.querySelectorAll("[data-delete-sale]").forEach((b) => b.addEventListener("click", async () => {
         const sale = list.find((x) => x.id === b.dataset.deleteSale);

@@ -3,7 +3,7 @@ import { db, collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, que
 import { post } from "../api.js";
 import { billTab } from "./bills.js";
 import { onAction, onSubmit, isPostable } from "../core.js";
-import { printReceipt } from "../print.js";
+import { printReceipt, choosePrint } from "../print.js";
 import {
   session, settings, paymentMethod, money, esc, icon, toast, openModal, alertBox, todayISO, calcTotals,
   buildJournal, allocateFEFO, audit, round2, ACCOUNTS, can,
@@ -1187,14 +1187,10 @@ export async function render(el) {
         <p class="r-foot">${esc(settings.receiptFooter || "")}</p>
       </div>
       <div class="form-actions">
-        <button class="btn ghost" type="button" data-print-thermal>${icon("print")}<span>Receipt 80mm</span></button>
-        <button class="btn ghost" type="button" data-print-thermal58>${icon("print")}<span>Receipt 58mm</span></button>
-        <button class="btn ghost" type="button" data-print-a4>${icon("print")}<span>A4 invoice</span></button>
+        <button class="btn ghost" type="button" data-print-choose>${icon("print")}<span>Print…</span></button>
         <button class="btn primary" type="button" data-done>${icon("check")}<span>New sale</span></button>
       </div>`, (body, close) => {
-      body.querySelector("[data-print-thermal]").addEventListener("click", () => printReceipt(sale, "thermal"));
-      body.querySelector("[data-print-thermal58]").addEventListener("click", () => printReceipt(sale, "thermal58"));
-      body.querySelector("[data-print-a4]").addEventListener("click", () => printReceipt(sale, "a4"));
+      body.querySelector("[data-print-choose]").addEventListener("click", () => choosePrint(sale));
       body.querySelector("[data-done]").addEventListener("click", close);
     });
   }

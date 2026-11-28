@@ -2621,3 +2621,25 @@ html[data-theme="dark"] .splash .splash-sub, html[data-theme="dark"] .splash .sp
 /* Check number, shown in the check header while a check has items */
 .check-chip { display: inline-flex; align-items: center; min-height: 26px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: .3px; color: var(--brand); background: color-mix(in srgb, var(--brand) 14%, transparent); border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent); font-variant-numeric: tabular-nums; margin-left: auto; margin-right: 8px; white-space: nowrap; }
 .check-chip[hidden] { display: none; }
+
+/* Print chooser: pick the paper before printing */
+.print-choice { display: grid; gap: 10px; width: min(420px, 100%); }
+.print-choice .pc-opt { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, transform .15s; }
+.print-choice .pc-opt:hover { border-color: var(--brand); transform: translateY(-1px); }
+.print-choice .pc-ico { flex: none; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, var(--brand), var(--brand-2)); }
+.print-choice .pc-ico .ico { width: 20px; height: 20px; }
+.print-choice .pc-txt { display: grid; gap: 2px; }
+.print-choice .pc-txt small { color: var(--muted); font-size: 12px; }
+.print-choice .form-actions { position: static; background: none; padding: 4px 0 0; margin: 4px 0 0; }
+
+/* Receipt preview on screen: the paper as it will print */
+.rc-preview { display: grid; justify-items: center; max-height: 62vh; overflow: auto; padding: 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); }
+.rc-preview .print-root { background: #ffffff; color: #111111; box-shadow: 0 10px 24px -14px rgba(2, 6, 23, .45); border-radius: 4px; }
+.rc-preview .print-root.thermal { width: 302px; padding: 14px 12px; box-sizing: border-box; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.35; }
+.rc-preview .print-root.thermal.narrow58 { width: 220px; }
+.rc-preview .print-root.a4 { width: min(100%, 680px); padding: 24px; box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 12px; }
+.modal .form-actions:has(> [data-print]) { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* Bills dialogs: the dialog title is the only heading; the list sits directly inside it */
+.bills-modal .card { box-shadow: none; border: 0; padding: 0; background: transparent; }
+.bills-modal .card > .card-head { display: none; }

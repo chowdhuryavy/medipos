@@ -1,4 +1,4 @@
-import { esc, money, settings, session } from "./core.js";
+import { esc, money, settings, session, openModal, icon } from "./core.js";
 import { branding } from "./branding.js";
 
 // Printing renders into #print-root; the print stylesheet shows only that element.
@@ -153,4 +153,54 @@ export function saleForPrint(sale) {
       name: i.name, qty: i.qty, price: i.price, lineNet: i.lineNet, lineVat: i.lineVat, lineTotal: i.lineTotal, service: i.service || "",
     })),
   };
+}
+
+/** Paper choices. "ask" shows the chooser each time; the others print straight away after the preview. */
+export const PAPER_OPTIONS = [
+  ["ask", "Ask each time"],
+  ["thermal", "Thermal receipt 80mm"],
+  ["thermal58", "Thermal receipt 58mm"],
+  ["a4", "A4 tax invoice"],
+];
+const PAPER_LABEL = Object.fromEntries(PAPER_OPTIONS);
+const printClass = (mode) => (mode === "a4" ? "a4" : mode === "thermal58" ? "thermal narrow58" : "thermal");
+const receiptHtml = (sale, mode) => (mode === "a4" ? a4Frame("Tax invoice", `${sale.invoiceNo}`, invoiceBody(sale)) : thermalBody(sale));
+
+/** Shows the receipt as it will print on the chosen paper, with Print and Change paper. */
+export function previewReceipt(sale, mode) {
+  openModal(`Print preview · ${PAPER_LABEL[mode] || mode}`, `
+    <div class="rc-preview">
+      <div class="print-root ${printClass(mode)}">${receiptHtml(sale, mode)}</div>
+    </div>
+    <div class="form-actions">
+      <button class="btn ghost" type="button" data-back>${icon("refresh")}<span>Change paper</span></button>
+      <button class="btn primary" type="button" data-print>${icon("print")}<span>Print</span></button>
+    </div>`, (body, close) => {
+      body.querySelector("[data-print]").addEventListener("click", () => { close(); printReceipt(sale, mode); });
+      body.querySelector("[data-back]").addEventListener("click", () => choosePrint(sale, { ignoreDefault: true }));
+    }, { dialog: true });
+}
+
+/** Before printing: uses the paper set by the administrator, or asks which paper to use. Then shows the preview. */
+export function choosePrint(sale, { ignoreDefault = false } = {}) {
+  const def = settings.defaultReceiptPaper;
+  if (!ignoreDefault && def && def !== "ask" && PAPER_LABEL[def]) return previewReceipt(sale, def);
+  const options = [
+    ["thermal", "Thermal receipt 80mm", "For the 80mm receipt printer"],
+    ["thermal58", "Thermal receipt 58mm", "For the narrow 58mm printer"],
+    ["a4", "A4 tax invoice", "Full page, for the office printer"],
+  ];
+  openModal("Print receipt", `
+    <div class="print-choice">
+      <p class="muted small">Choose the paper for invoice ${esc(sale.invoiceNo || "")}.</p>
+      ${options.map(([mode, label, sub]) => `
+        <button type="button" class="pc-opt" data-mode="${mode}">
+          <span class="pc-ico">${icon("print")}</span>
+          <span class="pc-txt"><strong>${label}</strong><small>${sub}</small></span>
+        </button>`).join("")}
+      <div class="form-actions"><button type="button" class="btn ghost" data-skip>Don't print</button></div>
+    </div>`, (body, close) => {
+      body.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => previewReceipt(sale, b.dataset.mode)));
+      body.querySelector("[data-skip]").addEventListener("click", close);
+    }, { dialog: true });
 }

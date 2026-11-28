@@ -1,4 +1,5 @@
 import { onSubmit, onAction, onDelegated, withBusy, APP_FONTS, reloadKeepingPage } from "../core.js";
+import { PAPER_OPTIONS } from "../print.js";
 import { VERSION } from "../version.js";
 import { waitForLiveVersion } from "../updates.js";
 
@@ -274,6 +275,9 @@ const FIELDS = [
   ["Appearance", [
     ["appFont", "App font", "font"],
   ]],
+  ["Printing", [
+    ["defaultReceiptPaper", "Default paper when a check is closed (choose \"Ask each time\" to pick every time)", "paper"],
+  ]],
   ["Numbering", [
     ["invoicePrefix", "Invoice prefix", "text"],
     ["invoiceStart", "Starting check number (the next check uses this number if it is higher than the last one used)", "number"],
@@ -425,6 +429,9 @@ async function viewSettings(body) {
         <div class="form-grid">
           ${fields.map(([k, label, type]) => type === "bool"
             ? `<label class="check span-2"><input type="checkbox" name="${k}" ${settings[k] ? "checked" : ""} /> <span>${esc(label)}</span></label>`
+            : type === "paper"
+              ? `<label class="span-2">${esc(label)}
+                <select name="${k}">${PAPER_OPTIONS.map(([key, l]) => `<option value="${key}" ${(settings[k] || "ask") === key ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`
             : type === "font"
               ? `<label class="span-2">${esc(label)}
                 <select name="${k}">${Object.entries(APP_FONTS).map(([key, f]) => `<option value="${key}" ${settings[k] === key ? "selected" : ""}>${esc(f.label)}</option>`).join("")}</select></label>`
