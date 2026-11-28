@@ -1,7 +1,7 @@
 // Accounting periods. A period is one calendar month, stored as periods/YYYY-MM.
 // A month with no record is open. A closed month takes no reversals and no manual entries dated in it.
 import { db, doc, getDoc, getDocs, collection, setDoc, writeBatch, serverTimestamp } from "./firebase.js";
-import { audit, session } from "./core.js";
+import { audit, session, todayISO } from "./core.js";
 
 export const periodOf = (date) => String(date || "").slice(0, 7);
 export const periodRef = (key) => doc(db, "periods", key);
@@ -56,4 +56,31 @@ export async function setPeriodStatuses(changes, rangeLabel) {
     opened: changes.filter((c) => c.status === "open").length,
     closed: changes.filter((c) => c.status === "closed").length,
   });
+}
+
+/** Every period record as a Map of key to data. Empty when the records cannot be read. */
+export async function periodRecords() {
+  const snap = await getDocs(collection(db, "periods"));
+  return new Map(snap.docs.map((d) => [d.id, d.data()]));
+}
+
+const monthIndex = (k) => Number(k.slice(0, 4)) * 12 + Number(k.slice(5, 7)) - 1;
+const monthKeyOf = (i) => `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`;
+
+/** The open months from a year back to a year ahead, as text such as "2026-11 to 2026-12". A month with no record is open. */
+export function openPeriodText(records, today = todayISO()) {
+  const cur = monthIndex(today.slice(0, 7));
+  const runs = [];
+  let start = null, last = null;
+  for (let i = cur - 12; i <= cur + 12; i++) {
+    if (records.get(monthKeyOf(i))?.status !== "closed") {
+      if (start === null) start = i;
+      last = i;
+    } else if (start !== null) {
+      runs.push([start, last]);
+      start = null;
+    }
+  }
+  if (start !== null) runs.push([start, last]);
+  return runs.map(([a, b]) => (a === b ? monthKeyOf(a) : `${monthKeyOf(a)} to ${monthKeyOf(b)}`)).join(", ") || "none";
 }

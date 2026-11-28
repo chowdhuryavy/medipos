@@ -3,7 +3,7 @@ import { reserveJv, writeVoucher, reverseVoucher, numberExistingVouchers, vouche
 import { billInputHtml, readBillFrom, billRecord, viewBills } from "../bills.js";
 import { branding } from "../branding.js";
 import { manageExpenseCategories, expenseCategories } from "../expense-categories.js";
-import { periodOf, closedPeriodSet, assertPeriodsOpen, setPeriodStatus, setPeriodStatuses } from "../periods.js";
+import { periodOf, closedPeriodSet, assertPeriodsOpen, setPeriodStatus, setPeriodStatuses, periodRecords, openPeriodText } from "../periods.js";
 import { onSubmit, onAction, downloadCSV } from "../core.js";
 import { printHtml } from "../print.js";
 import { SERVICE_TYPES, serviceProviders, floatKey } from "../services.js";
@@ -29,6 +29,7 @@ const VIEWS = { overview: viewOverview, journal: viewJournal, ledger: viewLedger
 
 export async function render(el) {
   el.innerHTML = `
+    <p class="muted small" id="acc-period">Open period: loading…</p>
     <div class="tabs" role="tablist">
       ${TABS.map(([k, l], i) => `<button class="tab ${i === 0 ? "active" : ""}" data-tab="${k}" role="tab">${l}</button>`).join("")}
     </div>
@@ -44,6 +45,9 @@ export async function render(el) {
     const b = e.target.closest(".tab");
     if (b) go(b.dataset.tab);
   });
+  periodRecords()
+    .then((records) => { const p = el.querySelector("#acc-period"); if (p) p.textContent = `Open period: ${openPeriodText(records, todayISO())}`; })
+    .catch(() => { const p = el.querySelector("#acc-period"); if (p) p.textContent = "Open period: unavailable. Publish the latest firestore.rules."; });
   go("overview");
 }
 
@@ -549,11 +553,10 @@ function openManualEntry(accounts, reload) {
 
 /* ───────── Periods ───────── */
 
-// Each calendar month is a period. Open or close one month from its row, or set a range in the Set range dialog.
+// Each calendar month is a period. Set range opens the months in a range and closes the rest.
 const monthIdx = (k) => Number(k.slice(0, 4)) * 12 + Number(k.slice(5, 7)) - 1;
 const keyAt = (i) => `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`;
 const lastDayOf = (ym) => `${ym}-${String(new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate()).padStart(2, "0")}`;
-let periodsShowAll = false;
 
 async function viewPeriods(body) {
   try {
@@ -570,37 +573,16 @@ async function viewPeriods(body) {
 }
 
 async function drawPeriods(body) {
-  // Only the administrator closes or opens a period, past or future.
+  // Only the administrator sets periods, past or future.
   const isAdminUser = session.role === "admin";
-  const [first, saved] = await Promise.all([
+  const [first, records] = await Promise.all([
     getDocs(query(collection(db, "journal"), orderBy("date", "asc"), limit(1))),
-    getDocs(collection(db, "periods")),
+    periodRecords(),
   ]);
-  const records = new Map(saved.docs.map((d) => [d.id, d.data()]));
-  const start = first.empty ? todayISO().slice(0, 7) : periodOf(first.docs[0].data().date);
   const current = todayISO().slice(0, 7);
   const cur = monthIdx(current);
-  // From the first posting to twelve months ahead. The screen shows a year either side unless "Show all" is chosen.
-  const lo = monthIdx(start), hi = cur + 12;
-  const keys = [];
-  for (let i = hi; i >= lo && keys.length < 240; i--) {
-    if (!periodsShowAll && (i < cur - 12 || i > cur + 12)) continue;
-    keys.push(keyAt(i));
-  }
-
-  const rows = keys.map((k) => {
-    const r = records.get(k) || {};
-    const closed = r.status === "closed";
-    const by = closed ? r.closedBy || "" : r.reopenedBy ? `Reopened by ${r.reopenedBy}` : "";
-    const action = !isAdminUser ? "" : closed
-      ? `<button class="btn ghost sm" data-reopen="${esc(k)}">Reopen</button>`
-      : `<button class="btn ghost sm" data-close="${esc(k)}">Close period</button>`;
-    return `<tr>
-      <td data-label="Period"><strong>${esc(k)}</strong>${k === current ? ` <span class="badge">Current</span>` : k > current ? ` <span class="badge">Future</span>` : ""}</td>
-      <td data-label="Status"><span class="badge ${closed ? "danger" : "ok"}">${closed ? "Closed" : "Open"}</span></td>
-      <td data-label="Details" class="muted small">${esc(by)}</td>
-      <td class="actions">${action}</td></tr>`;
-  }).join("");
+  const lo = first.empty ? cur : monthIdx(periodOf(first.docs[0].data().date));
+  const hi = cur + 12;
 
   body.innerHTML = `
     <section class="card">
@@ -609,30 +591,11 @@ async function drawPeriods(body) {
         <div class="grow"></div>
         ${isAdminUser ? `<button class="btn primary" id="pe-range">Set range</button>` : ""}
       </div>
-      <p class="muted small">Each calendar month is one period, past or future. A closed month cannot be reversed or receive manual entries. Only the administrator can close or reopen a month.</p>
-      <div class="table-wrap"><table class="stack-mobile">
-        <thead><tr><th>Period</th><th>Status</th><th>Details</th><th></th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table></div>
-      <div class="form-actions"><button class="btn ghost sm" id="pe-more">${periodsShowAll ? "Show a year either side" : "Show all months"}</button></div>
+      <p class="muted small">Open now: <strong>${esc(openPeriodText(records, todayISO()))}</strong></p>
+      <p class="muted small">Each calendar month is one period. Set range opens the months from and to the range you choose and closes every other month. A closed month cannot be reversed or receive manual entries.</p>
     </section>`;
 
-  const act = async (key, status) => {
-    const label = status === "closed" ? `Close ${key}? Its vouchers cannot be reversed and no manual entries can be dated in it until it is reopened.` : `Reopen ${key}? Vouchers in this month can be reversed again.`;
-    if (!(await confirmBox(label))) return;
-    try {
-      await setPeriodStatus(key, status);
-      toast(status === "closed" ? `${key} closed` : `${key} reopened`, "success");
-      drawPeriods(body);
-    } catch (err) {
-      toast(err.message || "Could not change the period.", "error");
-    }
-  };
-  body.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => act(b.dataset.close, "closed")));
-  body.querySelectorAll("[data-reopen]").forEach((b) => b.addEventListener("click", () => act(b.dataset.reopen, "open")));
-  body.querySelector("#pe-more").addEventListener("click", () => { periodsShowAll = !periodsShowAll; drawPeriods(body); });
-
-  // Set range: the months in From–To open, and every other month in the list closes.
+  // Set range: the months in From–To open, and every other month closes.
   // Pick months, or pick dates: a date counts as the whole month it falls in.
   body.querySelector("#pe-range")?.addEventListener("click", () => openModal("Set range", `
     <form id="pr" class="form-grid">
