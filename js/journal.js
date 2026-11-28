@@ -5,6 +5,7 @@ import { db, doc, collection, getDoc, getDocs, query, where, limit, orderBy, wri
 import { buildJournal, esc, money, todayISO, openModal, toast, icon, session, settings } from "./core.js";
 import { branding } from "./branding.js";
 import { printHtml } from "./print.js";
+import { assertPeriodsOpen } from "./periods.js";
 
 export const jvNumber = (n) => `JV-${String(n).padStart(6, "0")}`;
 const counterRef = () => doc(db, "counters", "main");
@@ -37,6 +38,8 @@ export async function reverseVoucher(id, reason) {
     if (!v.jvNo) throw new Error("This entry has no JV number yet. Number the existing entries first.");
     if (v.status === "reversed") throw new Error(`${v.jvNo} was already reversed by ${v.reversedBy}.`);
     if (v.reverses) throw new Error("A reversal cannot be reversed. Post a new entry instead.");
+    // Both the original's month and the reversal's month (today) must be open. Reads come before any write.
+    await assertPeriodsOpen([v.date, todayISO()], (r) => tx.get(r));
     const jvNo = await reserveJv(tx);
     const lines = (v.lines || []).map((l) => ({ account: l.account, debit: l.credit || 0, credit: l.debit || 0 }));
     const entry = buildJournal({

@@ -45,7 +45,7 @@ const TABS = [
 ];
 const PAGE_NAMES = {
   dashboard: "Dashboard", pos: "Sell", shift: "Cash shift", prescriptions: "Prescriptions & doctors", inventory: "Inventory", import: "Import products", purchasing: "Purchasing", partners: "Customers & suppliers",
-  accounting: "Accounting", reports: "Reports", returns: "Returns & voids", activity: "Staff activity", admin: "Administration",
+  accounting: "Accounting", reports: "Reports", revenue: "Revenue comparison", "pos-daily": "Daily POS sales", "menu-engineering": "Menu engineering", returns: "Returns & voids", activity: "Staff activity", admin: "Administration",
 };
 
 export async function render(el) {
@@ -1400,7 +1400,7 @@ async function viewIntegrations(body) {
 
 const ACCESS_ICON = {
   dashboard: "dashboard", pos: "cart", shift: "accounting", prescriptions: "reports", inventory: "inventory", import: "inventory", purchasing: "purchase",
-  partners: "partners", accounting: "accounting", reports: "reports", activity: "partners", admin: "admin",
+  partners: "partners", accounting: "accounting", reports: "reports", revenue: "reports", "pos-daily": "reports", "menu-engineering": "reports", activity: "partners", admin: "admin",
 };
 const AREA_ICON = { pos: "cart", inventory: "inventory", purchasing: "purchase", partners: "partners", accounting: "accounting" };
 // What each screen lets someone do, shown under its name in the permission matrix.
@@ -1409,6 +1409,9 @@ const PAGE_DESC = {
   pos: "Sell, hold bills and take payment. Selling changes stock only, never prices",
   shift: "Open and close the cash shift with a counted cash figure",
   prescriptions: "Record prescriptions, controlled drugs, doctors and clinics",
+  revenue: "Revenue this year against last year, month by month",
+  "pos-daily": "Gross sales, discounts and net revenue for each day",
+  "menu-engineering": "Items by units sold and contribution, with a class for each",
   inventory: "Products, prices, batches and stock adjustments",
   import: "Bulk product import from a CSV file",
   purchasing: "Supplier bills, stock in and supplier payments",

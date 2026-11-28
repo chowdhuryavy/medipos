@@ -252,6 +252,14 @@ service cloud.firestore {
       allow delete: if can('accounting', 'delete');
     }
 
+    // Accounting periods (one document per month, YYYY-MM). A month with no document is open.
+    // Reads are open to active staff, because posting checks the period too. Only the administrator closes or reopens a period.
+    match /periods/{key} {
+      allow read: if isActive();
+      allow create, update: if isAdmin();
+      allow delete: if false;
+    }
+
     // ───── system ─────
     // Receipt and purchase numbers can only move forward, so they cannot be reset to reuse a number.
     match /counters/{id} {

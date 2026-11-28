@@ -3,6 +3,7 @@ import { reserveJv, writeVoucher, reverseVoucher, numberExistingVouchers, vouche
 import { billInputHtml, readBillFrom, billRecord, viewBills } from "../bills.js";
 import { branding } from "../branding.js";
 import { manageExpenseCategories, expenseCategories } from "../expense-categories.js";
+import { periodOf, closedPeriodSet, assertPeriodsOpen, setPeriodStatus } from "../periods.js";
 import { onSubmit, onAction, downloadCSV } from "../core.js";
 import { printHtml } from "../print.js";
 import { SERVICE_TYPES, serviceProviders, floatKey } from "../services.js";
@@ -19,11 +20,12 @@ const TABS = [
   ["trial", "Trial balance"],
   ["income", "Income statement"],
   ["chart", "Chart of accounts"],
+  ["periods", "Periods"],
   ["expenses", "Expenses"],
   ["statements", "Statements"],
 ];
 
-const VIEWS = { overview: viewOverview, journal: viewJournal, ledger: viewLedger, trial: viewTrialBalance, income: viewIncomeStatement, chart: viewChart, expenses: viewExpenses, statements: viewStatements };
+const VIEWS = { overview: viewOverview, journal: viewJournal, ledger: viewLedger, trial: viewTrialBalance, income: viewIncomeStatement, chart: viewChart, periods: viewPeriods, expenses: viewExpenses, statements: viewStatements };
 
 export async function render(el) {
   el.innerHTML = `
@@ -238,6 +240,7 @@ async function viewJournal(body) {
   const name = (code) => accounts.find((a) => a.code === code)?.name || code;
   const today = todayISO();
   const canEdit = canWrite("accounting");
+  const closed = await closedPeriodSet();
   let byId = new Map();
   let shown = [];
   body.innerHTML = `
@@ -301,8 +304,9 @@ async function viewJournal(body) {
               <td class="actions">
                 <button class="icon-btn sm" data-view="${esc(e.id)}" aria-label="View ${esc(e.jvNo || "entry")}">${icon("search")}</button>
                 ${e.jvNo ? `<button class="btn ghost sm" data-tab="${esc(e.jvNo)}" type="button">Open</button>` : ""}
-                ${canEdit && e.jvNo && !e.reverses && e.status !== "reversed"
-                  ? `<button class="btn ghost sm" data-reverse="${esc(e.id)}">Reverse</button>` : ""}
+                ${canEdit && e.jvNo && !e.reverses && e.status !== "reversed" && !closed.has(periodOf(e.date))
+                  ? `<button class="btn ghost sm" data-reverse="${esc(e.id)}">Reverse</button>`
+                  : closed.has(periodOf(e.date)) ? `<span class="badge">Period closed</span>` : ""}
                 ${session.role === "admin" ? `<button class="btn ghost sm danger-text" data-delete-jv="${esc(e.id)}">Delete</button>` : ""}
               </td>
             </tr>
@@ -527,6 +531,7 @@ function openManualEntry(accounts, reload) {
       try {
         const journal = buildJournal({ date: String(f.get("date")), memo: String(f.get("memo")), ref: String(f.get("ref") || ""), lines });
         const jvNo = await postWithVoucher(() => runTransaction(db, async (tx) => {
+          await assertPeriodsOpen([journal.date], (r) => tx.get(r));
           const jvNo = await reserveJv(tx);
           writeVoucher(tx, doc(collection(db, "journal")), journal, jvNo, "manual");
           return jvNo;
@@ -540,6 +545,62 @@ function openManualEntry(accounts, reload) {
       }
     });
   });
+}
+
+/* ───────── Periods ───────── */
+
+// Each calendar month is a period. Close a month when its books are final: a closed month takes no reversals and no manual entries.
+async function viewPeriods(body) {
+  // Only the administrator closes or opens a period, past or future.
+  const isAdminUser = session.role === "admin";
+  const [first, saved] = await Promise.all([
+    getDocs(query(collection(db, "journal"), orderBy("date", "asc"), limit(1))),
+    getDocs(collection(db, "periods")),
+  ]);
+  const records = new Map(saved.docs.map((d) => [d.id, d.data()]));
+  const start = first.empty ? todayISO().slice(0, 7) : periodOf(first.docs[0].data().date);
+  const current = todayISO().slice(0, 7);
+  // Every month from the first posting up to twelve months ahead, so the admin can close or open future months too.
+  const idx = (k) => Number(k.slice(0, 4)) * 12 + Number(k.slice(5, 7)) - 1;
+  const keys = [];
+  for (let i = idx(current) + 12; i >= idx(start) && keys.length < 240; i--) {
+    keys.push(`${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`);
+  }
+  const rows = keys.map((k) => {
+    const r = records.get(k) || {};
+    const closed = r.status === "closed";
+    const by = closed ? r.closedBy || "" : r.reopenedBy ? `Reopened by ${r.reopenedBy}` : "";
+    const action = !isAdminUser ? "" : closed
+      ? `<button class="btn ghost sm" data-reopen="${esc(k)}">Reopen</button>`
+      : `<button class="btn ghost sm" data-close="${esc(k)}">Close period</button>`;
+    return `<tr>
+      <td data-label="Period"><strong>${esc(k)}</strong>${k === current ? ` <span class="badge">Current</span>` : k > current ? ` <span class="badge">Future</span>` : ""}</td>
+      <td data-label="Status"><span class="badge ${closed ? "danger" : "ok"}">${closed ? "Closed" : "Open"}</span></td>
+      <td data-label="Details" class="muted small">${esc(by)}</td>
+      <td class="actions">${action}</td></tr>`;
+  }).join("");
+  body.innerHTML = `
+    <section class="card">
+      <div class="toolbar wrap"><h3>Accounting periods</h3></div>
+      <p class="muted small">Each calendar month is one period, past or future. A closed month cannot be reversed or receive manual entries. Only the administrator can close or reopen a month.</p>
+      <div class="table-wrap"><table class="stack-mobile">
+        <thead><tr><th>Period</th><th>Status</th><th>Details</th><th></th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+    </section>`;
+  const act = async (key, status) => {
+    const label = status === "closed" ? `Close ${key}? Its vouchers cannot be reversed and no manual entries can be dated in it until it is reopened.` : `Reopen ${key}? Vouchers in this month can be reversed again.`;
+    if (!(await confirmBox(label))) return;
+    try {
+      await setPeriodStatus(key, status);
+      toast(status === "closed" ? `${key} closed` : `${key} reopened`, "success");
+      viewPeriods(body);
+    } catch (err) {
+      toast(err.message || "Could not change the period.", "error");
+    }
+  };
+  body.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => act(b.dataset.close, "closed")));
+  body.querySelectorAll("[data-reopen]").forEach((b) => b.addEventListener("click", () => act(b.dataset.reopen, "open")));
 }
 
 /* ───────── Chart of accounts ───────── */
