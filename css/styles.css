@@ -2387,3 +2387,30 @@ html[data-lang="bn"] body { line-height: 1.6; }
 
 /* Reports: space between the summary cards and the table under them */
 .kpi-grid + .card { margin-top: 14px; }
+
+/* Sale screen, light theme: softer surfaces, product images, clearer bill rows. Colours stay the app's teal. */
+html[data-theme="light"] .pos-catalog,
+html[data-theme="light"] .pos-bill { background: #ffffff; border: 1px solid #e3ebe9; box-shadow: 0 10px 30px -24px rgba(15, 23, 42, .35); border-radius: 18px; }
+html[data-theme="light"] .pos-catalog .search-bar { background: #f5f8f7; border: 1px solid #e3ebe9; border-radius: 14px; height: 48px; }
+html[data-theme="light"] .cat-chips .chip { background: #ffffff; border-color: #dfe8e6; color: #1e293b; font-weight: 500; }
+html[data-theme="light"] .cat-chips .chip.active { background: var(--brand); border-color: var(--brand); color: #ffffff; }
+html[data-theme="light"] .cat-chips .chip.sub.active { background: #e6f4f1; color: var(--brand); border-color: var(--brand); }
+html[data-theme="light"] .product-card { background: #ffffff; border: 1px solid #e3ebe9; border-radius: 16px; padding: 10px; box-shadow: 0 1px 2px rgba(15, 23, 42, .05); gap: 4px; }
+html[data-theme="light"] .product-card:hover:not(.is-out) { border-color: var(--brand); box-shadow: 0 12px 24px -18px rgba(15, 118, 110, .5); }
+html[data-theme="light"] .product-card .pc-media { display: grid; place-items: center; height: 118px; margin: 0 0 6px; border-radius: 12px; background: #f4f8f7; overflow: hidden; }
+html[data-theme="light"] .product-card .pc-media img { width: 100%; height: 100%; object-fit: contain; padding: 8px; }
+html[data-theme="light"] .product-card .pc-media svg { width: 34px; height: 34px; fill: none; stroke: #9bb0ab; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+html[data-theme="light"] .product-card .pc-name { font-size: 14px; color: #0f172a; }
+html[data-theme="light"] .product-card .pc-foot strong { color: var(--brand); font-size: 16px; }
+html[data-theme="light"] .product-card .pc-add { border-radius: 10px; min-height: 38px; background: var(--brand); border-color: var(--brand); }
+html[data-theme="light"] .product-card .pc-add:hover:not(:disabled) { filter: none; background: #0d5f58; }
+html[data-theme="light"] .product-grid.is-list .product-card .pc-media { display: none; }
+html[data-theme="light"] .pos-bill .bill-line { background: #ffffff; border: 1px solid #edf2f1; border-radius: 12px; }
+html[data-theme="light"] .pos-bill .totals .grand,
+html[data-theme="light"] .pos-bill .total-sale { color: #0f172a; }
+html[data-theme="light"] .pos-bill .step-btns .btn,
+html[data-theme="light"] .pos-bill .btn.ghost { border-radius: 12px; background: #ffffff; border-color: #dfe8e6; }
+html[data-theme="light"] .pay-tile { box-shadow: 0 6px 14px -10px rgba(15, 23, 42, .5); }
+html[data-theme="light"] .pay-now { box-shadow: 0 12px 22px -14px rgba(15, 118, 110, .7); }
+html[data-theme="light"] .pos-actionbar .act-tile { background: #ffffff; border-color: #dfe8e6; border-radius: 14px; }
+html[data-theme="light"] .pos-actionbar .act-tile:hover { border-color: var(--brand); }

@@ -288,6 +288,7 @@ export async function render(el) {
       const inBill = piecesInCart(p.id);
       return `<div class="product-card ${out ? "is-out" : ""} ${inBill ? "in-bill" : ""}" data-add="${esc(p.id)}" style="--i:${Math.min(i, 20)}">
         ${inBill ? `<span class="pc-incart" aria-label="${inBill} in bill">${inBill}</span>` : ""}
+        <span class="pc-media">${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="" loading="lazy" />` : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3.5 20.5 13.5a3.5 3.5 0 0 1-5 5L5.5 8.5a3.5 3.5 0 0 1 5-5z"/><path d="m8 8 8 8"/></svg>`}</span>
         <span class="pc-name">${esc(p.name)}</span>
         <span class="pc-sub">${esc([p.category || "General", p.subGroup].filter(Boolean).join(" › "))}</span>
         <span class="pc-foot"><strong>${money(p.salePrice)}</strong><span class="badge ${out ? "danger" : low ? "warn" : "ok"}">${out ? "Out of stock" : `SOH ${stock} ${esc(baseName(p))}`}</span></span>
