@@ -7,6 +7,6 @@ import { esc } from "./core.js";
 export function designCredit({ rights = false } = {}) {
   const ver = `<span class="ac-ver">Version ${esc(APP_VERSION)}</span>`;
   if (!rights) return `<div class="app-credit"><span class="ac-by">Designed by Avy</span>${ver}</div>`;
-  return `<div class="app-credit"><span class="ac-by">Designed by Avy</span></div>
-        <div class="login-foot"><p class="login-rights">© ${new Date().getFullYear()} Perfection. All rights reserved.</p>${ver}</div>`;
+  return `<div class="login-foot"><div class="app-credit"><span class="ac-by">Designed by Avy</span></div>
+        <div class="login-rights-row"><p class="login-rights">© ${new Date().getFullYear()} Perfection. All rights reserved.</p>${ver}</div></div>`;
 }
