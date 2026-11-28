@@ -2437,3 +2437,14 @@ html[data-theme="light"] .pos-actionbar .act-tile:hover { border-color: var(--br
 .pay-tile.pt-bkash { background-image: url("../img/pay-bkash-tile.png"); }
 .pay-tile.pt-nagad { background-image: url("../img/pay-nagad-tile.png"); }
 .pay-tile.pt-bkash > *, .pay-tile.pt-nagad > * { visibility: hidden; }
+
+/* Sale screen check: header and totals stay put, the item list scrolls between them (desktop). */
+@media (min-width: 901px) {
+  .pos-bill { height: calc(100vh - 104px); display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+  .pos-bill > * { flex: none; }
+  .pos-bill .bill-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding-right: 4px; }
+  .pos-bill .bill-body > * { flex: none; }
+  .pos-bill .bill-body > .bill-lines { flex: 1 1 auto; min-height: 120px; max-height: none; overflow-y: auto; }
+  .pos-bill .bill-foot { display: grid; gap: 10px; padding-top: 10px; border-top: 1px dashed var(--border); }
+  .pos-bill .step-panel { max-height: 40vh; overflow-y: auto; }
+}

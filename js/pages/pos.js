@@ -941,38 +941,83 @@ export async function render(el) {
     st.disc = Math.min(100, Math.max(0, Number(e.target.value) || 0));
     paintBill();
   });
-  // Discount: choose Check or Item. Both go to the discount list page; the pick comes back here and is applied to the check.
-  async function goDiscounts(scope, key) {
-    try { if (st.cart.size) await saveOpenBill(); } catch (err) { return toast(err.message, "error"); }
-    sessionStorage.setItem("medipos.discountPick", JSON.stringify({ scope, key: key || "", openId: st.openId || "" }));
-    location.hash = "#/discounts";
+  // Discount: one dialog. Pick Check or Item, then the saved discounts and custom ones apply straight to the check.
+  const DISC_ICON = {
+    bill: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',
+    item: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>',
+  };
+  function drawDiscountChooser(body, close) {
+    body.innerHTML = `
+      <div class="disc-choice">
+        <button type="button" class="dc-opt" data-dc="bill"><span class="dc-ico">${DISC_ICON.bill}</span><span><strong>Check discount</strong><small>Applies to the whole check</small></span></button>
+        <button type="button" class="dc-opt" data-dc="item"><span class="dc-ico">${DISC_ICON.item}</span><span><strong>Item discount</strong><small>Applies to one product you choose</small></span></button>
+      </div>`;
+    body.querySelector('[data-dc="bill"]').addEventListener("click", () => drawDiscountList(body, close, "bill"));
+    body.querySelector('[data-dc="item"]').addEventListener("click", () => drawItemPicker(body, close));
+  }
+  function drawItemPicker(body, close) {
+    const lines = cartLines().filter((l) => !isService(l));
+    body.innerHTML = `
+      <p class="muted small">Choose the product to discount.</p>
+      <div class="disc-choice">${lines.length
+        ? lines.map((l) => `<button type="button" class="dc-opt" data-line="${esc(l.key)}"><span class="dc-qty">${l.qty}</span><span><strong>${esc(l.name)}</strong><small>${esc(l.unit || "")} · ${money(l.price)} each</small></span></button>`).join("")
+        : `<p class="muted small">Add a product first.</p>`}</div>
+      <div class="form-actions"><button type="button" class="btn ghost" data-back>Back</button></div>`;
+    body.querySelector("[data-back]").addEventListener("click", () => drawDiscountChooser(body, close));
+    body.querySelectorAll("[data-line]").forEach((b) => b.addEventListener("click", () => drawDiscountList(body, close, "item", b.dataset.line)));
+  }
+  function drawDiscountList(body, close, scope, key) {
+    const line = scope === "item" ? st.cart.get(key) : null;
+    if (scope === "item" && !line) return drawItemPicker(body, close);
+    const current = scope === "item" ? line.disc : st.billDisc;
+    const list = presets.filter((d) => d.scope === scope);
+    const apply = (disc) => {
+      if (scope === "bill") st.billDisc = disc;
+      else line.disc = disc;
+      close();
+      paintBill();
+      paintGrid();
+    };
+    body.innerHTML = `
+      <div class="dl-wrap">
+        <p class="muted small">${scope === "item" ? `For ${esc(line.name)}.` : "For the whole check."}</p>
+        <div class="disc-list">${list.length
+          ? list.map((d) => `<button type="button" class="disc-row ${current?.presetId === d.id ? "active" : ""}" data-preset="${esc(d.id)}"><strong>${esc(d.name)}</strong><span>${esc(discountText(d))}</span></button>`).join("")
+          : `<p class="muted small">No ${scope === "item" ? "item" : "check"} discounts yet. The administrator creates them.</p>`}</div>
+        <h4 class="sec-title">Custom</h4>
+        <form id="dl-open" class="disc-open-form">
+          <select id="dl-kind" aria-label="Discount type"><option value="pct">Open %</option><option value="amt">Open amount</option></select>
+          <input id="dl-val" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Value" required />
+          <button type="submit" class="btn primary">Apply</button>
+        </form>
+        <div class="form-actions">
+          <button type="button" class="btn ghost" data-back>Back</button>
+          <button type="button" class="btn ghost" data-clear ${current ? "" : "disabled"}>Clear discount</button>
+        </div>
+      </div>`;
+    body.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => {
+      const d = list.find((x) => x.id === b.dataset.preset);
+      if (d) apply({ presetId: d.id, name: d.name, mode: d.mode, value: Number(d.value) });
+    }));
+    body.querySelector("#dl-open").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const isPct = body.querySelector("#dl-kind").value === "pct";
+      const v = Number(body.querySelector("#dl-val").value);
+      if (isPct && !(v > 0 && v <= 100)) return toast("Enter a percentage between 0 and 100", "error");
+      if (!isPct && !(v > 0)) return toast("Enter an amount above 0", "error");
+      apply({ name: isPct ? "Open %" : "Open amount", mode: isPct ? "pct" : "amt", value: isPct ? v : round2(v) });
+    });
+    body.querySelector("[data-clear]").addEventListener("click", () => apply(null));
+    body.querySelector("[data-back]").addEventListener("click", () => scope === "item" ? drawItemPicker(body, close) : drawDiscountChooser(body, close));
   }
   function openDiscountChooser() {
     if (!st.cart.size) return toast("Add a product first", "error");
-    const lines = cartLines().filter((l) => !isService(l));
-    openModal("Discount", `
-      <div class="disc-choice">
-        <button type="button" class="dc-opt" data-dc="bill"><span class="dc-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span><span><strong>Check discount</strong><small>Applies to the whole check</small></span></button>
-        <button type="button" class="dc-opt" data-dc="item"><span class="dc-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span><span><strong>Item discount</strong><small>Applies to one product you choose</small></span></button>
-      </div>`, (body, close) => {
-        body.querySelector('[data-dc="bill"]').addEventListener("click", () => { close(); goDiscounts("bill"); });
-        body.querySelector('[data-dc="item"]').addEventListener("click", () => {
-          body.innerHTML = `<p class="muted small">Choose the product to discount.</p><div class="disc-choice">${lines.length
-            ? lines.map((l) => `<button type="button" class="dc-opt" data-line="${esc(l.key)}"><span class="dc-qty">${l.qty}</span><span><strong>${esc(l.name)}</strong><small>${esc(l.unit || "")} · ${money(l.price)} each</small></span></button>`).join("")
-            : `<p class="muted small">Add a product first.</p>`}</div>`;
-          body.querySelectorAll("[data-line]").forEach((b) => b.addEventListener("click", () => { close(); goDiscounts("item", b.dataset.line); }));
-        });
-      }, { center: true });
+    openModal("Discount", "", (body, close) => drawDiscountChooser(body, close), { center: true });
   }
-  // Applies the discount chosen on the list page to the check (whole bill) or to the item picked.
-  function applyDiscountPick(pick) {
-    if (pick.scope === "bill") st.billDisc = pick.disc;
-    else { const l = st.cart.get(pick.key); if (l) l.disc = pick.disc; }
-    paintBill();
-    paintGrid();
-    toast("Discount applied", "success");
-  }
-  $("#p-discbtn").addEventListener("click", openDiscountChooser);
+  $("#p-discbtn").addEventListener("click", async () => {
+    await loadPresets();
+    openDiscountChooser();
+  });
   $("#p-discmode").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-dmode]");
     if (!b) return;
@@ -1123,17 +1168,8 @@ export async function render(el) {
   paintCats();
   paintGrid();
   paintBill();
-  // Coming back from the discount list: reload the check that was kept open, then apply the chosen discount.
-  const takeJSON = (key) => { const raw = sessionStorage.getItem(key); sessionStorage.removeItem(key); try { return raw ? JSON.parse(raw) : null; } catch { return null; } };
-  const discPick = takeJSON("medipos.discountResult");
-  sessionStorage.removeItem("medipos.discountPick");
   const resumeId = sessionStorage.getItem("medipos.resumeBill");
-  if (discPick?.openId) {
-    resumeBill(discPick.openId).then(() => applyDiscountPick(discPick));
-  } else if (resumeId) {
-    sessionStorage.removeItem("medipos.resumeBill");
-    resumeBill(resumeId);
-  }
+  if (resumeId) { sessionStorage.removeItem("medipos.resumeBill"); resumeBill(resumeId); }
 }
 
 // Asks an administrator to approve a discount. The server checks their password and returns a short-lived approval.

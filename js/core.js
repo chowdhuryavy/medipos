@@ -186,7 +186,6 @@ export async function loadSettings() {
     if (pages.includes("pos") && !pages.includes("shift")) add.push("shift");
     if (pages.includes("pos") && !pages.includes("prescriptions")) add.push("prescriptions");
     if (pages.includes("pos") && !pages.includes("bills")) add.push("bills");
-    if (pages.includes("pos") && !pages.includes("discounts")) add.push("discounts");
     if (pages.includes("inventory") && !pages.includes("import")) add.push("import");
     if (add.length) roles[key].pages = [...pages, ...add];
     // A saved role with its own per-screen actions gets Bills with the same actions as the sale screen.
