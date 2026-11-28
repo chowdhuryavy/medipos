@@ -2584,3 +2584,40 @@ html[data-theme="dark"] .splash .splash-sub, html[data-theme="dark"] .splash .sp
 .cash-form .cf-change { margin: 0; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--text); font-weight: 700; font-size: 16px; }
 .cash-form .cf-change:empty { display: none; }
 .cash-form .form-actions { grid-template-columns: 1fr 1fr; }
+
+/* Modal headers: icon beside the title, solid background so scrolled content never shows through */
+.modal header h3 { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; }
+.modal header h3 > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modal header .mh-ico { flex: none; width: 34px; height: 34px; padding: 8px; box-sizing: border-box; border-radius: 11px; color: var(--brand); background: color-mix(in srgb, var(--brand) 14%, var(--surface)); }
+.modal header { background: var(--surface); }
+.modal:has(.bills-modal) { display: flex; flex-direction: column; overflow: hidden; }
+.modal:has(.bills-modal) > .modal-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.modal:has(.bills-modal) > header { flex: none; }
+
+/* Open bills rows */
+.bill-list { display: grid; gap: 8px; }
+.bill-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); }
+.bill-row-info { display: grid; gap: 3px; min-width: 0; }
+.bill-row-info strong { font-size: 14px; color: var(--text); }
+.bill-row-info small { color: var(--muted); font-size: 12px; }
+.bill-row .row-actions { display: flex; gap: 6px; flex: none; }
+.danger-text { color: #dc2626; border-color: color-mix(in srgb, #dc2626 40%, var(--border)); }
+.danger-text:hover { background: color-mix(in srgb, #dc2626 10%, transparent); }
+@media (max-width: 560px) { .bill-row { flex-direction: column; align-items: stretch; } }
+
+/* List view: several products per row, each a compact row */
+#p-grid.is-list { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; }
+
+/* Modal header, final look: gradient icon tile, bold title, accent line under the header, styled close button */
+.modal header { position: sticky; top: 0; padding: 16px 16px 16px 20px; background: linear-gradient(180deg, color-mix(in srgb, var(--brand) 11%, var(--surface)) 0%, var(--surface) 100%); border-bottom: 0; }
+.modal header::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, var(--brand), var(--brand-2)); opacity: .75; }
+.modal header h3 { gap: 12px; font-size: 17px; font-weight: 800; letter-spacing: -.01em; color: var(--text); }
+.modal header h3 > span { font-size: 17px; }
+.modal header .mh-ico { width: 40px; height: 40px; padding: 10px; border-radius: 13px; color: #fff; background: linear-gradient(135deg, var(--brand), var(--brand-2)); box-shadow: 0 10px 20px -12px var(--brand); }
+.modal header .icon-btn { width: 36px; height: 36px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); flex: none; }
+.modal header .icon-btn:hover { color: var(--text); border-color: var(--brand); }
+.modal header .icon-btn .ico { width: 18px; height: 18px; }
+
+/* Check number, shown in the check header while a check has items */
+.check-chip { display: inline-flex; align-items: center; min-height: 26px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: .3px; color: var(--brand); background: color-mix(in srgb, var(--brand) 14%, transparent); border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent); font-variant-numeric: tabular-nums; margin-left: auto; margin-right: 8px; white-space: nowrap; }
+.check-chip[hidden] { display: none; }

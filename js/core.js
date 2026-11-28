@@ -297,6 +297,15 @@ const ICONS = {
   send: '<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>',
   userPlus: '<path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
   pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+  cash: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9.5v.01M18 14.5v.01"/>',
+  tag: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  receipt: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
+  box: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.6c2.6.2 4.4 2 5 4.4"/>',
+  wallet: '<path d="M3 7h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 7V6a2 2 0 0 1 2-2h11"/><circle cx="16.5" cy="13" r="1.2"/>',
+  calendar: '<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 3v3M16 3v3"/>',
+  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   refresh: '<path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.5 9a9 9 0 0114.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0020.5 15"/>',
   image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
   arrowLeft: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
@@ -318,12 +327,30 @@ export function toast(message, type = "info") {
   setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 300); }, 3200);
 }
 
+/** The icon shown in a modal's header, from its title. */
+export function modalIcon(title = "") {
+  const t = String(title).toLowerCase();
+  const rules = [
+    [/cash|pay|tender|float|receive|expense|recharge|wallet|cash-in|cash-out/, "cash"],
+    [/discount|percent|%/, "tag"],
+    [/bill|void|invoice|receipt|check|sale/, "receipt"],
+    [/voucher|journal|reverse|entry|ledger|account|chart|coa/, "accounting"],
+    [/product|stock|item|inventory|scan|barcode|sku|adjust/, "box"],
+    [/customer|supplier|partner|staff|access|user|password|member/, "users"],
+    [/order list|purchase|order/, "cart"],
+    [/date|period|report/, "calendar"],
+    [/sheet|email|setting|admin|logo|template|categor|expense categ|numbering/, "settings"],
+  ];
+  const hit = rules.find(([re]) => re.test(t));
+  return hit ? hit[1] : "file";
+}
+
 export function openModal(title, html, onMount, opts = {}) {
   const host = document.getElementById("modal-root");
   host.innerHTML = `
     <div class="modal-backdrop${opts.center ? " modal-center" : ""}${opts.dialog ? " modal-dialog" : ""}">
       <div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}">
-        <header><h3>${esc(title)}</h3>
+        <header><h3>${icon(opts.icon || modalIcon(title), "mh-ico")}<span>${esc(title)}</span></h3>
           <button class="icon-btn sm" type="button" data-close aria-label="Close">${icon("x")}</button>
         </header>
         <div class="modal-body">${html}</div>

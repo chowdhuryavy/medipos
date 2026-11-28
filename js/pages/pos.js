@@ -70,6 +70,7 @@ export async function render(el) {
     cat: "All", sub: "", tab: "1", q: "", sort: "name", view: "grid", moreOpen: false, billDisc: null, discMode: "bill", showDisc: false, showPay: false,
     pay: methods.find((m) => !m.credit)?.key || methods[0]?.key || "cash",
     customerId: "",
+    checkSeq: null,
     cart: new Map(), // product lines: "productId|unitKey"; service lines: "svc|n"
     openId: null, // the open bill this cart was loaded from, if any
     svcSeq: 0,
@@ -123,8 +124,8 @@ export async function render(el) {
       </section>
 
       <aside class="card pos-bill" id="p-bill">
-        <header class="card-head"><h3>${icon("cart")} Current bill</h3><span class="badge" id="p-count">0 items</span></header>
-        <p class="bill-meta muted small">${esc(session.name || "")} · ${esc(todayISO())}</p>
+        <header class="card-head"><h3>${icon("cart")} Current bill</h3><span class="check-chip" id="p-checkno" hidden></span><span class="badge" id="p-count">0 items</span></header>
+        <p class="bill-meta muted small" id="p-meta"></p>
         <span hidden><button type="button" id="p-hold"></button><button type="button" id="p-held"></button></span>
         <div class="bill-controls"><button type="button" class="btn ghost sm" id="p-clear">Void check</button></div>
         <div class="bill-body">
@@ -337,6 +338,8 @@ export async function render(el) {
 
   function paintBill() {
     const lines = cartLines();
+    if (lines.length) ensureCheckNo();
+    paintMeta();
     const count = lines.reduce((s, l) => s + (isService(l) ? 1 : l.qty), 0);
     $("#p-count").textContent = `${count} item${count === 1 ? "" : "s"}`;
     $("#p-lines").innerHTML = lines.length ? lines.map(billLine).join("")
@@ -699,6 +702,7 @@ export async function render(el) {
 
   // Open bills are saved in the database: they stay open after a reload and can be finished on any till.
   const billRecord = () => ({
+    checkSeq: st.checkSeq || null,
     lines: [...st.cart.values()].map((l) => ({ ...l })),
     billDisc: st.billDisc || null,
     customerId: st.customerId || "",
@@ -728,7 +732,30 @@ export async function render(el) {
     toast("Bill kept open. Find it under Bills, Open.", "success");
   }
 
+  // The check number: reserved as soon as a check has items, shown on the check, kept with an open bill, and used when the sale is charged.
+  const checkLabel = (seq) => `${settings.invoicePrefix || "INV"}-${String(seq).padStart(6, "0")}`;
+  async function nextCheckSeq() {
+    const snap = await getDoc(doc(db, "counters", "main")).catch(() => null);
+    const last = (snap?.exists() && snap.data().sale) || 0;
+    return Math.max(last + 1, Math.max(1, Math.floor(Number(settings.invoiceStart)) || 1));
+  }
+  function paintMeta() {
+    $("#p-checkno").hidden = !st.checkSeq;
+    $("#p-checkno").textContent = st.checkSeq ? `Check ${checkLabel(st.checkSeq)}` : "";
+    $("#p-meta").textContent = `${session.name || ""} · ${todayISO()}`;
+  }
+  async function ensureCheckNo() {
+    if (st.checkSeq || st.checkBusy || !st.cart.size) return;
+    st.checkBusy = true;
+    try {
+      const seq = await nextCheckSeq();
+      if (st.cart.size && !st.checkSeq) st.checkSeq = seq;
+    } finally { st.checkBusy = false; }
+    paintMeta();
+  }
+
   function clearBill() {
+    st.checkSeq = null;
     st.cart.clear(); st.billDisc = null; st.customerId = ""; $("#p-customer").value = ""; $("#p-tender").value = "";
     paintBill();
   }
@@ -787,6 +814,7 @@ export async function render(el) {
       st.customerId = b.customerId || "";
       st.pay = b.pay || st.pay;
       st.openId = id;
+      st.checkSeq = b.checkSeq || null;
       $("#p-customer").value = st.customerId;
       $("#p-pay").value = st.pay;
       paintBill();
@@ -1085,7 +1113,7 @@ export async function render(el) {
     btn.classList.add("loading");
     try {
       const customer = customers.find((c) => c.id === st.customerId) || null;
-      const sale = await postWithVoucher(() => completeSale({ lines, billDisc: st.billDisc, method, customer, tendered, approvalId }), (r) => r.jvNo);
+      const sale = await postWithVoucher(() => completeSale({ lines, billDisc: st.billDisc, method, customer, tendered, approvalId, checkSeq: st.checkSeq }), (r) => r.jvNo);
       await audit("sale", { invoiceNo: sale.invoiceNo, total: sale.total, payment: method.key, services: sale.serviceCount });
       for (const l of lines) if (!isService(l)) byId[l.id].stock = (Number(byId[l.id].stock) || 0) - l.pieces;
       Object.assign(floats, sale.floatBalances || {});
@@ -1211,7 +1239,7 @@ function askDiscountApproval(pct) {
 
 /* Runs the whole sale atomically: stock in pieces (FEFO batches), lowest-price check, service fees and transfers,
    invoice number, one balanced journal, customer balance. */
-async function completeSale({ lines, billDisc = null, method, customer, tendered = null, approvalId = null }) {
+async function completeSale({ lines, billDisc = null, method, customer, tendered = null, approvalId = null, checkSeq = null }) {
   const today = todayISO();
   const productLines = lines.filter((l) => l.kind !== "service");
   const serviceLines = lines.filter((l) => l.kind === "service");
@@ -1230,7 +1258,8 @@ async function completeSale({ lines, billDisc = null, method, customer, tendered
     const payAcc = await tx.get(doc(db, "accounts", method.account));
     if (payAcc.exists() && !isPostable(payAcc.data())) throw new Error(`The payment account for ${method.label} is ${payAcc.data().status}. Make it active in Chart of accounts first.`);
     // The next check number: after the last one used, or the starting number the administrator set, whichever is higher.
-    const seq = Math.max(((counter.exists() && counter.data().sale) || 0) + 1, Math.max(1, Math.floor(Number(settings.invoiceStart)) || 1));
+    // The number shown on the check is kept when it is still free; if another sale has taken it, the next free number is used.
+    const seq = Math.max(((counter.exists() && counter.data().sale) || 0) + 1, Math.max(1, Math.floor(Number(settings.invoiceStart)) || 1), checkSeq || 0);
 
     const priced = [];
     const used = {};
