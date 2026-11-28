@@ -2255,7 +2255,9 @@ html[data-theme="light"] .app-credit { --ac-by: var(--brand, #0f766e); --ac-ver-
 .login-card input, .login-card select, .login-card textarea { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; }
 .login-card input::placeholder { color: #64748b; opacity: 1; }
 .login-card input:focus { background: #fff; border-color: #14b8a6; }
-.login-card label, .login-card .field-label { color: #475569; }
+/* Sign-in labels: readable on the dark card; the light theme keeps the darker grey. */
+.login-card label, .login-card .field-label { color: #cbd5e1; }
+html[data-theme="light"] .login-card label, html[data-theme="light"] .login-card .field-label { color: #475569; }
 
 /* Sidebar credit: one line, no box around the version. */
 .sidebar .app-credit { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 4px 0 6px; }
