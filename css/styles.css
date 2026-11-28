@@ -1151,7 +1151,7 @@ input[type="checkbox"], input[type="radio"] { width: auto; min-height: 0; }
 .scan-field { display: flex; gap: 8px; align-items: end; }
 .scan-field label { flex: 1; }
 .scan-box { display: grid; gap: 10px; justify-items: center; }
-.scan-box video { width: 100%; max-height: 60vh; border-radius: 18px; background: #000; object-fit: cover; }
+.scan-box video { width: 100%; height: 100%; border-radius: 18px; background: #000; object-fit: cover; }
 
 /* ───────── staff permission matrix ───────── */
 .mx-table { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 620px; font-size: 14px; }
@@ -2248,7 +2248,7 @@ html[data-lang="bn"] body { line-height: 1.6; }
 .app-credit { --ac-by: #5eead4; --ac-ver-fg: #f0fdfa; --ac-ver-bg: rgba(255, 255, 255, .1); --ac-ver-bd: rgba(255, 255, 255, .25); }
 html[data-theme="light"] .app-credit { --ac-by: var(--brand, #0f766e); --ac-ver-fg: #0f172a; --ac-ver-bg: #e6fffa; --ac-ver-bd: #99f6e4; }
 .app-credit .ac-by { font-style: italic; font-size: 14px; font-weight: 700; letter-spacing: .4px; color: var(--ac-by); }
-.app-credit .ac-ver { font-size: 12.5px; font-weight: 700; letter-spacing: .3px; color: var(--ac-ver-fg); background: var(--ac-ver-bg); border: 1px solid var(--ac-ver-bd); padding: 3px 12px; border-radius: 999px; }
+.ac-ver { font-size: 12.5px; font-weight: 700; letter-spacing: .3px; color: var(--ac-ver-fg); background: var(--ac-ver-bg); border: 1px solid var(--ac-ver-bd); padding: 3px 12px; border-radius: 999px; }
 .splash .app-credit { position: absolute; left: 0; right: 0; bottom: 18px; margin: 0; }
 
 /* Sign-in card: the fields stay light whatever the theme (the dark theme was colouring them dark). */
@@ -2258,6 +2258,8 @@ html[data-theme="light"] .app-credit { --ac-by: var(--brand, #0f766e); --ac-ver-
 /* Sign-in labels: readable on the dark card; the light theme keeps the darker grey. */
 .login-card label, .login-card .field-label { color: #cbd5e1; }
 html[data-theme="light"] .login-card label, html[data-theme="light"] .login-card .field-label { color: #475569; }
+/* Icons inside the sign-in fields: dark grey on the light field, so they are visible. */
+.login-card .input-wrap > .ico, .login-card .input-wrap .eye { color: #475569; opacity: 1; }
 
 /* Sidebar credit: one line, no box around the version. */
 .sidebar .app-credit { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 4px 0 6px; }
@@ -2279,8 +2281,10 @@ html[data-theme="light"] .login-card label, html[data-theme="light"] .login-card
 }
 
 /* Camera view for the bundled barcode library (iPhone, Firefox and other browsers). */
-.scan-view { width: 100%; border-radius: 18px; overflow: hidden; background: #000; }
-.scan-view video { width: 100%; max-height: 60vh; object-fit: cover; display: block; }
+/* Camera scanner: a fixed-height window that the camera fills, so the barcode is large enough to read. */
+.scan-view { width: 100%; height: min(52vh, 360px); border-radius: 18px; overflow: hidden; background: #000; position: relative; }
+.scan-view div, .scan-view video, .scan-view canvas { width: 100% !important; height: 100% !important; }
+.scan-view video { object-fit: cover; display: block; }
 
 /* Required fields: a red star after the label, on every form. */
 .req-star { color: #dc2626; font-weight: 800; }
@@ -2744,10 +2748,9 @@ html[data-theme="dark"] .rc-preview { background: #1e293b; }
   .login-card .login-rights { display: block; font-size: 11px; }
 }
 
-/* Phone sign-in: the card fills the screen height. Its content stays together at the top, and the spare
-   height sits at the bottom of the card. */
+/* Phone sign-in: the card fills the screen height and its content is centred in it, with equal space above and below. */
 @media (max-width: 600px) {
-  .login-card { min-height: calc(100dvh - 24px); align-content: start; }
+  .login-card { min-height: calc(100dvh - 24px); align-content: center; }
 }
 
 /* Sign-in card: "Forgot password?" and "Designed by" were the same bold teal, so they looked like one item.

@@ -572,6 +572,14 @@ async function viewPeriods(body) {
   }
 }
 
+// The line under the tabs that shows the open range. Kept in step after the range is set.
+async function refreshOpenRangeLine() {
+  const p = document.getElementById("acc-period");
+  if (!p) return;
+  try { p.textContent = `Open for posting: ${openRangeText(await openRange())}`; }
+  catch { p.textContent = "Open for posting: unavailable. Publish the latest firestore.rules."; }
+}
+
 async function drawPeriods(body) {
   // The administrator, or anyone given the Close action on Accounting, sets the open range.
   const isAdminUser = session.role === "admin" || canAct("accounting", "close");
@@ -621,6 +629,7 @@ async function drawPeriods(body) {
       toast("Range set", "success");
       close();
       drawPeriods(body);
+      refreshOpenRangeLine();
     });
   }));
 }
