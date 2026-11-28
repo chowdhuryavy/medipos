@@ -1056,7 +1056,7 @@ async function viewButtonStyle(body) {
 /* ───────── Role access ───────── */
 
 const PAGE_KEYS = Object.keys(PAGE_NAMES);
-const ROLE_ACT_LABEL = { view: "View", add: "Add", edit: "Edit", delete: "Delete", print: "Print" };
+const ROLE_ACT_LABEL = { view: "View", add: "Add", edit: "Edit", delete: "Delete", print: "Print", close: "Close" };
 const AREA_ACTS = ["add", "edit", "delete"];
 const slugRole = (name) => String(name).trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30);
 
@@ -1413,8 +1413,8 @@ const PAGE_DESC = {
   import: "Bulk product import from a CSV file",
   purchasing: "Supplier bills, stock in and supplier payments",
   partners: "Customer and supplier records",
-  accounting: "Vouchers, ledger, trial balance, income statement and expenses",
-  reports: "Sales, stock and accounting reports",
+  accounting: "Vouchers, ledger, trial balance, income statement, expenses, and open periods",
+  reports: "Sales, stock and accounting reports, including revenue comparison, daily POS sales and menu engineering",
   returns: "Returns and voids",
   activity: "Staff activity log",
   admin: "Settings, staff, roles and branding",
@@ -1424,7 +1424,7 @@ const AREA_DESC = {
   inventory: "Product details, prices and stock",
   purchasing: "Purchase bills, stock in and supplier payments",
   partners: "Customer and supplier records",
-  accounting: "Journal vouchers, expenses and accounts",
+  accounting: "Journal vouchers, expenses, accounts and the open period (Close)",
 };
 
 // Opens one person's page. Everything about them is changed here and saved together.
@@ -1442,7 +1442,7 @@ function renderStaffAccess(root, u, { close, reload }) {
   const uid = u.id;
   const roleKeys = Object.keys(roles);
   const isSelf = uid === session.uid;
-  const ACT_LABEL = { view: "View", add: "Add", edit: "Edit", delete: "Delete", print: "Print" };
+  const ACT_LABEL = { view: "View", add: "Add", edit: "Edit", delete: "Delete", print: "Print", close: "Close" };
   const AREA_ACTS = ["add", "edit", "delete"];
   const roleActions = (role) => roles[role]?.actions ?? actionsFromLists(roles[role]?.pages || [], roles[role]?.write || []);
   const hasOwn = !!u.access;

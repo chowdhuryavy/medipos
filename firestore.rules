@@ -253,10 +253,10 @@ service cloud.firestore {
     }
 
     // Accounting periods (one document per month, YYYY-MM). A month with no document is open.
-    // Reads are open to active staff, because posting checks the period too. Only the administrator closes or reopens a period.
+    // Reads are open to active staff, because posting checks the period too. The administrator, or staff given the Close action on Accounting, sets the open range.
     match /periods/{key} {
       allow read: if isActive();
-      allow create, update: if isAdmin();
+      allow create, update: if isAdmin() || can('accounting', 'close');
       allow delete: if false;
     }
 

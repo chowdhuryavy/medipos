@@ -114,7 +114,7 @@ export const can = (page) => !!session.role && effectivePages().includes(page);
 export const canWrite = (area) => !!session.role && effectiveWrite().includes(area);
 
 /* Per-screen actions: view, add, edit, delete, print. Matches the rules: add/edit/delete follow the screen's data area. */
-export const ACTIONS = ["view", "add", "edit", "delete", "print"];
+export const ACTIONS = ["view", "add", "edit", "delete", "print", "close"];
 export const AREA_OF_PAGE = { pos: "pos", inventory: "inventory", purchasing: "purchasing", partners: "partners", accounting: "accounting" };
 // Turns older screen and area lists into actions. Viewing and printing follow the screen; add, edit and delete follow its data area.
 export function actionsFromLists(pages = [], write = []) {
