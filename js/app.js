@@ -17,6 +17,7 @@ import "./scanner.js";
 const PAGES = {
   dashboard: "Dashboard",
   pos: "Sell",
+  discounts: "Discounts",
   bills: "Bills",
   shift: "Cash shift",
   import: "Import products",
@@ -32,7 +33,7 @@ const PAGES = {
 };
 const PAGE_TITLE = { ...PAGES, pos: "Point of Sale", partners: "Customers & Suppliers", admin: "Administration" };
 const PAGE_ICON = {
-  dashboard: "dashboard", pos: "cart", bills: "cart", inventory: "inventory", purchasing: "purchase",
+  dashboard: "dashboard", pos: "cart", discounts: "cart", bills: "cart", inventory: "inventory", purchasing: "purchase",
   partners: "partners", accounting: "accounting", reports: "reports", returns: "cart", admin: "admin",
   shift: "accounting", import: "inventory", prescriptions: "reports", activity: "partners",
 };

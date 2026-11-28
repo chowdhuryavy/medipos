@@ -11,6 +11,16 @@ import { unitsOf, unitByKey, toPieces, unitOptions, baseName } from "../packs.js
 import { notifyOnce, rolesWith } from "../notifications.js";
 import { SERVICE_TYPES, serviceProviders, serviceLine, serviceJournalLines, serviceBreakdown, floatKey, applyFloat, calcFee } from "../services.js";
 
+// Icons for the payment tiles. bKash and Nagad use their own logo marks from img/.
+const PAY_ICON = {
+  cash: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9.5v.01M18 14.5v.01"/></svg>`,
+  card: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg>`,
+  other: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>`,
+};
+const payIcon = (key) => key === "bkash" ? `<img class="pay-logo" src="img/pay-bkash.png" alt="" />`
+  : key === "nagad" ? `<img class="pay-logo" src="img/pay-nagad.png" alt="" />`
+  : PAY_ICON[key] || PAY_ICON.other;
+
 export async function render(el) {
   const [prodSnap, custSnap, batchSnap, floatSnap, shiftSnap, discSnap] = await Promise.all([
     getDocs(collection(db, "products")),
@@ -51,7 +61,7 @@ export async function render(el) {
   const allowChange = settings.allowPriceChange !== false;
 
   const st = {
-    cat: "All", sub: "", tab: "1", q: "", billDisc: null, discMode: "bill", showDisc: false, showPay: false,
+    cat: "All", sub: "", tab: "1", q: "", sort: "name", view: "grid", moreOpen: false, billDisc: null, discMode: "bill", showDisc: false, showPay: false,
     pay: methods.find((m) => !m.credit)?.key || methods[0]?.key || "cash",
     customerId: "",
     cart: new Map(), // product lines: "productId|unitKey"; service lines: "svc|n"
@@ -67,15 +77,40 @@ export async function render(el) {
         <div class="strip-item muted">${icon("search")}<span>F2 search · F4 charge · F8 hold</span></div>
       </header>
       <section class="card pos-catalog">
-        <div class="search-bar">${icon("search")}<input id="p-search" type="search" inputmode="search" placeholder="Search name or SKU, or scan barcode" autocomplete="off" /><button type="button" class="btn ghost sm scan-btn" data-scan-into="#p-search" data-scan-enter>Scan</button></div>
+        <div class="search-bar">${icon("search")}<input id="p-search" type="search" inputmode="search" placeholder="Search name or SKU, or scan barcode" autocomplete="off" /><button type="button" class="btn ghost sm scan-btn" data-scan-into="#p-search" data-scan-enter aria-label="Scan barcode" title="Scan barcode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M11 8v8M15 8v8"/></svg></button></div>
         ${settings.posServiceButtons ? `<div class="service-bar" role="group" aria-label="Services">
           <button class="svc-btn" data-svc="recharge">${icon("plus")}<span>Mobile recharge</span></button>
           <button class="svc-btn" data-svc="cashin">${icon("plus")}<span>Wallet cash-in</span></button>
           <button class="svc-btn" data-svc="cashout">${icon("plus")}<span>Wallet cash-out</span></button>
         </div>` : ""}
-        <div class="chips" id="p-cats" role="tablist"></div>
-        <div class="chips sub-chips" id="p-subs" aria-label="Sub-groups"></div>
+        <div class="cat-bar">
+          <div class="cat-chips-wrap" id="p-catwrap">
+            <div class="chips cat-chips" id="p-cats" role="tablist"></div>
+            <div class="more-menu" id="p-more" hidden></div>
+          </div>
+          <div class="cat-tools">
+            <label class="sort-box">Sort by
+              <select id="p-sort" aria-label="Sort products">
+                <option value="name" selected>Name</option>
+                <option value="priceAsc">Price: low to high</option>
+                <option value="priceDesc">Price: high to low</option>
+                <option value="stock">Stock: high to low</option>
+              </select>
+            </label>
+            <div class="view-toggle" role="group" aria-label="View">
+              <button type="button" class="vt-btn active" data-view="grid" aria-pressed="true" title="Grid view"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
+              <button type="button" class="vt-btn" data-view="list" aria-pressed="false" title="List view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg></button>
+            </div>
+          </div>
+        </div>
         <div class="product-grid" id="p-grid"></div>
+        <div class="pos-actionbar" role="toolbar" aria-label="Quick actions">
+          <button type="button" class="act-tile" data-proxy=".scan-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M11 8v8M15 8v8"/></svg><span>Scan Barcode</span></button>
+          <button type="button" class="act-tile" data-proxy="#p-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span><kbd>F2</kbd></button>
+          <button type="button" class="act-tile" data-proxy="#p-hold"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><span>Hold Bill</span><kbd>F8</kbd></button>
+          <button type="button" class="act-tile" data-proxy="#p-held"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Retrieve Bill</span></button>
+          <button type="button" class="act-tile" data-proxy="#p-discbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>Discount</span></button>
+        </div>
       </section>
 
       <aside class="card pos-bill" id="p-bill">
@@ -128,7 +163,11 @@ export async function render(el) {
         <div class="quick-cash" id="p-quick" hidden></div>
         <div class="change-due" id="p-change" aria-live="polite"></div>
         </div>
-        <button class="btn primary block xl" id="p-charge">${icon("check")}<span>Charge</span></button>
+        <div class="pay-dock">
+          <div class="cash-summary" id="p-cashsum" hidden aria-live="polite"></div>
+          <div id="p-tiles" class="pay-tiles-slot"></div>
+          <button class="btn primary block xl pay-now" id="p-charge"><span>Pay now</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        </div>
         </div>
       </aside>
     </div>
@@ -177,45 +216,84 @@ export async function render(el) {
     return mine.length ? mine.includes(cat) : !other.includes(cat);
   }
 
-  function paintCats() {
-    if (tabsOn()) {
-      $("#p-cats").innerHTML = [1, 2].map((n) => `<button class="chip ${String(n) === st.tab ? "active" : ""}" data-tab="${n}">${esc(tabLabel(n))}</button>`).join("");
-      return;
-    }
-    const cats = ["All", ...new Set(products.map((p) => p.category || "General"))];
-    $("#p-cats").innerHTML = cats.map((c) => `<button class="chip ${c === st.cat ? "active" : ""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("");
-  }
+  const SORTERS = {
+    name: (a, b) => String(a.name || "").localeCompare(String(b.name || "")),
+    priceAsc: (a, b) => (Number(a.salePrice) || 0) - (Number(b.salePrice) || 0),
+    priceDesc: (a, b) => (Number(b.salePrice) || 0) - (Number(a.salePrice) || 0),
+    stock: (a, b) => (Number(b.stock) || 0) - (Number(a.stock) || 0),
+  };
 
-  // Sub-groups of the category (or button) in view. Shown only when there is more than one group to pick from.
-  function paintSubs() {
+  // Sub-groups of the category (or button) in view.
+  function scopeSubs() {
     const inScope = products.filter((p) => tabsOn() ? inTab(p, Number(st.tab)) : (st.cat === "All" || (p.category || "General") === st.cat));
     const subs = [...new Set(inScope.map((p) => p.subGroup).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     if (st.sub && !subs.includes(st.sub)) st.sub = "";
-    $("#p-subs").hidden = subs.length === 0;
-    $("#p-subs").innerHTML = subs.length
-      ? ["", ...subs].map((s) => `<button class="chip sub ${s === st.sub ? "active" : ""}" data-sub="${esc(s)}">${esc(s || "All groups")}</button>`).join("")
-      : "";
+    return subs;
+  }
+
+  // One row: the categories (from the Category field of each item), then the sub-groups of the category in view.
+  function paintCats() {
+    const items = tabsOn()
+      ? [1, 2].map((n) => ({ kind: "tab", key: String(n), label: tabLabel(n), active: String(n) === st.tab }))
+      : ["All", ...new Set(products.map((p) => p.category || "General"))].map((c) => ({ kind: "cat", key: c, label: c, active: c === st.cat }));
+    const subs = tabsOn() ? [] : scopeSubs();
+    if (subs.length) {
+      items.push({ kind: "sep" });
+      ["", ...subs].forEach((s) => items.push({ kind: "sub", key: s, label: s || "All groups", active: s === st.sub }));
+    }
+    $("#p-cats").innerHTML = items.map((it) => it.kind === "sep"
+      ? `<span class="chip-sep" aria-hidden="true"></span>`
+      : `<button type="button" class="chip${it.kind === "sub" ? " sub" : ""}${it.active ? " active" : ""}" data-kind="${it.kind}" data-key="${esc(it.key)}">${esc(it.label)}</button>`).join("")
+      + `<button type="button" class="chip more-chip" data-more hidden>More<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>`;
+    fitCats();
+  }
+
+  // Keep as many chips on the line as fit; the rest move under More automatically.
+  function fitCats() {
+    const wrap = $("#p-cats");
+    if (!wrap || !wrap.clientWidth) return; // screen not shown yet; the resize observer runs this again
+    const more = wrap.querySelector("[data-more]");
+    const menu = $("#p-more");
+    const chips = [...wrap.querySelectorAll(":scope > .chip:not([data-more]), :scope > .chip-sep")];
+    chips.forEach((c) => { c.hidden = false; });
+    more.hidden = true;
+    const right = (el) => el.offsetLeft + el.offsetWidth;
+    if (chips.length && right(chips[chips.length - 1]) > wrap.clientWidth) {
+      more.hidden = false;
+      const room = more.offsetWidth + 8;
+      let n = chips.length;
+      while (n > 0 && right(chips[n - 1]) + room > wrap.clientWidth) { chips[n - 1].hidden = true; n -= 1; }
+    }
+    const hiddenItems = chips.filter((c) => c.hidden && c.tagName === "BUTTON");
+    more.classList.toggle("has-active", hiddenItems.some((c) => c.classList.contains("active")));
+    menu.innerHTML = hiddenItems.map((c) => `<button type="button" class="more-item${c.classList.contains("sub") ? " sub" : ""}${c.classList.contains("active") ? " active" : ""}" data-kind="${esc(c.dataset.kind)}" data-key="${esc(c.dataset.key)}">${esc(c.textContent)}</button>`).join("");
+    menu.hidden = !(st.moreOpen && hiddenItems.length);
+    more.classList.toggle("open", !menu.hidden);
+    more.setAttribute("aria-expanded", String(!menu.hidden));
   }
 
   function paintGrid() {
-    paintSubs();
+    paintCats();
     const q = st.q.trim().toLowerCase();
     const list = products.filter((p) =>
       (tabsOn() ? inTab(p, Number(st.tab)) : (st.cat === "All" || (p.category || "General") === st.cat)) &&
       (!st.sub || p.subGroup === st.sub) &&
-      (!q || [p.name, p.sku, p.barcode].some((v) => String(v || "").toLowerCase().includes(q))));
+      (!q || [p.name, p.sku, p.barcode].some((v) => String(v || "").toLowerCase().includes(q))))
+      .sort(SORTERS[st.sort] || SORTERS.name);
+    $("#p-grid").classList.toggle("is-list", st.view === "list");
     $("#p-grid").innerHTML = list.map((p, i) => {
       const stock = Number(p.stock) || 0;
       const out = stock <= 0;
       const low = !out && stock <= (Number(p.reorderLevel) || 0);
       const inBill = piecesInCart(p.id);
-      return `<button class="product-card ${out ? "is-out" : ""} ${inBill ? "in-bill" : ""}" data-add="${esc(p.id)}" style="--i:${Math.min(i, 20)}" ${out ? "disabled" : ""}>
+      return `<div class="product-card ${out ? "is-out" : ""} ${inBill ? "in-bill" : ""}" data-add="${esc(p.id)}" style="--i:${Math.min(i, 20)}">
         ${inBill ? `<span class="pc-incart" aria-label="${inBill} in bill">${inBill}</span>` : ""}
         <span class="pc-name">${esc(p.name)}</span>
         <span class="pc-sub">${esc([p.category || "General", p.subGroup].filter(Boolean).join(" › "))}</span>
-        <span class="pc-foot"><strong>${money(p.salePrice)}</strong><span class="badge ${out ? "danger" : low ? "warn" : "ok"}">${out ? "Out" : `${stock} ${esc(baseName(p))}`}</span></span>
+        <span class="pc-foot"><strong>${money(p.salePrice)}</strong><span class="badge ${out ? "danger" : low ? "warn" : "ok"}">${out ? "Out of stock" : `SOH ${stock} ${esc(baseName(p))}`}</span></span>
         ${nearest[p.id] ? `<span class="pc-exp">Exp ${esc(nearest[p.id])}</span>` : ""}
-      </button>`;
+        <button type="button" class="pc-add" data-add="${esc(p.id)}" ${out ? "disabled" : ""}>${icon("plus")}<span>Add to bill</span></button>
+      </div>`;
     }).join("") || `<div class="empty-state small">${icon("search")}<p>No products match your search.</p>${can("inventory") ? `<a class="btn primary sm" href="#/inventory">${icon("plus")}<span>Add a new product</span></a>` : ""}</div>`;
   }
 
@@ -289,7 +367,7 @@ export async function render(el) {
     $("#p-mobile-total").textContent = `${count} · ${money(Math.abs(t.collect))}${t.collect < 0 ? " to customer" : ""}`;
     const chargeLabel = $("#p-charge span");
     if (chargeLabel && !$("#p-charge").classList.contains("loading")) {
-      chargeLabel.textContent = t.collect < 0 ? `Pay customer ${money(Math.abs(t.collect))}` : `Charge ${money(t.saleTotal)}`;
+      chargeLabel.textContent = t.collect < 0 ? `Pay customer ${money(Math.abs(t.collect))}` : `Pay now · ${money(t.saleTotal)}`;
     }
     const cash = paymentMethod(st.pay).key === "cash";
     const needsTender = cash && t.collect > 0;
@@ -310,6 +388,18 @@ export async function render(el) {
     // Payment methods as tap chips (the hidden select keeps the value for the rest of the screen).
     $("#p-paychips").innerHTML = methods.filter((m) => !m.credit || creditOk).map((m) =>
       `<button type="button" class="pay-chip ${m.key === st.pay ? "active" : ""}" data-pay="${esc(m.key)}" role="radio" aria-checked="${m.key === st.pay}">${esc(m.label)}</button>`).join("");
+    // Cash received and change (or amount still to collect), shown on the check whenever cash has been entered.
+    const cashSum = $("#p-cashsum");
+    const got = needsTender && $("#p-tender").value !== "" ? Number($("#p-tender").value) : null;
+    cashSum.hidden = got === null;
+    if (got !== null) {
+      const diff = round2(got - t.collect);
+      cashSum.className = `cash-summary ${diff >= 0 ? "ok" : "warn"}`;
+      cashSum.innerHTML = `<span>Received <b>${money(got)}</b></span><span>${diff >= 0 ? `Change to return <b>${money(diff)}</b>` : `Still to collect <b>${money(-diff)}</b>`}</span>`;
+    }
+    // Payment tiles at the bottom of the check: icon and name for each method; the chosen one is highlighted.
+    $("#p-tiles").innerHTML = methods.filter((m) => !m.credit || creditOk).map((m) =>
+      `<button type="button" class="pay-tile pt-${esc(m.key)} ${m.key === st.pay ? "active" : ""}" data-pay="${esc(m.key)}" aria-pressed="${m.key === st.pay}">${payIcon(m.key)}<span>${esc(m.label)}</span></button>`).join("");
     // Quick cash: the exact amount, then the next few notes above it.
     const quick = $("#p-quick");
     if (needsTender) {
@@ -329,6 +419,58 @@ export async function render(el) {
     st.pay = b.dataset.pay;
     $("#p-pay").value = st.pay;
     paintBill();
+  });
+  // Cash: ask how much the customer gave. Anything over the total shows as change on the check.
+  function openCashModal() {
+    const due = round2(billTotals(cartLines()).collect);
+    if (!(due > 0)) return;
+    const notes = [20, 50, 100, 200, 500, 1000, 2000].filter((n) => n > due).slice(0, 3);
+    openModal("Cash received", `
+      <form id="cash-form" class="item-adjust">
+        <p class="muted small">Total to collect <strong>${money(due)}</strong></p>
+        <label>Amount given by customer
+          <input id="cash-amt" type="number" inputmode="decimal" min="0" step="0.01" value="${due}" required />
+        </label>
+        <div class="quick-cash cash-quick">
+          <button type="button" class="quick-btn exact" data-amt="${due}">Exact ${money(due)}</button>
+          ${notes.map((n) => `<button type="button" class="quick-btn" data-amt="${n}">${money(n)}</button>`).join("")}
+        </div>
+        <p id="cash-msg" class="muted small" aria-live="polite"></p>
+        <div class="form-actions">
+          <button type="button" class="btn ghost" data-cancel>Cancel</button>
+          <button type="submit" class="btn primary">Confirm</button>
+        </div>
+      </form>`, (body, close) => {
+        const input = body.querySelector("#cash-amt");
+        const msg = body.querySelector("#cash-msg");
+        const refresh = () => {
+          const v = Number(input.value);
+          if (!(v >= 0)) { msg.textContent = ""; return; }
+          const diff = round2(v - due);
+          msg.textContent = diff >= 0 ? `Change to return: ${money(diff)}` : `Still to collect: ${money(-diff)}`;
+        };
+        body.querySelectorAll("[data-amt]").forEach((b) => b.addEventListener("click", () => { input.value = b.dataset.amt; refresh(); input.focus(); }));
+        input.addEventListener("input", refresh);
+        refresh();
+        body.querySelector("[data-cancel]").addEventListener("click", close);
+        body.querySelector("#cash-form").addEventListener("submit", (e) => {
+          e.preventDefault();
+          const v = Number(input.value);
+          if (!(v >= due - 0.005)) return toast(`The customer must give at least ${money(due)}`, "error");
+          $("#p-tender").value = String(round2(v));
+          close();
+          paintBill();
+        });
+        setTimeout(() => input.focus(), 30);
+      }, { center: true });
+  }
+  $("#p-tiles").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-pay]");
+    if (!b) return;
+    st.pay = b.dataset.pay;
+    $("#p-pay").value = st.pay;
+    paintBill();
+    if (st.pay === "cash") openCashModal();
   });
   $("#p-quick").addEventListener("click", (e) => {
     const b = e.target.closest("[data-tender]");
@@ -722,32 +864,46 @@ export async function render(el) {
 
   const calcFeePreview = (type, T) => calcFee(type, T);
 
-  $("#p-cats").addEventListener("click", (e) => {
-    const t = e.target.closest("[data-tab]");
-    if (t) {
-      st.tab = t.dataset.tab;
-      st.sub = "";
-      paintCats();
-      paintGrid();
+  $("#p-catwrap").addEventListener("click", (e) => {
+    if (e.target.closest("[data-more]")) {
+      st.moreOpen = !st.moreOpen;
+      fitCats();
       return;
     }
-    const b = e.target.closest("[data-cat]");
+    const b = e.target.closest("[data-kind]");
     if (!b) return;
-    st.cat = b.dataset.cat;
-    st.sub = "";
-    paintCats();
+    const { kind, key } = b.dataset;
+    if (kind === "tab") { st.tab = key; st.sub = ""; }
+    else if (kind === "cat") { st.cat = key; st.sub = ""; }
+    else st.sub = key;
+    st.moreOpen = false;
     paintGrid();
   });
-  $("#p-subs").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-sub]");
-    if (!b) return;
-    st.sub = b.dataset.sub;
-    paintGrid();
-  });
+  if (window.ResizeObserver) new ResizeObserver(() => fitCats()).observe($("#p-catwrap"));
   el.querySelectorAll("[data-svc]").forEach((b) => b.addEventListener("click", () => openServiceForm(b.dataset.svc)));
+  $("#p-sort").addEventListener("change", (e) => {
+    st.sort = e.target.value;
+    paintGrid();
+  });
+  el.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => {
+    st.view = b.dataset.view;
+    el.querySelectorAll("[data-view]").forEach((x) => {
+      const on = x.dataset.view === st.view;
+      x.classList.toggle("active", on);
+      x.setAttribute("aria-pressed", String(on));
+    });
+    paintGrid();
+  }));
+  // Quick actions at the bottom of the item list press the matching control in the bill panel.
+  el.querySelectorAll("[data-proxy]").forEach((b) => b.addEventListener("click", () => {
+    const target = el.querySelector(b.dataset.proxy);
+    if (!target) return;
+    if (target.tagName === "INPUT") target.focus();
+    else target.click();
+  }));
   $("#p-grid").addEventListener("click", (e) => {
     const b = e.target.closest("[data-add]");
-    if (b) add(b.dataset.add);
+    if (b && !b.classList.contains("is-out") && !b.closest(".is-out")) add(b.dataset.add);
   });
   $("#p-lines").addEventListener("click", (e) => {
     const o = e.target.closest("[data-open]");
@@ -784,11 +940,38 @@ export async function render(el) {
     st.disc = Math.min(100, Math.max(0, Number(e.target.value) || 0));
     paintBill();
   });
-  $("#p-discbtn").addEventListener("click", async () => {
-    st.showDisc = !st.showDisc;
+  // Discount: choose Check or Item. Both go to the discount list page; the pick comes back here and is applied to the check.
+  async function goDiscounts(scope, key) {
+    try { if (st.cart.size) await saveOpenBill(); } catch (err) { return toast(err.message, "error"); }
+    sessionStorage.setItem("medipos.discountPick", JSON.stringify({ scope, key: key || "", openId: st.openId || "" }));
+    location.hash = "#/discounts";
+  }
+  function openDiscountChooser() {
+    if (!st.cart.size) return toast("Add a product first", "error");
+    const lines = cartLines().filter((l) => !isService(l));
+    openModal("Discount", `
+      <div class="disc-choice">
+        <button type="button" class="btn ghost block" data-dc="bill">Check discount</button>
+        <button type="button" class="btn ghost block" data-dc="item">Item discount</button>
+      </div>`, (body, close) => {
+        body.querySelector('[data-dc="bill"]').addEventListener("click", () => { close(); goDiscounts("bill"); });
+        body.querySelector('[data-dc="item"]').addEventListener("click", () => {
+          body.innerHTML = `<div class="disc-choice">${lines.length
+            ? lines.map((l) => `<button type="button" class="btn ghost block" data-line="${esc(l.key)}">${esc(l.name)} · ${l.qty} ${esc(l.unit || "")}</button>`).join("")
+            : `<p class="muted small">Add a product first.</p>`}</div>`;
+          body.querySelectorAll("[data-line]").forEach((b) => b.addEventListener("click", () => { close(); goDiscounts("item", b.dataset.line); }));
+        });
+      }, { center: true });
+  }
+  // Applies the discount chosen on the list page to the check (whole bill) or to the item picked.
+  function applyDiscountPick(pick) {
+    if (pick.scope === "bill") st.billDisc = pick.disc;
+    else { const l = st.cart.get(pick.key); if (l) l.disc = pick.disc; }
     paintBill();
-    if (st.showDisc) { await loadPresets(); paintBill(); }
-  });
+    paintGrid();
+    toast("Discount applied", "success");
+  }
+  $("#p-discbtn").addEventListener("click", openDiscountChooser);
   $("#p-discmode").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-dmode]");
     if (!b) return;
@@ -939,8 +1122,17 @@ export async function render(el) {
   paintCats();
   paintGrid();
   paintBill();
+  // Coming back from the discount list: reload the check that was kept open, then apply the chosen discount.
+  const takeJSON = (key) => { const raw = sessionStorage.getItem(key); sessionStorage.removeItem(key); try { return raw ? JSON.parse(raw) : null; } catch { return null; } };
+  const discPick = takeJSON("medipos.discountResult");
+  sessionStorage.removeItem("medipos.discountPick");
   const resumeId = sessionStorage.getItem("medipos.resumeBill");
-  if (resumeId) { sessionStorage.removeItem("medipos.resumeBill"); resumeBill(resumeId); }
+  if (discPick?.openId) {
+    resumeBill(discPick.openId).then(() => applyDiscountPick(discPick));
+  } else if (resumeId) {
+    sessionStorage.removeItem("medipos.resumeBill");
+    resumeBill(resumeId);
+  }
 }
 
 // Asks an administrator to approve a discount. The server checks their password and returns a short-lived approval.
