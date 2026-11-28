@@ -64,7 +64,7 @@ export async function render(el) {
   const allowChange = settings.allowPriceChange !== false;
 
   const st = {
-    cat: "All", sub: "", tab: "1", q: "", billDisc: null, discMode: "bill", showDisc: false, showPay: false,
+    cat: "All", sub: "", tab: "1", q: "", billDisc: null, discMode: null, showDisc: false, showPay: false,
     pay: methods.find((m) => !m.credit)?.key || methods[0]?.key || "cash",
     customerId: "",
     split: null, // split payment rows: [{ key, amount }] when split payment is on
@@ -80,10 +80,6 @@ export async function render(el) {
   el.innerHTML = `
     <div class="pv">
       <header class="pv-top">
-        <div class="pv-brand">
-          <span class="pv-logo">${icon("building")}</span>
-          <div><b>${esc(settings.shopName || "Pharmacy")}</b><small>Point of sale</small></div>
-        </div>
         <div class="pv-search">
           ${icon("search")}
           <input id="p-search" type="search" inputmode="search" placeholder="Search name, SKU or barcode" autocomplete="off" aria-label="Search products" />
@@ -98,15 +94,15 @@ export async function render(el) {
       </header>
 
       <div class="pv-body">
-        <aside class="pv-rail" aria-label="Categories"><div class="chips" id="p-cats" role="tablist"></div></aside>
         <section class="pv-left" aria-label="Product catalogue">
           <div class="pv-cats">
-            <div class="chips sub-chips" id="p-subs" aria-label="Sub-groups"></div>
+            <div class="chips" id="p-cats" role="tablist"></div>
             <div class="view-toggle" role="group" aria-label="View">
               <button type="button" data-view="grid" aria-label="Grid view" title="Grid">${GRID_ICON}</button>
               <button type="button" data-view="list" aria-label="List view" title="List">${LIST_ICON}</button>
             </div>
           </div>
+          <div class="chips sub-chips" id="p-subs" aria-label="Sub-groups"></div>
           ${settings.posServiceButtons ? `<div class="service-bar" role="group" aria-label="Services">
             <button class="svc-btn" data-svc="recharge">${icon("plus")}<span>Mobile recharge</span></button>
             <button class="svc-btn" data-svc="cashin">${icon("plus")}<span>Wallet cash-in</span></button>
@@ -179,8 +175,8 @@ export async function render(el) {
             </div>
             <div class="step-panel" id="p-discsec" hidden>
               <div class="chip-row" id="p-discmode">
-                <button type="button" class="chip" data-dmode="bill">Bill discount</button>
                 <button type="button" class="chip" data-dmode="item">Item discount</button>
+                <button type="button" class="chip" data-dmode="bill">Bill discount</button>
               </div>
               <div id="p-discbox"></div>
               <div class="itemdisc-list" id="p-itemdisc" hidden></div>
@@ -640,10 +636,12 @@ export async function render(el) {
   function paintDiscountBox() {
     const box = $("#p-discbox");
     if (!box) return;
-    const isBill = st.discMode !== "item";
+    el.querySelectorAll("[data-dmode]").forEach((b) => b.classList.toggle("active", b.dataset.dmode === st.discMode));
+    // Only the two buttons show until one is pressed; then that button's own discount options show.
+    if (!st.discMode) { box.hidden = true; $("#p-itemdisc").hidden = true; return; }
+    const isBill = st.discMode === "bill";
     box.hidden = !isBill;
     $("#p-itemdisc").hidden = isBill;
-    el.querySelectorAll("[data-dmode]").forEach((b) => b.classList.toggle("active", b.dataset.dmode === st.discMode));
     if (!isBill) return paintItemDiscounts();
     const key = JSON.stringify(st.billDisc);
     if (box.dataset.key === key) return;
