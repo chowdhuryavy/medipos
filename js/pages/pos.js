@@ -71,10 +71,12 @@ export async function render(el) {
     pay: methods.find((m) => !m.credit)?.key || methods[0]?.key || "cash",
     customerId: "",
     checkSeq: null,
+    splits: [],
     cart: new Map(), // product lines: "productId|unitKey"; service lines: "svc|n"
     openId: null, // the open bill this cart was loaded from, if any
     svcSeq: 0,
   };
+  st.splits = [{ key: st.pay, amount: null }];
 
   el.innerHTML = `
     <div class="pos">
@@ -143,22 +145,8 @@ export async function render(el) {
         </div>
         <div class="bill-foot">
         <div class="totals" id="p-totals"></div>
-        <div class="step-panel" id="p-paysec" hidden>
-          <div class="pay-field">
-            <span class="field-label">Paid by</span>
-            <div class="pay-seg" id="p-paychips" role="radiogroup" aria-label="Paid by"></div>
-            <select id="p-pay" hidden>
-              ${methods.filter((m) => !m.credit || creditOk).map((m) => `<option value="${esc(m.key)}" ${m.key === st.pay ? "selected" : ""}>${esc(m.label)}</option>`).join("")}
-            </select>
-          </div>
-        <label id="p-cashrow" class="cash-row">Cash received
-          <input id="p-tender" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Amount given by customer" />
-        </label>
-        <div class="quick-cash" id="p-quick" hidden></div>
-        <div class="change-due" id="p-change" aria-live="polite"></div>
-        </div>
         <div class="pay-dock">
-          <div class="cash-summary" id="p-cashsum" hidden aria-live="polite"></div>
+          <div class="split-box" id="p-splits" hidden></div>
           <div id="p-tiles" class="pay-tiles-slot"></div>
           <button class="btn primary block xl pay-now" id="p-charge"><span>Pay now</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
         </div>
@@ -348,7 +336,7 @@ export async function render(el) {
     const extra = round2(lines.filter((l) => !isService(l)).reduce((s, l) => s + Math.max(0, l.price - l.listPrice) * l.qty, 0));
     $("#p-totals").innerHTML = `
       <div><span>Subtotal</span><span>${money(t.goods.subtotal)}</span></div>
-      <div><span>Discount${st.billDisc ? ` <button type="button" class="link-btn" data-clear-bill>Remove</button>` : ""}</span><span>− ${money(t.goods.discount)}</span></div>
+      <div><span>Discount${st.billDisc ? ` <button type="button" class="btn ghost sm danger-text disc-del" data-clear-bill title="Delete discount">${icon("trash")}<span>Delete</span></button>` : ""}</span><span>− ${money(t.goods.discount)}</span></div>
       ${extra > 0 ? `<div class="extra-row"><span>Price increase</span><span>+ ${money(extra)}</span></div>` : ""}
       <div><span>VAT</span><span>${money(t.goods.vat)}</span></div>
       ${t.fees > 0 ? `<div><span>Service fees</span><span>+ ${money(t.fees)}</span></div>` : ""}
@@ -358,7 +346,6 @@ export async function render(el) {
       ${t.transfersIn || t.transfersOut ? `<div class="grand"><span>${t.collect >= 0 ? "To collect" : "To pay customer"}</span><span>${money(Math.abs(t.collect))}</span></div>` : ""}`;
     // Discount, payment, Charge and Clear appear only once the bill has something in it.
     const hasItems = lines.length > 0;
-    $("#p-paysec").hidden = true;
     $("#p-charge").hidden = !hasItems;
     $("#p-clear").disabled = !hasItems;
     $("#p-hold").disabled = !hasItems;
@@ -367,57 +354,9 @@ export async function render(el) {
     if (chargeLabel && !$("#p-charge").classList.contains("loading")) {
       chargeLabel.textContent = t.collect < 0 ? `Pay customer ${money(Math.abs(t.collect))}` : `Pay now · ${money(t.saleTotal)}`;
     }
-    const cash = paymentMethod(st.pay).key === "cash";
-    const needsTender = cash && t.collect > 0;
-    $("#p-cashrow").hidden = !needsTender;
-    $("#p-change").hidden = !(cash && count);
-    if (needsTender && $("#p-tender").value !== "") {
-      const diff = round2(Number($("#p-tender").value) - t.collect);
-      $("#p-change").textContent = diff >= 0 ? `Change due: ${money(diff)}` : `Still to collect: ${money(-diff)}`;
-      $("#p-change").className = `change-due ${diff >= 0 ? "ok" : "warn"}`;
-    } else if (cash && t.collect < 0) {
-      $("#p-change").textContent = `Pay the customer: ${money(-t.collect)}`;
-      $("#p-change").className = "change-due warn";
-    } else {
-      $("#p-change").textContent = "";
-      $("#p-change").className = "change-due";
-    }
-
-    // Payment methods as tap chips (the hidden select keeps the value for the rest of the screen).
-    $("#p-paychips").innerHTML = methods.filter((m) => !m.credit || creditOk).map((m) =>
-      `<button type="button" class="pay-chip ${m.key === st.pay ? "active" : ""}" data-pay="${esc(m.key)}" role="radio" aria-checked="${m.key === st.pay}">${esc(m.label)}</button>`).join("");
-    // Cash received and change (or amount still to collect), shown on the check whenever cash has been entered.
-    const cashSum = $("#p-cashsum");
-    const got = needsTender && $("#p-tender").value !== "" ? Number($("#p-tender").value) : null;
-    cashSum.hidden = got === null;
-    if (got !== null) {
-      const diff = round2(got - t.collect);
-      cashSum.className = `cash-summary ${diff >= 0 ? "ok" : "warn"}`;
-      cashSum.innerHTML = `<span>Received <b>${money(got)}</b></span><span>${diff >= 0 ? `Change to return <b>${money(diff)}</b>` : `Still to collect <b>${money(-diff)}</b>`}</span>`;
-    }
-    // Payment tiles at the bottom of the check: icon and name for each method; the chosen one is highlighted.
-    $("#p-tiles").innerHTML = methods.filter((m) => !m.credit || creditOk).map((m) =>
-      `<button type="button" class="pay-tile pt-${esc(payBrand(m))} ${m.key === st.pay ? "active" : ""}" data-pay="${esc(m.key)}" aria-pressed="${m.key === st.pay}">${payIcon(payBrand(m))}<span>${esc(m.label)}</span></button>`).join("");
-    // Quick cash: the exact amount, then the next few notes above it.
-    const quick = $("#p-quick");
-    if (needsTender) {
-      const exact = round2(t.collect);
-      const notes = [20, 50, 100, 200, 500, 1000, 2000].filter((n) => n > exact).slice(0, 3);
-      quick.innerHTML = [`<button type="button" class="quick-btn exact" data-tender="${exact}">Exact ${money(exact)}</button>`,
-        ...notes.map((n) => `<button type="button" class="quick-btn" data-tender="${n}">${money(n)}</button>`)].join("");
-      quick.hidden = false;
-    } else {
-      quick.hidden = true;
-    }
+    paintPayUI(t);
   }
 
-  $("#p-paychips").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-pay]");
-    if (!b) return;
-    st.pay = b.dataset.pay;
-    $("#p-pay").value = st.pay;
-    paintBill();
-  });
   // Cash: ask how much the customer gave. Anything over the total shows as change on the check.
   function openCashModal() {
     const due = round2(billTotals(cartLines()).collect);
@@ -454,29 +393,14 @@ export async function render(el) {
         body.querySelector("#cash-form").addEventListener("submit", (e) => {
           e.preventDefault();
           const v = Number(input.value);
-          if (!(v >= due - 0.005)) return toast(`The customer must give at least ${money(due)}`, "error");
-          $("#p-tender").value = String(round2(v));
+          if (!(v > 0)) return toast("Enter the amount received", "error");
+          if (st.splits[0]) st.splits[0].amount = round2(v);
           close();
           paintBill();
         });
         setTimeout(() => input.focus(), 30);
       }, { dialog: true });
   }
-  $("#p-tiles").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-pay]");
-    if (!b) return;
-    st.pay = b.dataset.pay;
-    $("#p-pay").value = st.pay;
-    paintBill();
-    if (st.pay === "cash") openCashModal();
-  });
-  $("#p-quick").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-tender]");
-    if (!b) return;
-    $("#p-tender").value = b.dataset.tender;
-    paintBill();
-    $("#p-tender").focus();
-  });
 
   function flash(id) {
     const c = el.querySelector(`[data-add="${CSS.escape(id)}"]`);
@@ -708,6 +632,7 @@ export async function render(el) {
     customerId: st.customerId || "",
     customerName: customers.find((c) => c.id === st.customerId)?.name || "Walk-in",
     pay: st.pay,
+    splits: st.splits.map((x) => ({ ...x })),
   });
   async function saveOpenBill() {
     const data = { ...billRecord(), status: "open", byName: session.name, byUid: session.uid, updatedAt: serverTimestamp() };
@@ -756,7 +681,7 @@ export async function render(el) {
 
   function clearBill() {
     st.checkSeq = null;
-    st.cart.clear(); st.billDisc = null; st.customerId = ""; $("#p-customer").value = ""; $("#p-tender").value = "";
+    st.cart.clear(); st.billDisc = null; st.customerId = ""; $("#p-customer").value = ""; resetSplits(defaultPayKey());
     paintBill();
   }
 
@@ -812,11 +737,11 @@ export async function render(el) {
       st.cart = new Map((b.lines || []).map((l) => [l.key, { ...l }]));
       st.billDisc = b.billDisc || null;
       st.customerId = b.customerId || "";
-      st.pay = b.pay || st.pay;
+      st.splits = Array.isArray(b.splits) && b.splits.length ? b.splits.map((x) => ({ ...x })) : [{ key: b.pay || st.pay, amount: null }];
+      st.pay = st.splits[0].key;
       st.openId = id;
       st.checkSeq = b.checkSeq || null;
       $("#p-customer").value = st.customerId;
-      $("#p-pay").value = st.pay;
       paintBill();
       paintGrid();
       toast("Open bill loaded", "success");
@@ -1049,8 +974,6 @@ export async function render(el) {
     await loadPresets();
     openDiscountChooser();
   });
-  $("#p-pay").addEventListener("change", () => { st.pay = $("#p-pay").value; paintBill(); });
-  $("#p-tender").addEventListener("input", paintBill);
   $("#p-hold").addEventListener("click", hold);
   // Retrieve Bill: the open bills, as a dialog on this screen.
   $("#p-held").addEventListener("click", () => openBillsModal("open"));
@@ -1088,20 +1011,137 @@ export async function render(el) {
   };
   document.addEventListener("keydown", onKey);
 
+  // Payments: each row is a method and an amount. A new bill pays the full amount by one method; the amount can be changed,
+  // and another method can be added for the rest. Cash can give more than is due: the extra is change.
+  const defaultPayKey = () => methods.find((m) => !m.credit)?.key || methods[0]?.key || "cash";
+  const payableMethods = () => methods.filter((m) => !m.credit || creditOk);
+  function resetSplits(key) {
+    st.splits = [{ key, amount: null }];
+    st.pay = key;
+  }
+  function planPayments(t) {
+    const due = round2(t.collect);
+    if (!(due > 0)) {
+      const one = { method: paymentMethod(st.splits[0].key), given: null, applied: due, change: 0 };
+      return { items: [one], rows: [one], remaining: 0, cashGiven: 0, change: 0, error: null };
+    }
+    let remaining = due, cashGiven = 0, change = 0, error = null;
+    const items = st.splits.map((row) => {
+      const m = paymentMethod(row.key);
+      const given = row.amount == null ? remaining : round2(Math.max(0, Number(row.amount) || 0));
+      let applied, rowChange = 0;
+      if (m.key === "cash") {
+        applied = round2(Math.min(given, remaining));
+        rowChange = round2(Math.max(0, given - applied));
+        cashGiven = round2(cashGiven + given);
+        change = round2(change + rowChange);
+      } else {
+        if (given > remaining + 0.005 && !error) error = `${m.label} is more than the ${money(remaining)} still to collect`;
+        applied = round2(Math.min(given, remaining));
+      }
+      remaining = round2(remaining - applied);
+      return { method: m, given, applied, change: rowChange };
+    });
+    if (!error && remaining > 0.005) error = `Still to collect ${money(remaining)}. Add another payment method.`;
+    const rows = items.filter((it) => it.given > 0);
+    if (!rows.length) rows.push(items[0]);
+    return { items, rows, remaining, cashGiven, change, error };
+  }
+  function paintSplitSum(t, plan) {
+    const el = $("#p-split-sum");
+    if (!el) return;
+    if (plan.error) { el.className = "split-sum warn"; el.textContent = plan.error; return; }
+    el.className = "split-sum ok";
+    el.textContent = plan.change > 0 ? `Change to return ${money(plan.change)}` : `Total ${money(round2(t.collect))} · fully paid`;
+  }
+  // Draws the payment tiles and, when there is something to collect, the payment rows.
+  function paintPayUI(t) {
+    const payable = payableMethods();
+    const active = st.splits[0]?.key;
+    const single = st.splits.length === 1;
+    $("#p-tiles").innerHTML = payable.map((m) => `<button type="button" class="pay-tile pt-${esc(payBrand(m))} ${single && m.key === active ? "active" : ""}" data-pay="${esc(m.key)}" aria-pressed="${single && m.key === active}">${payIcon(payBrand(m))}<span>${esc(m.label)}</span></button>`).join("");
+    const box = $("#p-splits");
+    if (!(t.collect > 0)) { box.hidden = true; box.innerHTML = ""; return; }
+    const plan = planPayments(t);
+    box.hidden = false;
+    const canAdd = st.splits.length < payable.length;
+    box.innerHTML = `
+      <div class="split-list">
+        ${st.splits.map((row, i) => {
+          const shown = row.amount == null ? (plan.items[i]?.given ?? 0) : row.amount;
+          return `<div class="split-row">
+            <select data-row-method="${i}" aria-label="Payment method">${payable.map((x) => `<option value="${esc(x.key)}" ${x.key === row.key ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select>
+            <input type="number" inputmode="decimal" min="0" step="0.01" data-row-amount="${i}" value="${esc(round2(shown))}" aria-label="Amount" />
+            ${i > 0 ? `<button type="button" class="icon-btn sm" data-row-remove="${i}" aria-label="Remove payment" title="Remove">${icon("x")}</button>` : `<span class="split-spacer"></span>`}
+          </div>`;
+        }).join("")}
+      </div>
+      <div class="split-foot">
+        <span id="p-split-sum"></span>
+        ${canAdd ? `<button type="button" class="btn ghost sm" data-add-pay>${icon("plus")}<span>Add payment method</span></button>` : ""}
+      </div>`;
+    paintSplitSum(t, plan);
+  }
+  $("#p-tiles").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-pay]");
+    if (!b) return;
+    resetSplits(b.dataset.pay);
+    paintBill();
+    if (b.dataset.pay === "cash") openCashModal();
+  });
+  $("#p-splits").addEventListener("click", (e) => {
+    if (e.target.closest("[data-add-pay]")) {
+      // Rows keep the amounts they show, and the new row takes what is still to collect.
+      const plan = planPayments(billTotals(cartLines()));
+      st.splits = st.splits.map((x, i) => ({ ...x, amount: plan.items[i]?.given ?? x.amount }));
+      const used = new Set(st.splits.map((x) => x.key));
+      const next = (payableMethods().find((m) => !used.has(m.key)) || payableMethods()[0]).key;
+      st.splits.push({ key: next, amount: null });
+      return paintBill();
+    }
+    const rm = e.target.closest("[data-row-remove]");
+    if (rm) {
+      st.splits.splice(Number(rm.dataset.rowRemove), 1);
+      if (!st.splits.length) resetSplits(defaultPayKey());
+      st.pay = st.splits[0].key;
+      paintBill();
+    }
+  });
+  $("#p-splits").addEventListener("change", (e) => {
+    const sel = e.target.closest("[data-row-method]");
+    if (sel) { st.splits[Number(sel.dataset.rowMethod)].key = sel.value; st.pay = st.splits[0].key; return paintBill(); }
+    const amt = e.target.closest("[data-row-amount]");
+    if (amt) { st.splits[Number(amt.dataset.rowAmount)].amount = amt.value === "" ? null : Number(amt.value); paintBill(); }
+  });
+  // While an amount is typed, only the summary is updated, so the field keeps its focus.
+  $("#p-splits").addEventListener("input", (e) => {
+    const amt = e.target.closest("[data-row-amount]");
+    if (!amt) return;
+    st.splits[Number(amt.dataset.rowAmount)].amount = amt.value === "" ? null : Number(amt.value);
+    const t = billTotals(cartLines());
+    paintSplitSum(t, planPayments(t));
+  });
+
   async function charge() {
     if (!openShift) return toast("Open a cash shift before you take payment.", "error");
     if (!st.cart.size) return toast("The bill is empty. Add a product first.", "error");
-    const method = paymentMethod(st.pay);
     const lines = cartLines();
     const hasServices = lines.some(isService);
-    if (method.credit && !st.customerId) return toast("Choose a customer for an on-account sale", "error");
-    if (method.credit && hasServices) return toast("Recharge and wallet services must be paid now, not on account", "error");
     const low = lines.find((l) => !isService(l) && l.price < l.minPrice - 0.005);
     if (low) return toast(`${low.name} can not be sold below ${money(low.minPrice)} per ${low.unit}`, "error");
     const t = billTotals(lines);
-    const cashOnBill = method.key === "cash" && t.collect > 0;
-    const tendered = cashOnBill && $("#p-tender").value !== "" ? Number($("#p-tender").value) : null;
-    if (tendered !== null && tendered < 0) return toast("Cash received cannot be negative", "error");
+    const plan = planPayments(t);
+    if (plan.error) return toast(plan.error, "error");
+    const payRows = plan.rows;
+    const method = payRows[0].method;
+    if (payRows.some((r) => r.method.credit)) {
+      if (payRows.length > 1) return toast("An on-account payment must be the only payment", "error");
+      if (!st.customerId) return toast("Choose a customer for an on-account sale", "error");
+      if (hasServices) return toast("Recharge and wallet services must be paid now, not on account", "error");
+    }
+    if (hasServices && payRows.length > 1) return toast("A bill with services takes one payment method", "error");
+    const tendered = plan.cashGiven > 0 ? plan.cashGiven : null;
+    const changeDue = plan.change;
     // A discount above the cashier limit needs an administrator to approve it first.
     let approvalId = null;
     const storedPct = Math.ceil((t.goods.effectivePct || 0) * 100) / 100;
@@ -1113,7 +1153,7 @@ export async function render(el) {
     btn.classList.add("loading");
     try {
       const customer = customers.find((c) => c.id === st.customerId) || null;
-      const sale = await postWithVoucher(() => completeSale({ lines, billDisc: st.billDisc, method, customer, tendered, approvalId, checkSeq: st.checkSeq }), (r) => r.jvNo);
+      const sale = await postWithVoucher(() => completeSale({ lines, billDisc: st.billDisc, payments: payRows, customer, tendered, changeDue, approvalId, checkSeq: st.checkSeq }), (r) => r.jvNo);
       await audit("sale", { invoiceNo: sale.invoiceNo, total: sale.total, payment: method.key, services: sale.serviceCount });
       for (const l of lines) if (!isService(l)) byId[l.id].stock = (Number(byId[l.id].stock) || 0) - l.pieces;
       Object.assign(floats, sale.floatBalances || {});
@@ -1235,7 +1275,8 @@ function askDiscountApproval(pct) {
 
 /* Runs the whole sale atomically: stock in pieces (FEFO batches), lowest-price check, service fees and transfers,
    invoice number, one balanced journal, customer balance. */
-async function completeSale({ lines, billDisc = null, method, customer, tendered = null, approvalId = null, checkSeq = null }) {
+async function completeSale({ lines, billDisc = null, payments, customer, tendered = null, changeDue = 0, approvalId = null, checkSeq = null }) {
+  const method = payments[0].method;
   const today = todayISO();
   const productLines = lines.filter((l) => l.kind !== "service");
   const serviceLines = lines.filter((l) => l.kind === "service");
@@ -1251,8 +1292,10 @@ async function completeSale({ lines, billDisc = null, method, customer, tendered
 
   return runTransaction(db, async (tx) => {
     const counter = await tx.get(counterRef);
-    const payAcc = await tx.get(doc(db, "accounts", method.account));
-    if (payAcc.exists() && !isPostable(payAcc.data())) throw new Error(`The payment account for ${method.label} is ${payAcc.data().status}. Make it active in Chart of accounts first.`);
+    for (const p of payments) {
+      const payAcc = await tx.get(doc(db, "accounts", p.method.account));
+      if (payAcc.exists() && !isPostable(payAcc.data())) throw new Error(`The payment account for ${p.method.label} is ${payAcc.data().status}. Make it active in Chart of accounts first.`);
+    }
     // The next check number: after the last one used, or the starting number the administrator set, whichever is higher.
     // The number shown on the check is kept when it is still free; if another sale has taken it, the next free number is used.
     const seq = Math.max(((counter.exists() && counter.data().sale) || 0) + 1, Math.max(1, Math.floor(Number(settings.invoiceStart)) || 1), checkSeq || 0);
@@ -1340,7 +1383,8 @@ async function completeSale({ lines, billDisc = null, method, customer, tendered
 
     // Goods part of the entry, then each service's own balanced entry, all on the same bill.
     const journalLines = [
-      { account: method.account, debit: goods.total },
+      // One payment: the whole goods total goes to its account. Split payments: each method's account gets its own amount.
+      ...(payments.length === 1 ? [{ account: method.account, debit: goods.total }] : payments.map((p) => ({ account: p.method.account, debit: p.applied }))),
       { account: ACCOUNTS.SALES, credit: goods.net },
       { account: ACCOUNTS.VAT_PAYABLE, credit: goods.vat },
       { account: ACCOUNTS.COGS, debit: cogsTotal },
@@ -1349,7 +1393,7 @@ async function completeSale({ lines, billDisc = null, method, customer, tendered
     ];
     const journal = buildJournal({
       date: today,
-      memo: `Sale ${invoiceNo} (${method.label})${services.length ? ` + ${services.length} service${services.length === 1 ? "" : "s"}` : ""}`,
+      memo: `Sale ${invoiceNo} (${payments.map((p) => p.method.label).join(" + ")})${services.length ? ` + ${services.length} service${services.length === 1 ? "" : "s"}` : ""}`,
       ref: invoiceNo,
       lines: journalLines,
     });
@@ -1386,8 +1430,9 @@ async function completeSale({ lines, billDisc = null, method, customer, tendered
       billDiscount: billDisc ? { name: billDisc.name || "", mode: billDisc.mode, value: Number(billDisc.value) || 0 } : null,
       net: saleNet, vat: goods.vat, total: saleTotal, cogs: cogsTotal, priceExtra,
       serviceFees: feesTotal, serviceCount: services.length, transfersIn, transfersOut, collect,
-      payment: method.key, paymentLabel: method.label,
-      tendered: paid, change: paid === null ? null : round2(paid - collect),
+      payment: method.key, paymentLabel: payments.map((p) => p.method.label).join(" + "),
+      payments: payments.map((p) => ({ key: p.method.key, label: p.method.label, amount: p.applied, given: p.given })),
+      tendered: paid, change: paid === null ? null : changeDue,
       cashier: session.name, cashierUid: session.uid, journalId: journalRef.id,
       paymentAccount: method.account, approvalId: approvalId || null,
       createdAt: serverTimestamp(),
@@ -1405,7 +1450,7 @@ async function completeSale({ lines, billDisc = null, method, customer, tendered
         })),
       ],
       paymentLabel: method.label, customerName: customer?.name || "Walk-in", floatBalances,
-      tendered: paid, change: paid === null ? null : round2(paid - collect), priceExtra,
+      tendered: paid, change: paid === null ? null : changeDue, priceExtra,
     };
   });
 }

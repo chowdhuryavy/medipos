@@ -305,14 +305,16 @@ async function viewVersions(body) {
       <div class="vs-list" id="vs-list"><p class="muted">Loading recent releases…</p></div>
     </section>`;
   const list = body.querySelector("#vs-list");
-  let deployments;
+  let deployments = [];
+  let next = null;
+  const fetchPage = (before) => post("/api/admin/app", { action: "versions", before }, { secure: true });
   try {
-    ({ deployments } = await post("/api/admin/app", { action: "versions" }, { secure: true }));
+    ({ deployments, next } = await fetchPage(null));
   } catch (err) {
     list.innerHTML = `<p class="muted">${esc(err.message)}</p>`;
     return;
   }
-  list.innerHTML = deployments.length ? deployments.map((d, i) => {
+  const row = (d, i) => {
     const live = d.version === VERSION;
     return `
       <article class="vs-row ${live ? "is-live" : ""}">
@@ -323,9 +325,30 @@ async function viewVersions(body) {
         </div>
         ${live ? "" : `<button type="button" class="btn ghost sm" data-go="${esc(d.id)}" data-version="${esc(d.version || "")}" data-ver="${esc(d.version ? "version " + d.version : "this release")}">${icon("sync")}<span>Go back</span></button>`}
       </article>`;
-  }).join("") : `<p class="muted">No earlier releases found.</p>`;
+  };
+  const draw = () => {
+    list.innerHTML = deployments.length
+      ? deployments.map(row).join("") + (next ? `<div class="vs-more"><button type="button" class="btn ghost" data-more>${icon("download")}<span>Load more</span></button></div>` : "")
+      : `<p class="muted">No earlier releases found.</p>`;
+  };
+  const loadMore = async (btn) => {
+    btn.disabled = true;
+    try {
+      const page = await fetchPage(next);
+      const seen = new Set(deployments.map((d) => d.version || d.id));
+      deployments = deployments.concat(page.deployments.filter((d) => !seen.has(d.version || d.id)));
+      next = page.next || null;
+      draw();
+    } catch (err) {
+      toast(err.message, "error");
+      btn.disabled = false;
+    }
+  };
+  draw();
 
   list.addEventListener("click", async (e) => {
+    const more = e.target.closest("[data-more]");
+    if (more) return loadMore(more);
     const b = e.target.closest("[data-go]");
     if (!b) return;
     const ok = await confirmBox(`Go back to ${b.dataset.ver}? Everyone gets it the next time they reload. Your data and Firestore rules stay as they are.`, { title: "Go back to an earlier version", tone: "warn", confirmText: "Go back" });

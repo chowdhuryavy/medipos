@@ -5,7 +5,10 @@ import { listReleases, rollbackTo } from "../../server/app-versions.js";
 export default handle(async (req) => {
   const admin = await requireAdmin(req);
   const action = req.body?.action;
-  if (action === "versions") return listReleases();
+  if (action === "versions") {
+    const before = Number(req.body?.before) || null;
+    return listReleases({ before });
+  }
   if (action === "rollback") return rollbackTo(admin.uid, String(req.body?.deploymentId || ""));
   throw httpError(400, "Unknown app action.");
 });

@@ -4,7 +4,7 @@ import { branding } from "./branding.js";
 // Printing renders into #print-root; the print stylesheet shows only that element.
 const ROOT_ID = "print-root";
 
-function printNow(mode, html) {
+function printNow(mode, html, docTitle = "") {
   let root = document.getElementById(ROOT_ID);
   if (!root) {
     root = document.createElement("div");
@@ -18,6 +18,10 @@ function printNow(mode, html) {
     window.removeEventListener("afterprint", cleanup);
   };
   window.addEventListener("afterprint", cleanup);
+  // The browser suggests the document title as the file name when saving as PDF.
+  const oldTitle = document.title;
+  if (docTitle) document.title = docTitle;
+  window.addEventListener("afterprint", () => { document.title = oldTitle; }, { once: true });
   setTimeout(() => window.print(), 60);
 }
 
@@ -26,7 +30,7 @@ const stamp = () => new Date().toLocaleString();
 
 /** Receipt: "thermal" (80mm roll printer) or "a4" (full tax invoice). */
 export function printReceipt(sale, mode = "thermal") {
-  if (mode === "a4") return printNow("a4", a4Frame("Tax invoice", `${sale.invoiceNo}`, invoiceBody(sale)));
+  if (mode === "a4") return printNow("a4", a4Frame("Tax invoice", `${sale.invoiceNo}`, invoiceBody(sale)), sale.invoiceNo);
   // 58mm rolls use the same layout at a narrower width.
   if (mode === "thermal58") return printNow("thermal narrow58", thermalBody(sale));
   printNow("thermal", thermalBody(sale));
@@ -126,7 +130,7 @@ function a4Frame(title, period, body) {
   const s = shopInfo();
   return `
     <div class="a4">
-      <header class="a4-head">
+      <div class="a4-head">
         <div class="a4-logo-cell">${branding.logoUrl ? `<img class="a4-logo" src="${esc(branding.logoUrl)}" alt="" />` : ""}</div>
         <div class="a4-shop">
           <strong class="a4-shop-name">${esc(s.name)}</strong>
@@ -139,7 +143,7 @@ function a4Frame(title, period, body) {
           ${period ? `<small>${esc(period)}</small>` : ""}
           <small>Printed ${esc(stamp())}</small>
         </div>
-      </header>
+      </div>
       ${body}
       <footer class="a4-foot"><span>${esc(s.name)}</span><span>Printed by ${esc(session.name || "")}</span></footer>
     </div>`;
@@ -172,6 +176,7 @@ export function previewReceipt(sale, mode) {
     <div class="rc-preview">
       <div class="print-root ${printClass(mode)}">${receiptHtml(sale, mode)}</div>
     </div>
+    <p class="muted small rc-hint">To save a PDF, choose "Save as PDF" as the destination in the print window.</p>
     <div class="form-actions">
       <button class="btn ghost" type="button" data-back>${icon("refresh")}<span>Change paper</span></button>
       <button class="btn primary" type="button" data-print>${icon("print")}<span>Print</span></button>

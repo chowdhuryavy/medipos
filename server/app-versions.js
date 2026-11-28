@@ -10,10 +10,12 @@ const versionOf = (text) => {
 };
 
 // Recent production releases, newest first, one row per version.
-export async function listReleases() {
+// One page of releases, newest first. before is the cursor from the previous page (a time in milliseconds), or empty for the newest.
+export async function listReleases({ before = null } = {}) {
   const { projectId } = vercelConfig();
-  const qs = new URLSearchParams({ projectId, target: "production", limit: "15" });
-  const data = await vercelRequest(`/v6/deployments?${qs}`);
+  const params = { projectId, target: "production", limit: "15" };
+  if (before) params.until = String(before);
+  const data = await vercelRequest(`/v6/deployments?${new URLSearchParams(params)}`);
   const seen = new Set();
   const deployments = (data.deployments || [])
     .filter((d) => d.state === "READY" || d.readyState === "READY")
@@ -22,7 +24,7 @@ export async function listReleases() {
       return { id: d.uid, created: d.created || d.createdAt || 0, version: versionOf(message), commit: message.split("\n")[0].slice(0, 120) };
     })
     .filter((d) => { const key = d.version || d.id; if (seen.has(key)) return false; seen.add(key); return true; });
-  return { deployments };
+  return { deployments, next: data.pagination?.next || null };
 }
 
 // Makes an earlier production release live. Only the code changes: data and Firestore rules stay as they are.

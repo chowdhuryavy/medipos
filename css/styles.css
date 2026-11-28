@@ -2643,3 +2643,77 @@ html[data-theme="dark"] .splash .splash-sub, html[data-theme="dark"] .splash .sp
 /* Bills dialogs: the dialog title is the only heading; the list sits directly inside it */
 .bills-modal .card { box-shadow: none; border: 0; padding: 0; background: transparent; }
 .bills-modal .card > .card-head { display: none; }
+
+/* Split payment: payment rows above the payment tiles */
+.split-box { display: grid; gap: 8px; padding: 10px; margin-bottom: 10px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); }
+.split-box[hidden] { display: none; }
+.split-list { display: grid; gap: 6px; }
+.split-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px; gap: 8px; align-items: center; }
+.split-row select, .split-row input { min-height: 40px; box-sizing: border-box; width: 100%; }
+.split-row input { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.split-row .icon-btn { width: 36px; height: 36px; }
+.split-spacer { display: block; width: 36px; }
+.split-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.split-sum { font-weight: 700; font-size: 14px; }
+.split-sum.ok { color: var(--brand); }
+.split-sum.warn { color: #d97706; }
+.disc-del { margin-left: 6px; padding: 2px 8px; min-height: 26px; font-size: 12px; }
+.disc-del .ico { width: 14px; height: 14px; }
+
+/* Loading screen credit: light text, readable on the teal background */
+.splash .app-credit .ac-by { color: #f0fdfa; font-weight: 700; font-style: italic; text-shadow: 0 1px 6px rgba(0, 0, 0, .35); }
+
+/* A4 invoice: a clean paper layout (also used in the preview) */
+.print-root.a4, .rc-preview .print-root.a4 { background: #ffffff; color: #111827; }
+.a4 { display: grid; gap: 16px; border-top: 6px solid #0f766e; padding-top: 16px; }
+.a4-head { display: flex; gap: 18px; align-items: flex-start; padding-bottom: 14px; border-bottom: 1px solid #d1d5db; background: transparent; }
+.a4-head .a4-logo-cell { flex: none; }
+.a4-head .print-logo, .a4-logo { max-height: 24mm; max-width: 52mm; object-fit: contain; }
+.a4-shop { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.a4-shop-name { font-size: 20px; font-weight: 800; color: #0f172a; letter-spacing: -.01em; }
+.a4-shop small { color: #4b5563; font-size: 11px; }
+.a4-title { text-align: right; display: grid; gap: 3px; justify-items: end; }
+.a4-title h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #0f766e; }
+.a4-title small { color: #374151; font-size: 11px; }
+.a4 small { color: #4b5563; }
+.a4 table th { color: #374151; }
+.a4 .a4-foot { color: #6b7280; }
+.rc-hint { margin: 0 0 10px; }
+
+/* Print preview: a large dialog so the page can be read */
+.modal-backdrop.modal-dialog .modal:has(.rc-preview) { width: min(980px, 100%); max-height: 94vh; }
+.modal:has(.rc-preview) { display: flex; flex-direction: column; overflow: hidden; }
+.modal:has(.rc-preview) > header { flex: none; }
+.modal:has(.rc-preview) > .modal-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.rc-preview { max-height: none; background: #e5e7eb; border: 0; padding: 18px; }
+html[data-theme="dark"] .rc-preview { background: #1e293b; }
+.rc-preview .print-root.a4 { width: min(100%, 860px); padding: 36px 40px; box-sizing: border-box; font-size: 13px; }
+.rc-preview .print-root.thermal { width: 320px; }
+
+/* List view cards: stacked (name, then price and Add to bill) so a narrow card never squeezes the name into single letters */
+#p-grid.is-list .product-card { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-height: 0; padding: 10px 12px; text-align: left; }
+#p-grid.is-list .product-card .pc-name, #p-grid.is-list .product-card .pc-sub, #p-grid.is-list .product-card .pc-exp { grid-column: auto; grid-row: auto; white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+#p-grid.is-list .product-card .pc-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; grid-column: auto; grid-row: auto; margin: 0; min-width: 0; }
+#p-grid.is-list .product-card .pc-add { grid-column: auto; grid-row: auto; width: 100%; min-width: 0; margin: 0; }
+
+/* Cash received: the dialog fits its content and the form fills it */
+.modal:has(.cash-form) { width: min(440px, 100%); }
+.cash-form { width: 100%; box-sizing: border-box; gap: 12px; }
+.cash-form .cf-due { padding: 16px 18px; }
+.cash-form .cf-field input { height: 60px; font-size: 24px; padding: 0 16px; }
+.cash-form .cf-quick .quick-btn { min-height: 48px; font-size: 15px; font-weight: 800; }
+.cash-form .cf-change { text-align: center; font-size: 17px; padding: 14px; }
+.cash-form .form-actions .btn { min-height: 50px; font-size: 15px; font-weight: 800; border-radius: 14px; }
+
+/* Version history: load more older releases */
+.vs-more { display: flex; justify-content: center; padding-top: 12px; }
+
+/* Dashboard tiles, desktop: icon on top, label and value below (the earlier dashboard layout) */
+@media (min-width: 901px) {
+  .kpi-grid, .kpi-grid.five { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
+  .kpi { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 20px; min-height: 150px; }
+  .kpi .kpi-ico { width: 46px; height: 46px; border-radius: 14px; }
+  .kpi > div:last-child { display: grid; gap: 6px; min-width: 0; }
+  .kpi small { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .1px; }
+  .kpi strong { font-size: clamp(22px, 2vw, 26px); line-height: 1.15; white-space: nowrap; }
+}

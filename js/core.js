@@ -347,7 +347,8 @@ export function modalIcon(title = "") {
 
 export function openModal(title, html, onMount, opts = {}) {
   const host = document.getElementById("modal-root");
-  host.innerHTML = `
+  const layer = document.createElement("div");
+  layer.innerHTML = `
     <div class="modal-backdrop${opts.center ? " modal-center" : ""}${opts.dialog ? " modal-dialog" : ""}">
       <div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}">
         <header><h3>${icon(opts.icon || modalIcon(title), "mh-ico")}<span>${esc(title)}</span></h3>
@@ -356,13 +357,16 @@ export function openModal(title, html, onMount, opts = {}) {
         <div class="modal-body">${html}</div>
       </div>
     </div>`;
-  const backdrop = host.querySelector(".modal-backdrop");
+  const backdrop = layer.firstElementChild;
+  // A dialog opened from another dialog (stack: true) sits on top of it; otherwise it replaces what is open.
+  if (opts.stack) host.appendChild(backdrop);
+  else host.replaceChildren(backdrop);
   let closed = false;
   const close = () => {
     if (closed) return;
     closed = true;
     backdrop.classList.add("closing");
-    setTimeout(() => { if (host.contains(backdrop)) host.innerHTML = ""; }, 180);
+    setTimeout(() => backdrop.remove(), 180);
   };
   // Anchored popover (desktop): the panel opens beside the control that called it, not in the middle of the screen.
   if (opts.anchor && opts.anchor.isConnected) {
@@ -377,17 +381,17 @@ export function openModal(title, html, onMount, opts = {}) {
       m.style.top = `${r.bottom + 10}px`;
     }
   }
-  host.querySelector("[data-close]").addEventListener("click", close);
+  backdrop.querySelector("[data-close]").addEventListener("click", close);
   // Close only when the press also started on the backdrop: a text selection dragged out of the form must not close it.
   let pressedOnBackdrop = false;
   backdrop.addEventListener("pointerdown", (e) => { pressedOnBackdrop = e.target === backdrop; });
   backdrop.addEventListener("click", (e) => { if (e.target === backdrop && pressedOnBackdrop) close(); });
-  onMount?.(host.querySelector(".modal-body"), close);
+  onMount?.(backdrop.querySelector(".modal-body"), close);
   return close;
 }
 
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") document.querySelector("#modal-root [data-close]")?.click();
+  if (e.key === "Escape") { const closers = document.querySelectorAll("#modal-root [data-close]"); closers[closers.length - 1]?.click(); }
 });
 
 const TONE_ICON = { success: "check", error: "alert", warn: "alert", info: "reports" };
@@ -403,7 +407,7 @@ export function alertBox({ title = "Notice", message = "", tone = "info", button
         <div class="form-actions"><button class="btn primary" type="button" data-ok>${esc(button)}</button></div>
       </div>`, (body, close) => {
       body.querySelector("[data-ok]").addEventListener("click", () => { close(); resolve(true); });
-    }, { center: true });
+    }, { center: true, stack: true });
   });
 }
 
@@ -422,7 +426,7 @@ export function confirmBox(message, { title = "Please confirm", confirmText = "C
       </div>`, (body, close) => {
       body.querySelector("[data-no]").addEventListener("click", () => { close(); resolve(false); });
       body.querySelector("[data-yes]").addEventListener("click", () => { close(); resolve(true); });
-    }, { center: true });
+    }, { center: true, stack: true });
   });
 }
 
