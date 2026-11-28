@@ -439,8 +439,11 @@ function openChangePassword() {
 // The phone menu button styles an admin can choose (Administration > Button style).
 const MENU_STYLE_KEYS = ["classic", "orbit", "pulse", "flip", "neon"];
 
+// The admin-* keys are sub-permissions for Administration tabs. They are not screens, so they never appear in the menu or as a landing page.
+const screenPages = () => effectivePages().filter((p) => !p.startsWith("admin-"));
+
 function navItems() {
-  return effectivePages().map((p) => ({ key: p, label: PAGES[p], icon: PAGE_ICON[p] }));
+  return screenPages().map((p) => ({ key: p, label: PAGES[p], icon: PAGE_ICON[p] }));
 }
 
 // Sidebar sections: pages are grouped by what people do with them. Pages not listed here go under "More".
@@ -561,7 +564,7 @@ function buildShell() {
 
 let firstRoute = true;
 async function route() {
-  const allowed = effectivePages();
+  const allowed = screenPages();
   const key = location.hash.replace(/^#\/?/, "") || allowed[0];
   const page = PAGES[key] ? key : allowed[0];
   const el = document.getElementById("view");
@@ -793,7 +796,7 @@ async function handleAuthChange(user) {
     // A reload returns to the same page. Any other sign-in opens the dashboard.
     // A new tab or a link to a page opens that page, if this person may see it.
     const back = (takeReturnPage() || location.hash).replace(/^#\/?/, "");
-    const home = back && effectivePages().includes(back) ? back : (can("dashboard") ? "dashboard" : effectivePages()[0]);
+    const home = back && screenPages().includes(back) ? back : (can("dashboard") ? "dashboard" : screenPages()[0]);
     if (location.hash !== `#/${home}`) location.hash = `#/${home}`;
     else route();
   } catch (err) {
