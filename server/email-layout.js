@@ -64,24 +64,21 @@ export function shell({ cfg, pal, subject, preheader, icon, eyebrow, heading, bo
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${esc(preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#eef2f5" style="background:#eef2f5">
   <tr><td align="center" style="padding:32px 12px">
-    <table role="presentation" class="card fade" width="560" cellpadding="0" cellspacing="0" border="0" style="width:560px;max-width:560px;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #dbe4ea">
+    <table role="presentation" class="card fade" width="560" bgcolor="#ffffff" cellpadding="0" cellspacing="0" border="0" style="width:560px;max-width:560px;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #dbe4ea">
 
-      <tr><td bgcolor="${pal.dark}" style="background:${pal.dark};background-image:linear-gradient(135deg,${pal.dark} 0%,${pal.base} 60%,${pal.border} 100%);padding:22px 28px">
+      <tr><td bgcolor="${pal.base}" style="background:${pal.base};padding:22px 28px">
         <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
           <td valign="middle" style="padding-right:12px">${logoBlock(cfg)}</td>
           <td valign="middle">
-            <div style="color:#ffffff;font-family:Georgia,'Times New Roman',serif;font-size:20px;font-weight:700;letter-spacing:.3px">${esc(cfg.appName)}</div>
+            <div style="color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:20px;font-weight:700">${esc(cfg.appName)}</div>
             ${cfg.shopName && String(cfg.shopName).trim().toLowerCase() !== String(cfg.appName || "").trim().toLowerCase() ? `<div style="color:#ffffff;opacity:.85;font-size:11px;letter-spacing:1.5px;text-transform:uppercase">${esc(cfg.shopName)}</div>` : ""}
           </td>
         </tr></table>
       </td></tr>
 
-      <tr><td class="pad" style="padding:34px 36px 10px">
-        <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto 18px"><tr>
-          <td class="ring" align="center" valign="middle" width="64" height="64" bgcolor="${pal.soft}" style="width:64px;height:64px;border-radius:32px;background:${pal.soft};border:1px solid ${pal.border};text-align:center;font-size:28px;line-height:64px">${icon}</td>
-        </tr></table>
+      <tr><td class="pad" bgcolor="#ffffff" style="padding:34px 36px 10px;background:#ffffff">
         ${eyebrow ? `<p style="margin:0 0 6px;text-align:center;color:${pal.base};font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase">${esc(eyebrow)}</p>` : ""}
-        <h1 style="margin:0 0 20px;text-align:center;color:#0f172a;font-family:Georgia,'Times New Roman',serif;font-size:23px;line-height:1.3;font-weight:700">${esc(heading)}</h1>
+        <h1 style="margin:0 0 20px;text-align:center;color:#0f172a;font-family:Arial,Helvetica,sans-serif;font-size:22px;line-height:1.3;font-weight:700">${esc(heading)}</h1>
         ${bodyHtml}
       </td></tr>
 
