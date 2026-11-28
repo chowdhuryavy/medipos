@@ -2747,3 +2747,9 @@ html[data-theme="light"] .splash .app-credit .ac-ver { color: #0f172a; backgroun
   .login-card .app-credit { display: flex; }
   .login-card .login-rights { display: block; font-size: 11px; }
 }
+
+/* Phone sign-in: the card stretches to the full height of the screen and its content is spread evenly,
+   so there is no empty band under the card. */
+@media (max-width: 600px) {
+  .login-card { min-height: calc(100dvh - 24px); align-content: space-evenly; }
+}
