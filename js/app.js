@@ -7,6 +7,7 @@ import { post } from "./api.js";
 import { showSplash, showRouteLoader, hideRouteLoader } from "./splash.js";
 import { startUpdateWatch } from "./updates.js";
 import { firebaseConfig, APP_NAME, APP_VERSION } from "./config.js";
+import { designCredit } from "./credit.js";
 import { startIdleLogout, stopIdleLogout } from "./idle.js";
 import { session, roles, settings, icon, esc, can, loadSettings, DEFAULT_ROLES, openModal, toast, confirmBox, alertBox, withTimeout } from "./core.js";
 import { startNotifications, toggleNotifications, runStockChecks } from "./notifications.js";
@@ -166,8 +167,7 @@ function showLogin(message = "", tone = "error") {
           <button class="btn primary block xl" type="submit" id="login-btn">${icon("key")}<span>Sign in</span></button>
         </form>
         <button class="link-btn" type="button" id="forgot-btn">Forgot password?</button>
-        <div class="app-credit"><span class="ac-by">Designed by Avy</span></div>
-        <div class="login-foot"><p class="login-rights">© ${new Date().getFullYear()} Perfection. All rights reserved.</p><span class="ac-ver">Version ${esc(APP_VERSION)}</span></div>
+        ${designCredit({ rights: true })}
       </div>
     </section>`;
 
@@ -497,7 +497,7 @@ function buildShell() {
           <div class="who"><strong>${esc(session.name)}</strong><span class="role-pill">${esc(roles[session.role].label)}</span></div>
           <span class="foot-chev" aria-hidden="true">›</span>
         </div>
-        <div class="app-credit"><span class="ac-by">Designed by Avy</span><span class="ac-ver">Version ${esc(APP_VERSION)}</span></div>
+        ${designCredit()}
       </aside>
       <div class="main">
         <header class="topbar">
@@ -636,7 +636,7 @@ function showStartupError(err) {
         <p class="splash-msg">${esc(err?.message || String(err))}</p>
         <button class="btn primary" type="button" id="retry-btn">Try again</button>
       </div>
-      <div class="app-credit"><span class="ac-by">Designed by Avy</span><span class="ac-ver">Version ${esc(APP_VERSION)}</span></div>
+      ${designCredit()}
     </section>`;
   document.getElementById("retry-btn")?.addEventListener("click", () => location.reload());
 }

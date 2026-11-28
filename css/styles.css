@@ -2245,11 +2245,11 @@ html[data-lang="bn"] body { line-height: 1.6; }
 
 /* One credit line for the login page, the loading screens and the sidebar: "Designed by Avy" with the version badge. */
 .app-credit { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; margin: 8px 0 4px; }
-.app-credit .ac-by { font-style: italic; font-size: 14px; font-weight: 700; letter-spacing: .4px; color: #5eead4; }
-.app-credit .ac-ver { font-size: 12.5px; font-weight: 700; letter-spacing: .3px; color: #f0fdfa; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .25); padding: 3px 12px; border-radius: 999px; }
+.app-credit { --ac-by: #5eead4; --ac-ver-fg: #f0fdfa; --ac-ver-bg: rgba(255, 255, 255, .1); --ac-ver-bd: rgba(255, 255, 255, .25); }
+html[data-theme="light"] .app-credit { --ac-by: var(--brand, #0f766e); --ac-ver-fg: #0f172a; --ac-ver-bg: #e6fffa; --ac-ver-bd: #99f6e4; }
+.app-credit .ac-by { font-style: italic; font-size: 14px; font-weight: 700; letter-spacing: .4px; color: var(--ac-by); }
+.app-credit .ac-ver { font-size: 12.5px; font-weight: 700; letter-spacing: .3px; color: var(--ac-ver-fg); background: var(--ac-ver-bg); border: 1px solid var(--ac-ver-bd); padding: 3px 12px; border-radius: 999px; }
 .splash .app-credit { position: absolute; left: 0; right: 0; bottom: 18px; margin: 0; }
-.login-card .app-credit .ac-by { color: var(--brand, #0f766e); }
-.login-card .app-credit .ac-ver { color: #0f172a; background: #e6fffa; border-color: #99f6e4; }
 
 /* Sign-in card: the fields stay light whatever the theme (the dark theme was colouring them dark). */
 .login-card input, .login-card select, .login-card textarea { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; }
@@ -2259,7 +2259,6 @@ html[data-lang="bn"] body { line-height: 1.6; }
 
 /* Sidebar credit: one line, no box around the version. */
 .sidebar .app-credit { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 4px 0 6px; }
-.sidebar .app-credit .ac-by { font-size: 13px; }
 .sidebar .app-credit .ac-ver { background: none; border: 0; padding: 0; font-size: 12px; color: rgba(204, 251, 241, .75); }
 
 /* Avatars are round everywhere (top bar, sidebar, account panel), like on phones. The card around the sidebar avatar keeps its rounded corners. */
@@ -2480,7 +2479,6 @@ html[data-theme="light"] .pos-actionbar .act-tile:hover { border-color: var(--br
 /* Loading screen: text follows the theme (dark text on the light background) */
 .splash .splash-name { color: var(--text); }
 .splash .splash-sub, .splash .splash-msg { color: var(--muted); }
-.splash .app-credit .ac-by { color: var(--brand); }
 
 /* Process payment: neutral, no colour, last button in the check */
 #p-paybtn, #p-paybtn.active { border-color: var(--border); color: var(--text); background: var(--surface); }
@@ -2535,7 +2533,6 @@ html[data-theme="light"] .pos-actionbar .act-tile:hover { border-color: var(--br
 @media (max-width: 520px) { .photo-row { grid-template-columns: 1fr; } .photo-preview { width: 100%; height: 160px; } }
 
 /* Splash: version number readable on the light background */
-.splash .ac-ver { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
 
 /* Sell screen: bill buttons sit beside the search bar on the top row */
 .search-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -2663,7 +2660,6 @@ html[data-theme="dark"] .splash .splash-sub, html[data-theme="dark"] .splash .sp
 .disc-del .ico { width: 14px; height: 14px; }
 
 /* Loading screen credit: light text, readable on the teal background */
-.splash .app-credit .ac-by { color: #f0fdfa; font-weight: 700; font-style: italic; text-shadow: 0 1px 6px rgba(0, 0, 0, .35); }
 
 /* A4 invoice: a clean paper layout (also used in the preview) */
 .print-root.a4, .rc-preview .print-root.a4 { background: #ffffff; color: #111827; }
@@ -2737,8 +2733,6 @@ html[data-theme="dark"] .rc-preview { background: #1e293b; }
 .disc-ref { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
 
 /* Loading screen credit in light theme: the white text is for the dark splash only, so use the brand colour here. */
-html[data-theme="light"] .splash .app-credit .ac-by { color: var(--brand, #0f766e); text-shadow: none; }
-html[data-theme="light"] .splash .app-credit .ac-ver { color: #0f172a; background: #e6fffa; border: 1px solid #99f6e4; }
 
 /* Sign-in on phones and short windows: the card is centred without its top being cut off, and it scrolls when it is taller
    than the window. The version, "Designed by" and rights lines stay visible (they were hidden on short screens). */
@@ -2757,9 +2751,7 @@ html[data-theme="light"] .splash .app-credit .ac-ver { color: #0f172a; backgroun
 /* Sign-in card: "Forgot password?" and "Designed by" were the same bold teal, so they looked like one item.
    The link is now underlined teal; the designer credit is a quiet italic. The version sits on the rights line. */
 .login-card .link-btn { color: #5eead4; text-decoration: underline; text-underline-offset: 3px; }
-.login-card .app-credit .ac-by { color: #94a3b8; font-style: italic; font-weight: 500; font-size: 13px; letter-spacing: .2px; }
 .login-card .login-foot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin-top: 2px; }
 .login-card .login-foot .login-rights { margin: 0; }
-.login-card .login-foot .ac-ver { font-size: 11.5px; font-weight: 700; padding: 2px 10px; color: #0f172a; background: #e6fffa; border: 1px solid #99f6e4; border-radius: 999px; }
+.login-card .login-foot .ac-ver { font-size: 11.5px; padding: 2px 10px; }
 html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
-html[data-theme="light"] .login-card .app-credit .ac-by { color: #64748b; }

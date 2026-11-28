@@ -1,6 +1,7 @@
 import { APP_VERSION, APP_NAME } from "./config.js";
 import { branding, logoHtml } from "./branding.js";
 import { icon, esc } from "./core.js";
+import { designCredit } from "./credit.js";
 
 /** Loading screen styles an administrator chooses in Branding & email. Each one is a medical scene with its own motion. */
 export const LOADING_STYLES = {
@@ -105,7 +106,7 @@ export function splashHtml(message, style) {
         </div>
         ${extra}
       </div>
-      <div class="app-credit"><span class="ac-by">Designed by Avy</span><span class="ac-ver">Version ${esc(APP_VERSION)}</span></div>
+      ${designCredit()}
     </section>`;
 }
 
