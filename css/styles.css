@@ -2460,3 +2460,44 @@ html[data-theme="light"] .pos-actionbar .act-tile:hover { border-color: var(--br
 .login-screen .login-art .orb { opacity: .14; }
 .login-side, .login-side h2 { color: var(--text); }
 .login-side p { opacity: .8; }
+
+/* Check rows: thumbnail, name and unit price, -/+ quantity, total, remove (same layout as the reference) */
+.pos-bill .bill-line.goods { grid-template-columns: 46px minmax(0, 1fr) auto auto auto; gap: 10px; padding: 10px 12px; }
+.pos-bill .bill-line.goods > .bl-info { grid-column: 2; grid-row: 1; min-width: 0; }
+.pos-bill .bill-line.goods > .bl-thumb { grid-column: 1; grid-row: 1 / span 2; }
+.pos-bill .bill-line.goods > .qty { grid-column: 3; grid-row: 1; }
+.pos-bill .bill-line.goods > .bl-total { grid-column: 4; grid-row: 1; justify-self: end; }
+.pos-bill .bill-line.goods > .hover-danger { grid-column: 5; grid-row: 1; justify-self: end; }
+.pos-bill .bill-line.goods .bl-name { font-size: 15px; font-weight: 700; text-align: left; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
+.pos-bill .bill-line.goods .bl-info small { font-size: 12px; }
+.pos-bill .bill-line.goods .qty span { min-width: 28px; font-size: 15px; }
+.pos-bill .bill-line.goods .bl-total { font-size: 15px; }
+.bl-thumb { width: 46px; height: 46px; border-radius: 12px; overflow: hidden; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--border); }
+.bl-thumb img { width: 100%; height: 100%; object-fit: contain; padding: 4px; }
+.bl-thumb svg { width: 22px; height: 22px; fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.pos-bill .bill-body > .bill-lines { flex: 0 1 auto; min-height: 0; max-height: 44vh; overflow-y: auto; }
+
+/* Loading screen: text follows the theme (dark text on the light background) */
+.splash .splash-name { color: var(--text); }
+.splash .splash-sub, .splash .splash-msg { color: var(--muted); }
+.splash .app-credit .ac-by { color: var(--brand); }
+
+/* Process payment: neutral, no colour, last button in the check */
+#p-paybtn, #p-paybtn.active { border-color: var(--border); color: var(--text); background: var(--surface); }
+#p-paybtn b { color: var(--muted); }
+
+/* Cash and Card: distinct blues */
+.pay-tile.pt-cash { background: #1e3a8a; }
+.pay-tile.pt-card { background: #3b82f6; }
+
+/* Discount dialogs: a proper dialog with a header and left-aligned content */
+.modal-backdrop.modal-dialog .modal:has(.disc-choice), .modal-backdrop.modal-dialog .modal:has(#od-form), .modal-backdrop.modal-dialog .modal:has(#dl-kind) { width: min(460px, 100%); }
+.modal-backdrop.modal-dialog .modal-body:has(.disc-choice) { padding: 16px 18px 20px; }
+.disc-choice { gap: 10px; }
+.dc-opt { min-height: 68px; background: var(--surface); }
+#od-form { display: grid; gap: 14px; text-align: left; }
+#od-form label { display: grid; gap: 6px; text-align: left; }
+#od-form input { width: 100%; }
+#od-form .form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+
+.pos-bill .step-btns { grid-template-columns: minmax(0, 1fr); }

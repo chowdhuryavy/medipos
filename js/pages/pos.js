@@ -76,11 +76,6 @@ export async function render(el) {
 
   el.innerHTML = `
     <div class="pos">
-      <header class="pos-strip">
-        <div class="strip-item">${icon("pos")}<span><b>Sale</b> · ${esc(session.name || "")}</span></div>
-        <div class="strip-item muted">${esc(todayISO())}</div>
-        <div class="strip-item muted">${icon("search")}<span>F2 search · F4 charge · F8 hold</span></div>
-      </header>
       <section class="card pos-catalog">
         <div class="search-bar">${icon("search")}<input id="p-search" type="search" inputmode="search" placeholder="Search name or SKU, or scan barcode" autocomplete="off" /><button type="button" class="btn ghost sm scan-btn" data-scan-into="#p-search" data-scan-enter aria-label="Scan barcode" title="Scan barcode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M11 8v8M15 8v8"/></svg></button></div>
         ${settings.posServiceButtons ? `<div class="service-bar" role="group" aria-label="Services">
@@ -142,9 +137,6 @@ export async function render(el) {
         </div>
         <div class="bill-foot">
         <div class="totals" id="p-totals"></div>
-        <div class="step-btns" id="p-steps">
-          <button type="button" class="btn ghost" id="p-paybtn">Process payment<b id="p-paybadge"></b></button>
-        </div>
         <div class="step-panel" id="p-paysec" hidden>
           <div class="pay-field">
             <span class="field-label">Paid by</span>
@@ -162,7 +154,7 @@ export async function render(el) {
         <div class="pay-dock">
           <div class="cash-summary" id="p-cashsum" hidden aria-live="polite"></div>
           <div id="p-tiles" class="pay-tiles-slot"></div>
-          <button class="btn primary block xl pay-now" id="p-charge"><span>Pay now</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          <button class="btn primary block xl pay-now" id="p-charge"><span>Pay now</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
         </div>
         </div>
       </aside>
@@ -320,12 +312,19 @@ export async function render(el) {
     const p = byId[l.id];
     const extra = round2(l.price - l.listPrice);
     return `
-      <div class="bill-line compact">
+      <div class="bill-line goods">
+        <span class="bl-thumb">${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="" />` : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3.5 20.5 13.5a3.5 3.5 0 0 1-5 5L5.5 8.5a3.5 3.5 0 0 1 5-5z"/><path d="m8 8 8 8"/></svg>`}</span>
         <div class="bl-info">
           <button type="button" class="bl-name" data-open="${esc(l.key)}" aria-label="Adjust ${esc(l.name)}">${esc(l.name)}</button>
-          <small>${l.qty} ${esc(l.unit || "")} × ${money(l.price)}${l.disc ? ` · <b class="extra">${esc(l.disc.name || "Discount")} ${esc(discountText(l.disc))}</b>` : ""}${extra > 0 ? ` · <b class="extra">+${money(extra)} extra</b>` : ""}</small>
+          <small>${money(l.price)} per ${esc(l.unit || "piece")}${l.disc ? ` · <b class="extra">${esc(l.disc.name || "Discount")} ${esc(discountText(l.disc))}</b>` : ""}${extra > 0 ? ` · <b class="extra">+${money(extra)} extra</b>` : ""}</small>
+        </div>
+        <div class="qty">
+          <button type="button" class="icon-btn sm" data-dec="${esc(l.key)}" aria-label="Less">−</button>
+          <span>${l.qty}</span>
+          <button type="button" class="icon-btn sm" data-inc="${esc(l.key)}" aria-label="More">+</button>
         </div>
         <strong class="bl-total">${money(l.price * l.qty)}</strong>
+        <button type="button" class="icon-btn sm hover-danger" data-rm="${esc(l.key)}" aria-label="Remove ${esc(l.name)}">${icon("x")}</button>
       </div>`;
   };
 
@@ -349,11 +348,7 @@ export async function render(el) {
       ${t.transfersIn || t.transfersOut ? `<div class="grand"><span>${t.collect >= 0 ? "To collect" : "To pay customer"}</span><span>${money(Math.abs(t.collect))}</span></div>` : ""}`;
     // Discount, payment, Charge and Clear appear only once the bill has something in it.
     const hasItems = lines.length > 0;
-    $("#p-steps").hidden = !hasItems;
-    if (!hasItems) { st.showPay = false; }
-    $("#p-paysec").hidden = !(hasItems && st.showPay);
-    $("#p-paybtn").classList.toggle("active", st.showPay);
-    $("#p-paybadge").textContent = paymentMethod(st.pay)?.label || "";
+    $("#p-paysec").hidden = true;
     $("#p-charge").hidden = !hasItems;
     $("#p-clear").disabled = !hasItems;
     $("#p-hold").disabled = !hasItems;
@@ -534,7 +529,7 @@ export async function render(el) {
           done();
         });
         setTimeout(() => input.focus(), 30);
-      }, { center: true });
+      }, { dialog: true });
   }
   function bindDiscountControls(root, onSet, afterwards) {
     root.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => {
@@ -1011,13 +1006,12 @@ export async function render(el) {
   }
   function openDiscountChooser() {
     if (!st.cart.size) return toast("Add a product first", "error");
-    openModal("Discount", "", (body, close) => drawDiscountChooser(body, close), { center: true });
+    openModal("Discount", "", (body, close) => drawDiscountChooser(body, close), { dialog: true });
   }
   $("#p-discbtn").addEventListener("click", async () => {
     await loadPresets();
     openDiscountChooser();
   });
-  $("#p-paybtn").addEventListener("click", () => { st.showPay = !st.showPay; paintBill(); });
   $("#p-pay").addEventListener("change", () => { st.pay = $("#p-pay").value; paintBill(); });
   $("#p-tender").addEventListener("input", paintBill);
   $("#p-hold").addEventListener("click", hold);
