@@ -109,7 +109,7 @@ export async function render(el) {
           <button type="button" class="act-tile" data-proxy="#p-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span><kbd>F2</kbd></button>
           <button type="button" class="act-tile" data-proxy="#p-hold"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><span>Hold Bill</span><kbd>F8</kbd></button>
           <button type="button" class="act-tile" data-proxy="#p-held"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Retrieve Bill</span></button>
-          <button type="button" class="act-tile" data-proxy="#p-discbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>Discount</span></button>
+          <button type="button" class="act-tile" id="p-discbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>Discount</span></button>
         </div>
       </section>
 
@@ -138,16 +138,7 @@ export async function render(el) {
         <div class="bill-foot">
         <div class="totals" id="p-totals"></div>
         <div class="step-btns" id="p-steps">
-          <button type="button" class="btn ghost" id="p-discbtn">Discount<b id="p-discbadge"></b></button>
           <button type="button" class="btn ghost" id="p-paybtn">Process payment<b id="p-paybadge"></b></button>
-        </div>
-        <div class="step-panel" id="p-discsec" hidden>
-          <div class="chip-row" id="p-discmode">
-            <button type="button" class="chip" data-dmode="bill">Bill discount</button>
-            <button type="button" class="chip" data-dmode="item">Item discount</button>
-          </div>
-          <div id="p-discbox"></div>
-          <div class="itemdisc-list" id="p-itemdisc" hidden></div>
         </div>
         <div class="step-panel" id="p-paysec" hidden>
           <div class="pay-field">
@@ -354,13 +345,9 @@ export async function render(el) {
     // Discount, payment, Charge and Clear appear only once the bill has something in it.
     const hasItems = lines.length > 0;
     $("#p-steps").hidden = !hasItems;
-    if (!hasItems) { st.showDisc = false; st.showPay = false; }
-    $("#p-discsec").hidden = !(hasItems && st.showDisc);
+    if (!hasItems) { st.showPay = false; }
     $("#p-paysec").hidden = !(hasItems && st.showPay);
-    $("#p-discbtn").classList.toggle("active", st.showDisc);
     $("#p-paybtn").classList.toggle("active", st.showPay);
-    $("#p-discbadge").textContent = st.billDisc ? discountText(st.billDisc) : "";
-    paintDiscountBox();
     $("#p-paybadge").textContent = paymentMethod(st.pay)?.label || "";
     $("#p-charge").hidden = !hasItems;
     $("#p-clear").disabled = !hasItems;
@@ -945,13 +932,20 @@ export async function render(el) {
   const DISC_ICON = {
     bill: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',
     item: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>',
+    pct: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>',
+    amt: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6M12 2v20"/></svg>',
   };
   function drawDiscountChooser(body, close) {
     body.innerHTML = `
       <div class="disc-choice">
         <button type="button" class="dc-opt" data-dc="bill"><span class="dc-ico">${DISC_ICON.bill}</span><span><strong>Check discount</strong><small>Applies to the whole check</small></span></button>
         <button type="button" class="dc-opt" data-dc="item"><span class="dc-ico">${DISC_ICON.item}</span><span><strong>Item discount</strong><small>Applies to one product you choose</small></span></button>
+        <button type="button" class="dc-opt" data-dc="pct"><span class="dc-ico">${DISC_ICON.pct}</span><span><strong>Open % discount</strong><small>Type a percentage off the check</small></span></button>
+        <button type="button" class="dc-opt" data-dc="amt"><span class="dc-ico">${DISC_ICON.amt}</span><span><strong>Open amount discount</strong><small>Type an amount off the check</small></span></button>
       </div>`;
+    const openCheck = (kind) => { close(); openCustomDiscount(kind, (d) => { st.billDisc = d; paintBill(); paintGrid(); }); };
+    body.querySelector('[data-dc="pct"]').addEventListener("click", () => openCheck("pct"));
+    body.querySelector('[data-dc="amt"]').addEventListener("click", () => openCheck("amt"));
     body.querySelector('[data-dc="bill"]').addEventListener("click", () => drawDiscountList(body, close, "bill"));
     body.querySelector('[data-dc="item"]').addEventListener("click", () => drawItemPicker(body, close));
   }
@@ -1017,18 +1011,6 @@ export async function render(el) {
   $("#p-discbtn").addEventListener("click", async () => {
     await loadPresets();
     openDiscountChooser();
-  });
-  $("#p-discmode").addEventListener("click", async (e) => {
-    const b = e.target.closest("[data-dmode]");
-    if (!b) return;
-    st.discMode = b.dataset.dmode;
-    paintBill();
-    await loadPresets();
-    paintBill();
-  });
-  $("#p-itemdisc").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-idisc]");
-    if (b) openItem(b.dataset.idisc);
   });
   $("#p-paybtn").addEventListener("click", () => { st.showPay = !st.showPay; paintBill(); });
   $("#p-pay").addEventListener("change", () => { st.pay = $("#p-pay").value; paintBill(); });

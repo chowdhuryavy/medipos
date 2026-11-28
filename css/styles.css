@@ -29,12 +29,12 @@
 }
 
 [data-theme="dark"] {
-  --bg: #0b1322;
-  --surface: #121c31;
-  --surface-2: #18263f;
-  --text: #e2e8f0;
-  --muted: #9aa8bd;
-  --border: #22324f;
+  --bg: #072a28;
+  --surface: #0c3834;
+  --surface-2: #124a45;
+  --text: #e6fffb;
+  --muted: #9fc9c4;
+  --border: #1d5e58;
   --shadow: 0 12px 32px -14px rgba(0, 0, 0, .7);
   color-scheme: dark;
 }
@@ -1856,13 +1856,13 @@ html[data-lang="bn"] body { line-height: 1.6; }
   .kpi strong { font-size: clamp(24px, 2.2vw, 30px); line-height: 1.1; white-space: nowrap; }
 }
 
-/* Dashboard KPI on desktop: icon on top, label and amount below, slightly smaller text */
+/* Dashboard KPI on desktop: icon beside the label, label and amount stacked on the right, always visible */
 @media (min-width: 901px) {
-  .kpi { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 14px; min-height: 0; padding: 18px 20px; }
-  .kpi .kpi-ico { width: 46px; height: 46px; border-radius: 14px; }
+  .kpi { flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; min-height: 0; padding: 18px 20px; }
+  .kpi .kpi-ico { width: 44px; height: 44px; border-radius: 14px; }
   .kpi .kpi-ico svg { width: 22px; height: 22px; }
-  .kpi > div:last-child { gap: 4px; width: 100%; }
-  .kpi small { font-size: 13px; }
+  .kpi > div:last-child { gap: 4px; flex: 1 1 auto; min-width: 0; width: auto; }
+  .kpi small { font-size: 13px; color: var(--muted); display: block; white-space: normal; overflow: visible; text-overflow: clip; }
   .kpi strong { font-size: clamp(20px, 1.9vw, 24px); }
 }
 
