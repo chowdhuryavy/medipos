@@ -212,6 +212,25 @@ function packRow(k = {}) {
     </div>`;
 }
 
+// Scales a picture so its longer side is at most max pixels, and returns it as a small JPEG data string.
+function shrinkImage(file, max) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const src = URL.createObjectURL(file);
+    img.onload = () => {
+      const r = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.width * r));
+      c.height = Math.max(1, Math.round(img.height * r));
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(src);
+      resolve(c.toDataURL("image/jpeg", 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(src); reject(new Error("bad image")); };
+    img.src = src;
+  });
+}
+
 function productForm(p = {}) {
   const cats = settings.categories.includes(p.category) || !p.category ? settings.categories : [...settings.categories, p.category];
   const units = settings.units.includes(p.unit) || !p.unit ? settings.units : [...settings.units, p.unit];
@@ -224,6 +243,18 @@ function productForm(p = {}) {
       <label>Sub group<input name="subGroup" list="sg-list" autocomplete="off" placeholder="e.g. Antibiotics" value="${esc(p.subGroup || "")}" /></label>
       <datalist id="sg-list">${knownSubGroups.map((s) => `<option value="${esc(s)}"></option>`).join("")}</datalist>
       <label>Smallest unit<select name="unit">${units.map((u) => `<option ${u === p.unit ? "selected" : ""}>${esc(u)}</option>`).join("")}</select></label>
+      <fieldset class="span-2 photo-box">
+        <legend>Product photo</legend>
+        <div class="photo-row">
+          <span class="photo-preview" id="pf-photo">${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="" />` : `<small class="muted">No photo</small>`}</span>
+          <div class="photo-tools">
+            <input type="file" id="pf-file" accept="image/*" />
+            <p class="muted small">Optional. Resized automatically and shown on the Sell screen.</p>
+            <button type="button" class="btn ghost sm" id="pf-clear">Remove photo</button>
+          </div>
+        </div>
+        <input type="hidden" name="imageUrl" id="pf-url" value="${esc(p.imageUrl || "")}" />
+      </fieldset>
       <label>Rack<input name="rack" placeholder="e.g. A" value="${esc(p.rack || "")}" /></label>
       <label>Shelf<input name="shelf" placeholder="e.g. 3" value="${esc(p.shelf || "")}" /></label>
       <label>Cost per piece<input name="costPrice" type="number" inputmode="decimal" step="0.0001" min="0" required value="${p.costPrice ?? ""}" /></label>
@@ -260,6 +291,19 @@ function openProduct(p, reload) {
       rowsEl.insertAdjacentHTML("beforeend", packRow({ name: b.dataset.preset, size: PRESETS[b.dataset.preset] }));
     }));
     body.querySelector("[data-add-pack]").addEventListener("click", () => rowsEl.insertAdjacentHTML("beforeend", packRow({})));
+    // Photo: resized in the browser to 240 px and saved with the product as a small image string.
+    const fileIn = body.querySelector("#pf-file");
+    const setPhoto = (url) => {
+      body.querySelector("#pf-url").value = url;
+      body.querySelector("#pf-photo").innerHTML = url ? `<img src="${esc(url)}" alt="" />` : `<small class="muted">No photo</small>`;
+    };
+    fileIn.addEventListener("change", async () => {
+      const f = fileIn.files?.[0];
+      if (!f) return;
+      if (f.size > 8 * 1024 * 1024) return toast("Choose a photo under 8 MB", "error");
+      try { setPhoto(await shrinkImage(f, 240)); } catch { toast("That file is not a photo this browser can read", "error"); }
+    });
+    body.querySelector("#pf-clear").addEventListener("click", () => { fileIn.value = ""; setPhoto(""); });
     rowsEl.addEventListener("click", (e) => {
       const rm = e.target.closest("[data-pk-rm]");
       if (rm) rm.closest(".pack-row").remove();
@@ -303,6 +347,7 @@ function openProduct(p, reload) {
         packs,
         vatRate: Number(fd.get("vatRate")) || 0,
         reorderLevel: parseInt(fd.get("reorderLevel"), 10) || 0,
+        imageUrl: String(fd.get("imageUrl") || ""),
         active: p ? active(p) : true,
         stub: false,
         updatedAt: serverTimestamp(),

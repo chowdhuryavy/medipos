@@ -655,7 +655,8 @@ export async function render(el) {
     if (box.dataset.key === key) return;
     box.dataset.key = key;
     box.innerHTML = discountControls("bill", st.billDisc);
-    bindDiscountControls(box, (d) => { st.billDisc = d; paintBill(); });
+    // Applying a discount opens the payment step next; clearing one does not.
+    bindDiscountControls(box, (d) => { st.billDisc = d; if (d) st.showPay = true; paintBill(); });
   }
 
   // Small dialog to change one product line: unit, quantity, price, or remove it.
@@ -695,7 +696,7 @@ export async function render(el) {
         body.querySelector("#ia-dec").addEventListener("click", () => { change(cur, -1); paintBill(); draw(); });
         body.querySelector("#ia-inc").addEventListener("click", () => { change(cur, 1); paintBill(); draw(); });
         body.querySelector("#ia-price").addEventListener("change", (e) => { setPrice(cur, e.target.value); paintBill(); draw(); });
-        bindDiscountControls(body.querySelector(".disc-box"), (d) => { const l = st.cart.get(cur); if (l) l.disc = d; paintBill(); }, () => openItem(cur));
+        bindDiscountControls(body.querySelector(".disc-box"), (d) => { const l = st.cart.get(cur); if (l) l.disc = d; if (d) st.showPay = true; paintBill(); }, () => openItem(cur));
         body.querySelector("#ia-remove").addEventListener("click", () => { removeLine(cur); close(); });
         body.querySelector("#ia-done").addEventListener("click", close);
       };
