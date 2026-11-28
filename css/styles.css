@@ -29,12 +29,12 @@
 }
 
 [data-theme="dark"] {
-  --bg: #072a28;
-  --surface: #0c3834;
-  --surface-2: #124a45;
-  --text: #e6fffb;
-  --muted: #9fc9c4;
-  --border: #1d5e58;
+  --bg: #111827;
+  --surface: #1a2332;
+  --surface-2: #232e41;
+  --text: #e5e7eb;
+  --muted: #9ca3af;
+  --border: #2d3a4f;
   --shadow: 0 12px 32px -14px rgba(0, 0, 0, .7);
   color-scheme: dark;
 }
@@ -1566,7 +1566,7 @@ body, button, input, select, textarea { font-family: var(--app-font); }
 /* Payment tiles and Pay now, at the bottom of the check */
 .pay-dock { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
 .pay-tiles-slot { display: contents; }
-.pay-tile { grid-column: span 3; min-height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px; border: 0; border-radius: 12px; background: #334155; color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: transform .15s, outline-color .15s; outline: 2px solid transparent; outline-offset: 2px; }
+.pay-tile { grid-column: span 3; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px; border: 0; border-radius: 12px; background: #334155; color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: transform .15s, outline-color .15s; outline: 2px solid transparent; outline-offset: 2px; }
 .pay-tile:hover { transform: translateY(-1px); }
 .pay-tile:active { transform: scale(.97); }
 .pay-tile.active { outline-color: var(--brand-2); }
@@ -1578,7 +1578,7 @@ body, button, input, select, textarea { font-family: var(--app-font); }
 .pay-tile.pt-bkash { grid-column: span 4; background: #d61c7f; }
 .pay-tile.pt-nagad { grid-column: span 3; background: #f25a1e; }
 .pay-tile.pt-other { grid-column: span 3; background: #4f5bd5; }
-.pay-now { grid-column: span 6; min-height: 60px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.pay-now { grid-column: span 6; min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 10px; }
 .pay-now svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Discount list page */
@@ -1597,7 +1597,11 @@ body, button, input, select, textarea { font-family: var(--app-font); }
 .vt-btn.active { background: var(--brand); color: #fff; }
 .vt-btn:focus-visible { outline: 2px solid var(--brand-2); outline-offset: 2px; }
 /* List view: one product per row */
-.product-grid.is-list { grid-template-columns: 1fr; gap: 6px; }
+.product-grid.is-list { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.product-grid.is-list .product-card { width: 100%; min-width: 0; box-sizing: border-box; }
+.product-grid.is-list .product-card > * { min-width: 0; }
+.product-grid.is-list .product-card .pc-name, .product-grid.is-list .product-card .pc-sub, .product-grid.is-list .product-card .pc-exp { white-space: normal; overflow-wrap: anywhere; }
+.product-grid.is-list .product-card .pc-add { white-space: nowrap; }
 .product-grid.is-list .product-card { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 14px; row-gap: 2px; text-align: left; min-height: 0; padding: 10px 14px; }
 .product-grid.is-list .product-card .pc-name { min-height: 0; grid-column: 1; grid-row: 1; }
 .product-grid.is-list .product-card .pc-sub { grid-column: 1; grid-row: 2; }
@@ -2448,3 +2452,11 @@ html[data-theme="light"] .pos-actionbar .act-tile:hover { border-color: var(--br
   .pos-bill .bill-foot { display: grid; gap: 10px; padding-top: 10px; border-top: 1px dashed var(--border); }
   .pos-bill .step-panel { max-height: 40vh; overflow-y: auto; }
 }
+
+/* Loading and login screens use the app's own background (light or dark). Teal stays on the logo, buttons and accents. */
+.splash, .login-screen { background: var(--bg); }
+.splash { color: var(--text); }
+.splash .blob { opacity: .12; }
+.login-screen .login-art .orb { opacity: .14; }
+.login-side, .login-side h2 { color: var(--text); }
+.login-side p { opacity: .8; }

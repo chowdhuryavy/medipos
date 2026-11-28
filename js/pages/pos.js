@@ -20,6 +20,11 @@ const PAY_ICON = {
 const payIcon = (key) => key === "bkash" ? `<img class="pay-logo" src="img/pay-bkash.png" alt="" />`
   : key === "nagad" ? `<img class="pay-logo" src="img/pay-nagad.png" alt="" />`
   : PAY_ICON[key] || PAY_ICON.other;
+// A saved method may carry its own key (for example "wallet_bKash"); match bKash and Nagad by name too.
+const payBrand = (m) => {
+  const t = `${m.key} ${m.label}`.toLowerCase();
+  return t.includes("bkash") ? "bkash" : t.includes("nagad") ? "nagad" : t.includes("card") ? "card" : t.includes("cash") && !t.includes("cashin") ? "cash" : m.key;
+};
 
 export async function render(el) {
   const [prodSnap, custSnap, batchSnap, floatSnap, shiftSnap, discSnap] = await Promise.all([
@@ -387,7 +392,7 @@ export async function render(el) {
     }
     // Payment tiles at the bottom of the check: icon and name for each method; the chosen one is highlighted.
     $("#p-tiles").innerHTML = methods.filter((m) => !m.credit || creditOk).map((m) =>
-      `<button type="button" class="pay-tile pt-${esc(m.key)} ${m.key === st.pay ? "active" : ""}" data-pay="${esc(m.key)}" aria-pressed="${m.key === st.pay}">${payIcon(m.key)}<span>${esc(m.label)}</span></button>`).join("");
+      `<button type="button" class="pay-tile pt-${esc(payBrand(m))} ${m.key === st.pay ? "active" : ""}" data-pay="${esc(m.key)}" aria-pressed="${m.key === st.pay}">${payIcon(payBrand(m))}<span>${esc(m.label)}</span></button>`).join("");
     // Quick cash: the exact amount, then the next few notes above it.
     const quick = $("#p-quick");
     if (needsTender) {
