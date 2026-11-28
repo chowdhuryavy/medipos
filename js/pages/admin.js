@@ -137,7 +137,7 @@ async function viewLocked(body) {
   const snap = await getDocs(collection(db, "users"));
   const locked = [];
   snap.forEach((d) => { const p = d.data(); if (p.lockedAt) locked.push({ uid: d.id, ...p }); });
-  const when = (ms) => (ms ? new Date(ms).toLocaleString() : "");
+  const when = (ms) => (ms ? new Date(ms).toLocaleString([], { hourCycle: "h23" }) : "");
   body.innerHTML = `
     <section class="card">
       <div class="toolbar">
@@ -1309,7 +1309,7 @@ async function viewIntegrations(body) {
     });
     onAction(host.querySelector("#if-test"), async () => {
       try {
-        await pushToSheets("Connection test", ["Check", "Time"], [["Connected", new Date().toLocaleString()]]);
+        await pushToSheets("Connection test", ["Check", "Time"], [["Connected", new Date().toLocaleString([], { hourCycle: "h23" })]]);
         toast("Connected. Check the “Connection test” tab.", "success");
       } catch (err) {
         toast(err.message, "error");
@@ -1912,7 +1912,7 @@ async function viewAudit(body) {
     if (!g) groups.push((g = { key, name: dayName(e.when), rows: [] }));
     g.rows.push(e);
   }
-  const time = (d) => d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const time = (d) => d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   body.innerHTML = `
     <section class="card">
       <h3>Activity log</h3>
@@ -2235,7 +2235,7 @@ async function viewHealth(body) {
         <span class="badge ok">${count("ok")} ok</span>
         <span class="badge warn">${count("warn")} to check</span>
         <span class="badge danger">${count("fail")} failing</span>
-        <span class="muted small">Checked ${esc(new Date().toLocaleTimeString())}</span>
+        <span class="muted small">Checked ${esc(new Date().toLocaleTimeString([], { hourCycle: "h23" }))}</span>
       </div>
       <ul class="hc-list">
         ${results.map((r) => `<li class="hc-row ${esc(r.status)}"><span class="hc-dot" aria-hidden="true"></span><strong>${esc(r.name)}</strong><span class="muted small">${esc(r.detail)}</span></li>`).join("")}

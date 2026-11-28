@@ -3,7 +3,7 @@ import { db, collection, getDocs, query, orderBy, limit } from "../firebase.js";
 import { esc, icon } from "../core.js";
 
 function when(ts) {
-  return ts?.toDate ? ts.toDate().toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
+  return ts?.toDate ? ts.toDate().toLocaleString([], { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" }) : "";
 }
 function detailsText(d) {
   if (!d || typeof d !== "object") return "";

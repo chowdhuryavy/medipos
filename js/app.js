@@ -169,8 +169,8 @@ function showLogin(message = "", tone = "error") {
           <button class="btn primary block xl" type="submit" id="login-btn">${icon("key")}<span>Sign in</span></button>
         </form>
         <button class="link-btn" type="button" id="forgot-btn">Forgot password?</button>
-        <div class="app-credit"><span class="ac-by">Designed by Avy</span><span class="ac-ver">Version ${esc(APP_VERSION)}</span></div>
-        <p class="login-rights">© ${new Date().getFullYear()} Perfection. All rights reserved.</p>
+        <div class="app-credit"><span class="ac-by">Designed by Avy</span></div>
+        <div class="login-foot"><p class="login-rights">© ${new Date().getFullYear()} Perfection. All rights reserved.</p><span class="ac-ver">Version ${esc(APP_VERSION)}</span></div>
       </div>
     </section>`;
 

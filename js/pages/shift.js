@@ -6,7 +6,7 @@ import { printHtml } from "../print.js";
 
 const num = (v) => Number(v) || 0;
 const round2 = (n) => Math.round(n * 100) / 100;
-const when = (ts) => (ts?.toDate ? ts.toDate().toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "");
+const when = (ts) => (ts?.toDate ? ts.toDate().toLocaleString([], { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" }) : "");
 
 // Cash taken and cash paid back since the shift opened. Reads only the time range, so no extra index is needed.
 async function figures(openedAt) {

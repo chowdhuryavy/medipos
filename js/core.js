@@ -259,7 +259,7 @@ export const daysFromNowISO = (n) => daysAgoISO(-n);
 export const monthStartISO = () => todayISO().slice(0, 8) + "01";
 export const fmtDateTime = (ts) => {
   const d = ts?.toDate ? ts.toDate() : ts ? new Date(ts) : null;
-  return d ? d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "—";
+  return d ? d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" }) : "—";
 };
 
 /* ───────────────────────── icons ───────────────────────── */

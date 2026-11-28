@@ -1216,7 +1216,7 @@ export async function render(el) {
           <strong>${esc(settings.shopName)}</strong>
           <small>${esc(settings.shopAddress || "")}</small>
           ${settings.taxNumber ? `<small>Tax no. ${esc(settings.taxNumber)}</small>` : ""}
-          <small>${new Date().toLocaleString()}</small>
+          <small>${new Date().toLocaleString([], { hourCycle: "h23" })}</small>
         </div>
         <table class="r-table"><tbody>${rows}</tbody></table>
         <div class="r-totals">

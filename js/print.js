@@ -26,7 +26,7 @@ function printNow(mode, html, docTitle = "") {
 }
 
 const logo = (cls = "print-logo") => (branding.logoUrl ? `<img class="${cls}" src="${esc(branding.logoUrl)}" alt="" />` : "");
-const stamp = () => new Date().toLocaleString();
+const stamp = () => new Date().toLocaleString([], { hourCycle: "h23" });
 
 /** Receipt: "thermal" (80mm roll printer) or "a4" (full tax invoice). */
 export function printReceipt(sale, mode = "thermal") {

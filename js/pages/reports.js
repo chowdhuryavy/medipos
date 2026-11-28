@@ -121,7 +121,7 @@ export async function render(el) {
   };
   const sectionsFor = (keys) => toSections(tables, keys).map((s) => ({ ...s, title: s.title }));
   const shopTitle = () => `${settings.shopName || "MediPOS"}`;
-  const subtitle = () => `${range().from} to ${range().to} · Made ${new Date().toLocaleString()}`;
+  const subtitle = () => `${range().from} to ${range().to} · Made ${new Date().toLocaleString([], { hourCycle: "h23" })}`;
   const brand = () => ({ shop: settings.shopName || "MediPOS", color: branding.brandColor, subtitle: subtitle() });
   const makePdf = async (keys, title) => toPdf({ title, subtitle: subtitle(), footer: `${shopTitle()} · MediPOS`, sections: sectionsFor(keys), brand: { ...brand(), logo: await rasterLogo(branding.logoUrl) } });
   const makeXlsx = (keys) => toXlsx(sectionsFor(keys), brand());
