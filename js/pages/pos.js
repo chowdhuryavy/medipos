@@ -952,13 +952,13 @@ export async function render(el) {
     const lines = cartLines().filter((l) => !isService(l));
     openModal("Discount", `
       <div class="disc-choice">
-        <button type="button" class="btn ghost block" data-dc="bill">Check discount</button>
-        <button type="button" class="btn ghost block" data-dc="item">Item discount</button>
+        <button type="button" class="dc-opt" data-dc="bill"><span class="dc-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span><span><strong>Check discount</strong><small>Applies to the whole check</small></span></button>
+        <button type="button" class="dc-opt" data-dc="item"><span class="dc-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span><span><strong>Item discount</strong><small>Applies to one product you choose</small></span></button>
       </div>`, (body, close) => {
         body.querySelector('[data-dc="bill"]').addEventListener("click", () => { close(); goDiscounts("bill"); });
         body.querySelector('[data-dc="item"]').addEventListener("click", () => {
-          body.innerHTML = `<div class="disc-choice">${lines.length
-            ? lines.map((l) => `<button type="button" class="btn ghost block" data-line="${esc(l.key)}">${esc(l.name)} · ${l.qty} ${esc(l.unit || "")}</button>`).join("")
+          body.innerHTML = `<p class="muted small">Choose the product to discount.</p><div class="disc-choice">${lines.length
+            ? lines.map((l) => `<button type="button" class="dc-opt" data-line="${esc(l.key)}"><span class="dc-qty">${l.qty}</span><span><strong>${esc(l.name)}</strong><small>${esc(l.unit || "")} · ${money(l.price)} each</small></span></button>`).join("")
             : `<p class="muted small">Add a product first.</p>`}</div>`;
           body.querySelectorAll("[data-line]").forEach((b) => b.addEventListener("click", () => { close(); goDiscounts("item", b.dataset.line); }));
         });
