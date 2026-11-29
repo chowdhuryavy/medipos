@@ -202,6 +202,10 @@ p { margin: 0 0 8px; }
 .pill.warn { background: rgba(245, 158, 11, .15); color: var(--warn); }
 .pill.danger { background: rgba(220, 38, 38, .12); color: var(--danger); }
 .pill.info { background: rgba(3, 105, 161, .12); color: var(--info); }
+/* Dark theme: brighter text and tints so the "Needs attention" rows stand out on the dark card. */
+html[data-theme="dark"] .pill.warn { background: rgba(251, 191, 36, .16); color: #fcd34d; }
+html[data-theme="dark"] .pill.danger { background: rgba(248, 113, 113, .16); color: #fca5a5; }
+html[data-theme="dark"] .pill.info { background: rgba(56, 189, 248, .16); color: #7dd3fc; }
 
 .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--surface-2); color: var(--text); white-space: nowrap; }
 .badge.ok { background: rgba(21, 128, 61, .14); color: var(--ok); }
@@ -2834,3 +2838,10 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
   background: #f8fafc; color: #0f172a; -webkit-text-fill-color: #0f172a; border: 1px solid #94a3b8;
 }
 .login-screen .login-card input:-webkit-autofill { -webkit-box-shadow: 0 0 0 1000px #f8fafc inset; }
+/* Sign-in card: name, subtitle and forgot-password link in dark colours on the light card (both themes). */
+.login-screen .login-card h1 { color: #0b4f4a; }
+.login-screen .login-card > p { color: #475569; }
+.login-screen .login-card .link-btn { color: #0f766e; }
+@media (max-width: 600px) {
+  .login-screen .login-card .brand-logo { width: 124px; height: 124px; }
+}
