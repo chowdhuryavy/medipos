@@ -2100,11 +2100,11 @@ html[data-lang="bn"] body { line-height: 1.6; }
   animation: careCounter 5s linear infinite;
 }
 .splash .care-core {
-  left: 68px; top: 68px; width: 124px; height: 124px; border-radius: 50%; overflow: hidden; background: #fff;
+  left: 62px; top: 62px; width: 136px; height: 136px; border-radius: 50%; overflow: hidden; background: #d5f5ef;
   animation: careGlow 1.8s ease-in-out infinite;
 }
-.splash .care-doc { position: absolute; left: 50%; top: 4px; width: 132px; height: 140px; margin-left: -66px; transform-origin: 50% 100%; animation: ldBreath 1.6s ease-in-out infinite; }
-.splash .care-steth { position: absolute; left: 50%; top: 56px; width: 54px; height: 54px; margin-left: -27px; transform-origin: 50% 0; animation: ldSwing 1.4s ease-in-out infinite; }
+.splash .care-doc { position: absolute; left: 50%; top: 8px; width: 128px; height: 136px; margin-left: -64px; transform-origin: 50% 100%; animation: ldBreath 1.6s ease-in-out infinite; }
+.splash .care-steth { position: absolute; left: 50%; top: 84px; width: 46px; height: 46px; margin-left: -23px; transform-origin: 50% 0; animation: ldSwing 1.4s ease-in-out infinite; }
 @keyframes carePulse { 0% { transform: scale(.6); opacity: .9; } 100% { transform: scale(1.5); opacity: 0; } }
 @keyframes careCounter { from { transform: rotate(0deg); } to { transform: rotate(-360deg); } }
 @keyframes careGlow {
