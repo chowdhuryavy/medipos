@@ -3,7 +3,7 @@
 // a correction is a reversal, which is a new voucher with its own number.
 import { db, doc, collection, getDoc, getDocs, query, where, limit, orderBy, writeBatch, setDoc, runTransaction } from "./firebase.js";
 import { buildJournal, esc, money, todayISO, openModal, toast, icon, session, settings } from "./core.js";
-import { branding } from "./branding.js";
+import { branding, shopLabel } from "./branding.js";
 import { printHtml } from "./print.js";
 import { assertPeriodsOpen } from "./periods.js";
 
@@ -100,7 +100,7 @@ export async function showVoucher(jvNo) {
   const names = await accountNames();
   const accountName = (c) => names[c] || c;
   const html = voucherHtml(v, {
-    shop: settings.shopName || branding.shopName || branding.appName || "MediPOS",
+    shop: shopLabel(settings),
     address: settings.shopAddress || "", phone: settings.shopPhone || "", tax: settings.taxNumber || "",
     logo: branding.logoUrl || "", by: v.by || "", accountName,
   });
@@ -199,7 +199,7 @@ export function voucherHtml(v, { shop, address = "", phone = "", tax = "", logo 
       <div><b>Checked by</b><span></span></div>
       <div><b>Approved by</b><span></span></div>
     </div>
-    <footer class="jv-foot">${esc(shop || "MediPOS")} · Printed ${esc(printedAt)}</footer>
+    <footer class="jv-foot">${esc(shop || shopLabel())} · Printed ${esc(printedAt)}</footer>
   </div>
   <style>
     .jv{font-family:Arial,Helvetica,sans-serif;color:#1f2937;font-size:12px}

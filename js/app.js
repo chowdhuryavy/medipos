@@ -1,7 +1,7 @@
 import { effectivePages, onSubmit, onAction, withBusy, reloadKeepingPage, takeReturnPage } from "./core.js";
 import { initLang, getLang, setLang } from "./i18n.js";
 import { auth, db, onAuthStateChanged, signInWithEmailAndPassword, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider, doc, getDoc, setDoc, updateDoc, serverTimestamp } from "./firebase.js";
-import { loadBranding, branding, logoHtml } from "./branding.js";
+import { loadBranding, branding, logoHtml, shopLabel } from "./branding.js";
 import { passwordFields } from "./password-ui.js";
 import { post } from "./api.js";
 import { showSplash, showRouteLoader, hideRouteLoader } from "./splash.js";
@@ -422,7 +422,7 @@ function openAccountMenu(anchor) {
           ${icon("key")}<span><strong>Change password</strong><small>Confirm your current password, then choose a new one</small></span>
         </button>
         <button class="account-action danger" type="button" data-act="signout">
-          ${icon("logout")}<span><strong>Sign out</strong><small>Leave MediPOS on this device</small></span>
+          ${icon("logout")}<span><strong>Sign out</strong><small>Leave ${esc(shopLabel(settings))} on this device</small></span>
         </button>
       </div>
     </div>`, (body, close) => {
@@ -433,7 +433,7 @@ function openAccountMenu(anchor) {
       openAccountMenu();
     });
     body.querySelector('[data-act="signout"]').addEventListener("click", async () => {
-      if (!(await confirmBox("Sign out of MediPOS on this device?"))) return;
+      if (!(await confirmBox(`Sign out of ${shopLabel(settings)} on this device?`))) return;
       close();
       await signOut(auth);
     });
@@ -543,7 +543,7 @@ function buildShell() {
           <button class="menu-btn menu-style-${menuStyle}" id="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar">
             <span class="menu-grid" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
           </button>
-          <div class="topbar-title"><strong class="topbar-shop">${esc(settings.shopName || "MediPOS")}</strong><small id="page-title"></small></div>
+          <div class="topbar-title"><strong class="topbar-shop">${esc(shopLabel(settings))}</strong><small id="page-title"></small></div>
           <div class="grow"></div>
           <span class="clock" id="clock"></span>
           <button class="icon-btn bell-btn" id="bell-btn" type="button" aria-label="Notifications" title="Notifications">${icon("bell")}<span class="bell-count" id="bell-count" hidden></span></button>
@@ -677,7 +677,7 @@ function showStartupError(err) {
     <section class="splash" role="alert">
       <div class="splash-bg" aria-hidden="true"></div>
       <div class="splash-core">
-        <h1 class="splash-name">MediPOS could not start</h1>
+        <h1 class="splash-name">${esc(shopLabel(settings))} could not start</h1>
         <p class="splash-msg">${esc(err?.message || String(err))}</p>
         <button class="btn primary" type="button" id="retry-btn">Try again</button>
       </div>

@@ -123,12 +123,12 @@ export async function render(el) {
   const open = shifts.find((s) => s.status === "open") || null;
   const live = open ? { ...open, ...(await figures(open.openedAt)) } : null;
   if (live) live.expected = round2(num(live.openingCash) + live.cashIn - live.cashRefunds);
-  const canAct = canWrite("pos");
+  const canWriteShift = canWrite("pos");
   const byId = Object.fromEntries(shifts.map((x) => [x.id, x]));
 
   el.innerHTML = `
     <div class="shift-page">
-      ${open ? openCard(live, canAct) : openForm(canAct)}
+      ${open ? openCard(live, canWriteShift) : openForm(canWriteShift)}
       <section class="card">
         <header class="card-head"><h3>Recent shifts</h3></header>
         ${historyTable(shifts, canAct("pos", "delete"))}

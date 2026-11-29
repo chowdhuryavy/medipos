@@ -8,6 +8,7 @@ import {
   sendPasswordResetEmail, collection, doc, getDoc, getDocs, setDoc, updateDoc, addDoc, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteField,
 } from "../firebase.js";
 import { firebaseConfig } from "../config.js";
+import { shopLabel } from "../branding.js";
 import { nextExpenseCode, expenseCategories } from "../expense-categories.js";
 import { showRouteLoader, hideRouteLoader, LOADING_STYLES } from "../splash.js";
 import {
@@ -2150,7 +2151,7 @@ async function viewBranding(body) {
   onSubmit(form, async (e) => {
     e.preventDefault();
     const f = new FormData(form);
-    const appName = settings.shopName || "MediPOS";
+    const appName = shopLabel(settings);
     const brandColor = /^#[0-9a-f]{6}$/i.test(String(f.get("brandColor") || "")) ? String(f.get("brandColor")) : DEFAULT_BRAND_COLOR;
     try {
       await setDoc(doc(db, "branding", "public"), {

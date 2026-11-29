@@ -2,6 +2,7 @@
 // It uses the same Firebase sign-in as the app, reads the voucher with the same rules, and offers
 // Print, Save PDF and Excel. It changes nothing in the books.
 import { auth, db, onAuthStateChanged, doc, getDoc, getDocs, collection, query, where, limit, addDoc, serverTimestamp } from "./firebase.js";
+import { shopLabel } from "./branding.js";
 import { voucherHtml, isPastDay } from "./journal.js";
 import { toPdf, toXlsx, rasterLogo } from "./export-files.js";
 
@@ -58,7 +59,7 @@ async function loadState(user) {
   return { v: voucher, settings: general, branding: brand, accounts };
 }
 
-const shopName = () => state.settings.shopName || state.branding.shopName || "MediPOS";
+const shopName = () => state.settings.shopName || state.branding.shopName || state.branding.appName || shopLabel();
 const accountName = (code) => state.accounts[code] || code;
 
 function render() {
@@ -163,7 +164,7 @@ $("vch-xlsx").addEventListener("click", guarded(async () => saveExcel(), "Prepar
 
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
-    showMessage("Sign in to MediPOS in this browser, then reload this tab.");
+    showMessage(`Sign in to ${shopName()} in this browser, then reload this tab.`);
     return;
   }
   if (!JV_PATTERN.test(jv)) {

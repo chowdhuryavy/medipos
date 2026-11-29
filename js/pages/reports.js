@@ -5,7 +5,7 @@ import { pushToSheets } from "../sheets.js";
 import { printReport } from "../print.js";
 import { REPORTS, buildReportTables, toSections } from "../report-tables.js";
 import { toPdf, toXlsx, rasterLogo } from "../export-files.js";
-import { branding } from "../branding.js";
+import { branding, shopLabel } from "../branding.js";
 
 const GROUPS = [["day", "Day"], ["month", "Month"], ["year", "Year"]];
 // Only admins can read the Sheets secret (settings/integrations), so only they can send reports.
@@ -141,7 +141,7 @@ export async function render(el) {
 
   // File name: report, period, and the date it was made.
   const slug = (t) => String(t).replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "report";
-  const fileName = (base, ext) => `${slug(settings.shopName || "MediPOS")}_${slug(base)}_${range().from}_to_${range().to}_made_${todayISO()}.${ext}`;
+  const fileName = (base, ext) => `${slug(shopLabel(settings))}_${slug(base)}_${range().from}_to_${range().to}_made_${todayISO()}.${ext}`;
   const download = (name, bytes, type) => {
     const url = URL.createObjectURL(new Blob([bytes], { type }));
     const a = document.createElement("a");
@@ -150,9 +150,9 @@ export async function render(el) {
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   };
   const sectionsFor = (keys) => toSections(tables, keys).map((s) => ({ ...s, title: s.title }));
-  const shopTitle = () => `${settings.shopName || "MediPOS"}`;
+  const shopTitle = () => shopLabel(settings);
   const subtitle = () => `${range().from} to ${range().to} · Made ${new Date().toLocaleString([], { hourCycle: "h23" })}`;
-  const brand = () => ({ shop: settings.shopName || "MediPOS", color: branding.brandColor, subtitle: subtitle() });
+  const brand = () => ({ shop: shopLabel(settings), color: branding.brandColor, subtitle: subtitle() });
   const makePdf = async (keys, title) => toPdf({ title, subtitle: subtitle(), footer: `${shopTitle()} · MediPOS`, sections: sectionsFor(keys), brand: { ...brand(), logo: await rasterLogo(branding.logoUrl) } });
   const makeXlsx = (keys) => toXlsx(sectionsFor(keys), brand());
   const allKeys = () => REPORTS.map(([k]) => k);

@@ -1,5 +1,6 @@
 import { db, doc, getDoc } from "./firebase.js";
 import { esc } from "./core.js";
+import { APP_NAME } from "./config.js";
 
 // Public branding (app name, shop name, logo) readable before sign-in.
 // Last known name and logo on this device, so the loading screen is right even when the network is slow.
@@ -9,6 +10,10 @@ try {
   Object.assign(branding, JSON.parse(localStorage.getItem(CACHE_KEY) || "{}"));
 } catch {
   /* storage unavailable or corrupt: use defaults */
+}
+// The shop name the user saved in settings; the product name only when no shop name is set.
+export function shopLabel(settings = {}) {
+  return settings?.shopName || branding.shopName || branding.appName || APP_NAME;
 }
 // Show the cached shop name and logo on the tab straight away, before the network answers.
 if (branding.shopName) document.title = branding.shopName;

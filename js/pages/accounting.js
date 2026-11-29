@@ -1,7 +1,7 @@
 import { isPostable, ACCOUNT_STATUSES, statusLabel } from "../core.js";
 import { reserveJv, writeVoucher, reverseVoucher, numberExistingVouchers, voucherHtml, postWithVoucher, showVoucher, isPastDay } from "../journal.js";
 import { billInputHtml, readBillFrom, billRecord, viewBills } from "../bills.js";
-import { branding } from "../branding.js";
+import { branding, shopLabel } from "../branding.js";
 import { manageExpenseCategories, expenseCategories } from "../expense-categories.js";
 import { periodOf, closedDateCheck, assertPeriodsOpen, setOpenRange, openRange, openRangeText, isOpenMonth } from "../periods.js";
 import { onSubmit, onAction, downloadCSV, canAct, fieldError, kpiTone } from "../core.js";
@@ -375,7 +375,7 @@ async function deleteVoucher(v, reload) {
 function openVoucher(v, name, reload) {
   if (!v) return;
   const html = voucherHtml(v, {
-    shop: settings.shopName || "MediPOS", address: settings.shopAddress || "", phone: settings.shopPhone || "", logo: branding.logoUrl || "", tax: settings.taxNumber || "", by: session.name || "", accountName: name,
+    shop: shopLabel(settings), address: settings.shopAddress || "", phone: settings.shopPhone || "", logo: branding.logoUrl || "", tax: settings.taxNumber || "", by: session.name || "", accountName: name,
   });
   openModal(v.jvNo ? `Voucher ${v.jvNo}` : "Voucher", `<div class="jv-view">${html}</div>
     <div class="form-actions"><button class="btn ghost" data-cancel>Close</button><button class="btn primary" id="jv-print">${icon("print")}<span>Print</span></button></div>`,
