@@ -9,6 +9,20 @@ const versionOf = (text) => {
   return (s.match(/\((\d+\.\d+\.\d+)\)/) || s.match(/version\s+(\d+\.\d+\.\d+)/i) || [])[1] || "";
 };
 
+// Version numbers saved at deploy time (releases/{commit}), keyed by commit. Empty if they cannot be read.
+async function recordedVersions(shas) {
+  const unique = [...new Set(shas.filter(Boolean))];
+  if (!unique.length) return {};
+  try {
+    const db = adminDb();
+    const snaps = await db.getAll(...unique.map((sha) => db.collection("releases").doc(sha)));
+    return Object.fromEntries(snaps.filter((s) => s.exists && s.data().version).map((s) => [s.id, s.data().version]));
+  } catch (err) {
+    console.warn("Release versions unavailable:", err.message);
+    return {};
+  }
+}
+
 // Recent production releases, newest first, one row per version.
 // One page of releases, newest first. before is the cursor from the previous page (a time in milliseconds), or empty for the newest.
 export async function listReleases({ before = null } = {}) {
@@ -16,12 +30,13 @@ export async function listReleases({ before = null } = {}) {
   const params = { projectId, target: "production", limit: "15" };
   if (before) params.until = String(before);
   const data = await vercelRequest(`/v6/deployments?${new URLSearchParams(params)}`);
+  const recorded = await recordedVersions((data.deployments || []).map((d) => d.meta?.githubCommitSha));
   const seen = new Set();
   const deployments = (data.deployments || [])
     .filter((d) => d.state === "READY" || d.readyState === "READY")
     .map((d) => {
       const message = String(d.meta?.githubCommitMessage || "");
-      return { id: d.uid, created: d.created || d.createdAt || 0, version: versionOf(message), commit: message.split("\n")[0].slice(0, 120) };
+      return { id: d.uid, created: d.created || d.createdAt || 0, version: recorded[d.meta?.githubCommitSha] || versionOf(message), commit: message.split("\n")[0].slice(0, 120) };
     })
     .filter((d) => { const key = d.version || d.id; if (seen.has(key)) return false; seen.add(key); return true; });
   return { deployments, next: data.pagination?.next || null };
