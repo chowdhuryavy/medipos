@@ -2155,6 +2155,20 @@ html[data-lang="bn"] body { line-height: 1.6; }
   .login-side svg { height: min(40vh, 420px); width: auto; max-width: 100%; }
 }
 
+/* Sign-in side panel: the customer walks in through the shop door on a loop, with a swinging step. */
+.lg-walker { animation: lsWalk 7s ease-in-out infinite; }
+.lg-bob { animation: lsBob .5s ease-in-out infinite alternate; }
+.lg-leg-a, .lg-leg-b { transform-box: fill-box; transform-origin: 50% 0; animation: lsLeg .5s ease-in-out infinite alternate; }
+.lg-leg-b { animation-direction: alternate-reverse; }
+@keyframes lsWalk {
+  0% { transform: translateX(0); opacity: 0; }
+  8% { opacity: 1; }
+  72% { transform: translateX(-150px); opacity: 1; }
+  88%, 100% { transform: translateX(-165px); opacity: 0; }
+}
+@keyframes lsLeg { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+@keyframes lsBob { from { transform: translateY(0); } to { transform: translateY(-2px); } }
+
 /* Desktop sign-in on laptop-height screens (under 960px tall): no enlarging zoom and tighter spacing,
    so the whole card and its footer fit without scrolling. Taller screens keep the larger size above. */
 @media (min-width: 901px) and (max-height: 960px) {
@@ -2813,4 +2827,4 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 .login-card { --ac-by: #0f766e; --ac-ver-fg: #0f172a; --ac-ver-bg: #e6fffa; --ac-ver-bd: #99f6e4; }
 .login-card .app-credit { --ac-by: #0f766e; }
 /* The card is a little darker than white so it sits better on the teal background. */
-.login-card, .login-screen.has-side .login-card { background: #e6f0ee; }
+.login-card, .login-screen.has-side .login-card { background: #d4e9e4; }

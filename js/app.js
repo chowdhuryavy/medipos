@@ -103,42 +103,67 @@ function friendlyError(err) {
 }
 
 // Desktop side picture on the sign-in screen. Inline SVG, so no image file and no change to the Content-Security-Policy.
-const LOGIN_SIDE = `
+/* The left panel of the desktop sign-in: a medicine shop with the shop's name and logo on its sign, and a customer walking in. */
+function loginSide() {
+  const shop = branding.shopName || branding.appName || APP_NAME;
+  const label = shop.length > 20 ? `${shop.slice(0, 19)}…` : shop;
+  const nameSize = label.length > 16 ? 15 : 18;
+  const logo = branding.logoUrl
+    ? `<image href="${esc(branding.logoUrl)}" x="124" y="88" width="44" height="44" preserveAspectRatio="xMidYMid meet"/>`
+    : `<path d="M-12 -28 H12 V-12 H28 V12 H12 V28 H-12 V12 H-28 V-12 H-12 Z" transform="translate(146 110) scale(.42)" fill="#0f766e"/>`;
+  return `
   <aside class="login-side" aria-hidden="true">
     <svg viewBox="0 0 480 400" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <pattern id="lsAwning" width="36" height="40" patternUnits="userSpaceOnUse"><rect width="18" height="40" fill="#0f766e"/><rect x="18" width="18" height="40" fill="#f0fdfa"/></pattern>
+      </defs>
       <rect x="20" y="20" width="440" height="360" rx="36" fill="#ffffff" fill-opacity=".14" stroke="#ffffff" stroke-opacity=".3"/>
-      <circle cx="404" cy="92" r="11" fill="#f59e0b"><animate attributeName="r" values="11;15;11" dur="2.2s" repeatCount="indefinite"/></circle>
-      <circle cx="72" cy="112" r="7" fill="#a7f3d0"><animate attributeName="opacity" values="1;.25;1" dur="1.8s" repeatCount="indefinite"/></circle>
-      <circle cx="444" cy="172" r="6" fill="#5eead4"><animate attributeName="opacity" values=".3;1;.3" dur="2.6s" repeatCount="indefinite"/></circle>
-      <g transform="translate(240 118)"><animateTransform attributeName="transform" type="translate" additive="sum" values="0 0;0 -12;0 0" dur="3.2s" begin="0s" repeatCount="indefinite"/>
-        <path d="M0 -70 L56 -50 V0 C56 40 28 64 0 76 C-28 64 -56 40 -56 0 V-50 Z" fill="#ffffff"/>
-        <path d="M-12 -28 H12 V-12 H28 V12 H12 V28 H-12 V12 H-28 V-12 H-12 Z" fill="#0f766e"/>
+      <circle cx="412" cy="64" r="13" fill="#fbbf24"><animate attributeName="r" values="13;16;13" dur="2.6s" repeatCount="indefinite"/></circle>
+      <circle cx="70" cy="96" r="6" fill="#a7f3d0"><animate attributeName="opacity" values="1;.25;1" dur="1.8s" repeatCount="indefinite"/></circle>
+
+      <ellipse cx="240" cy="354" rx="208" ry="9" fill="#042f2e" fill-opacity=".35"/>
+      <rect x="70" y="150" width="340" height="202" rx="6" fill="#f8fafc"/>
+      <rect x="62" y="140" width="356" height="14" rx="4" fill="#0b4f4a"/>
+
+      <rect x="112" y="78" width="256" height="64" rx="16" fill="#0b4f4a"/>
+      <circle cx="146" cy="110" r="26" fill="#ffffff"/>
+      ${logo}
+      <text x="190" y="107" fill="#ffffff" font-size="${nameSize}" font-weight="700" font-family="inherit">${esc(label)}</text>
+      <text x="190" y="125" fill="#99f6e4" font-size="10" font-weight="700" letter-spacing="2.4" font-family="inherit">PHARMACY</text>
+
+      <rect x="60" y="150" width="360" height="40" fill="url(#lsAwning)"/>
+      ${Array.from({ length: 10 }, (_, i) => `<circle cx="${78 + i * 36}" cy="190" r="18" fill="${i % 2 ? "#f0fdfa" : "#0f766e"}"/>`).join("")}
+
+      <rect x="88" y="214" width="112" height="86" rx="6" fill="#cdeee8" stroke="#0f766e" stroke-width="3"/>
+      <rect x="280" y="214" width="112" height="86" rx="6" fill="#cdeee8" stroke="#0f766e" stroke-width="3"/>
+      <path d="M88 252 H200 M88 282 H200 M280 252 H392 M280 282 H392" stroke="#0f766e" stroke-width="2" stroke-opacity=".45"/>
+      <rect x="100" y="228" width="12" height="24" rx="3" fill="#5eead4"/><rect x="120" y="232" width="14" height="20" rx="3" fill="#f59e0b"/><rect x="142" y="224" width="12" height="28" rx="3" fill="#ffffff"/><rect x="164" y="236" width="14" height="16" rx="3" fill="#0f766e"/>
+      <rect x="292" y="228" width="14" height="24" rx="3" fill="#ffffff"/><rect x="314" y="236" width="12" height="16" rx="3" fill="#5eead4"/><rect x="334" y="226" width="14" height="26" rx="3" fill="#f59e0b"/><rect x="356" y="232" width="12" height="20" rx="3" fill="#0f766e"/>
+
+      <rect x="214" y="214" width="52" height="138" rx="4" fill="#0f766e"/>
+      <rect x="222" y="226" width="36" height="46" rx="3" fill="#bfe9e3" fill-opacity=".9"/>
+      <rect x="226" y="232" width="28" height="12" rx="3" fill="#16a34a"/>
+      <text x="240" y="241" fill="#ffffff" font-size="8" font-weight="700" text-anchor="middle" font-family="inherit">OPEN</text>
+      <circle cx="258" cy="296" r="2.5" fill="#fbbf24"/>
+
+      <rect x="92" y="322" width="26" height="30" rx="4" fill="#fb923c"/><circle cx="105" cy="314" r="12" fill="#10b981"/><circle cx="98" cy="306" r="8" fill="#34d399"/>
+      <rect x="362" y="322" width="26" height="30" rx="4" fill="#fb923c"/><circle cx="375" cy="314" r="12" fill="#10b981"/><circle cx="382" cy="306" r="8" fill="#34d399"/>
+
+      <g class="lg-walker">
+        <g transform="translate(446 352)">
+          <g class="lg-bob">
+            <rect class="lg-leg-a" x="-9" y="-46" width="7" height="46" rx="3" fill="#334155"/>
+            <rect class="lg-leg-b" x="2" y="-46" width="7" height="46" rx="3" fill="#1e293b"/>
+            <rect x="-14" y="-98" width="28" height="56" rx="10" fill="#3b82f6"/>
+            <rect x="8" y="-80" width="16" height="22" rx="3" fill="#fbbf24"/>
+            <path d="M12 -80 Q16 -92 20 -80" fill="none" stroke="#b45309" stroke-width="2"/>
+            <circle cx="0" cy="-114" r="14" fill="#f2c9a0"/>
+            <path d="M-14 -116 Q-14 -132 0 -131 Q14 -132 14 -116 Q8 -124 0 -124 Q-8 -124 -14 -116 Z" fill="#1f2937"/>
+          </g>
+        </g>
       </g>
-      <rect x="60" y="290" width="360" height="12" rx="6" fill="#ffffff" fill-opacity=".4"/>
-      <g>
-        <animateTransform attributeName="transform" type="translate" additive="sum" values="0 0;0 -5;0 0" dur="2.4s" repeatCount="indefinite"/>
-        <path d="M332 290 L336 212 Q340 196 356 192 L372 202 L388 192 Q404 196 408 212 L412 290 Z" fill="#ffffff"/>
-        <path d="M372 202 L366 224 L372 290 L378 224 Z" fill="#14b8a6"/>
-        <path d="M355 198 Q355 226 372 226 Q389 226 389 198" fill="none" stroke="#334155" stroke-width="3"/>
-        <rect x="398" y="226" width="4" height="14" fill="#ef4444"/><rect x="395" y="229" width="10" height="4" fill="#ef4444"/>
-        <circle cx="372" cy="168" r="20" fill="#fde4cf"/>
-        <path d="M352 164 Q354 146 372 146 Q390 146 392 164 Q384 156 372 156 Q360 156 352 164 Z" fill="#1f2937"/>
-        <circle cx="365" cy="170" r="2.2" fill="#1f2937"/><circle cx="379" cy="170" r="2.2" fill="#1f2937"/>
-        <path d="M365 178 Q372 183 379 178" fill="none" stroke="#1f2937" stroke-width="2" stroke-linecap="round"/>
-      </g>
-      
-      <rect x="90" y="222" width="54" height="68" rx="10" fill="#f8fafc"><animateTransform attributeName="transform" type="translate" additive="sum" values="0 0;0 -8;0 0" dur="2.6s" begin="0s" repeatCount="indefinite"/></rect>
-      <rect x="90" y="202" width="54" height="24" rx="6" fill="#f59e0b"><animateTransform attributeName="transform" type="translate" additive="sum" values="0 0;0 -8;0 0" dur="2.6s" begin="0s" repeatCount="indefinite"/></rect>
-      <rect x="100" y="242" width="34" height="22" rx="4" fill="#5eead4"><animateTransform attributeName="transform" type="translate" additive="sum" values="0 0;0 -8;0 0" dur="2.6s" begin="0s" repeatCount="indefinite"/></rect>
-      <rect x="160" y="192" width="60" height="98" rx="12" fill="#f8fafc"><animateTransform attributeName="transform" type="translate" additive="sum" values="0 0;0 -8;0 0" dur="2.6s" begin="0.4s" repeatCount="indefinite"/></rect>
-      <rect x="160" y="170" width="60" height="28" rx="8" fill="#0f766e"><animateTransform attributeName="transform" type="translate" additive="sum" values="0 0;0 -8;0 0" dur="2.6s" begin="0.4s" repeatCount="indefinite"/></rect>
-      <rect x="172" y="236" width="36" height="28" rx="6" fill="#a7f3d0"><animateTransform attributeName="transform" type="translate" additive="sum" values="0 0;0 -8;0 0" dur="2.6s" begin="0.4s" repeatCount="indefinite"/></rect>
-      <rect x="240" y="236" width="48" height="52" rx="10" fill="#f8fafc"><animateTransform attributeName="transform" type="translate" additive="sum" values="0 0;0 -8;0 0" dur="2.6s" begin="0.8s" repeatCount="indefinite"/></rect>
-      <rect x="240" y="218" width="48" height="22" rx="6" fill="#f59e0b"><animateTransform attributeName="transform" type="translate" additive="sum" values="0 0;0 -8;0 0" dur="2.6s" begin="0.8s" repeatCount="indefinite"/></rect>
-      <g transform="translate(330 186) rotate(-30)"><animateTransform attributeName="transform" type="rotate" additive="sum" values="0;35;0" dur="2.4s" repeatCount="indefinite"/>
-        <rect x="-34" y="-14" width="68" height="28" rx="14" fill="#5eead4"/>
-        <path d="M0 -14 H20 A14 14 0 0 1 20 14 H0 Z" fill="#f8fafc"/>
-      </g>
+
+      <rect x="30" y="352" width="420" height="12" rx="4" fill="#ffffff" fill-opacity=".45"/>
     </svg>
     <p class="login-eyebrow">Pharmacy point of sale</p>
     <h2>Sell, stock and accounts in one place.</h2>
@@ -146,13 +171,14 @@ const LOGIN_SIDE = `
     <ul class="login-chips"><li>Sales</li><li>Stock</li><li>Accounts</li><li>Reports</li></ul>
     <div class="login-status"><span class="status-dot"></span>Secure staff sign-in</div>
   </aside>`;
+}
 
 function showLogin(message = "", tone = "error") {
   setState("login");
   root.innerHTML = `
     <section class="login-screen has-side">
       <div class="login-art" aria-hidden="true"><span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span></div>
-      ${LOGIN_SIDE}
+      ${loginSide()}
       <div class="login-card">
         ${logoHtml(icon("pos"))}
         <h1>${esc(branding.appName || APP_NAME)}</h1>
