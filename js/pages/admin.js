@@ -1,4 +1,4 @@
-import { onSubmit, onAction, onDelegated, withBusy, APP_FONTS, reloadKeepingPage } from "../core.js";
+import { onSubmit, onAction, onDelegated, withBusy, APP_FONTS, reloadKeepingPage, fieldError } from "../core.js";
 import { PAPER_OPTIONS } from "../print.js";
 import { VERSION } from "../version.js";
 import { waitForLiveVersion } from "../updates.js";
@@ -623,8 +623,8 @@ async function viewDiscounts(body) {
       const name = String(f.get("name") || "").trim();
       const mode = f.get("mode") === "amt" ? "amt" : "pct";
       const value = Math.round((Number(f.get("value")) || 0) * 100) / 100;
-      if (!name) return toast("Name the discount", "error");
-      if (!(value > 0)) return toast("Enter a value above 0", "error");
+      if (!name) return fieldError(e.target, "name", "Name the discount");
+      if (!(value > 0)) return fieldError(e.target, "value", "Enter a value above 0");
       if (mode === "pct" && value > 100) return toast("A percentage cannot be above 100", "error");
       const scope = f.get("scope") === "item" ? "item" : "bill";
       const data = { name, scope, mode, value, active: f.get("active") === "on", updatedAt: serverTimestamp() };
@@ -657,7 +657,7 @@ function openMany(body, existing) {
       const scope = f.get("scope") === "bill" ? "bill" : "item";
       const active = f.get("active") === "on";
       const nums = [...new Set(String(f.get("pcts") || "").split(/[,\s]+/).filter(Boolean).map(Number))];
-      if (!nums.length || nums.some((n) => !(n > 0 && n <= 100))) return toast("Enter percentages between 0 and 100, separated by commas", "error");
+      if (!nums.length || nums.some((n) => !(n > 0 && n <= 100))) return fieldError(e.target, "pcts", "Enter percentages between 0 and 100, separated by commas");
       const taken = new Set(existing.filter((d) => d.mode === "pct" && d.scope === scope).map((d) => Number(d.value)));
       const fresh = nums.filter((n) => !taken.has(n));
       if (!fresh.length) return toast("Those percentages already exist for this scope", "info");

@@ -2,7 +2,7 @@
 // Each tab has a date filter (from / to) and a search box. The lists are kept in memory, so a tab shows at once and refreshes in the background.
 // Rows can be ticked one by one, or all shown rows at once with the top box, and then voided or deleted together.
 import { db, collection, doc, getDocs, addDoc, deleteDoc, query, orderBy, limit, serverTimestamp, runTransaction, increment } from "../firebase.js";
-import { esc, icon, toast, openModal, money, fmtDateTime, calcTotals, round2, audit, session, confirmBox, settings, buildJournal, todayISO, onSubmit, canAct } from "../core.js";
+import { esc, icon, toast, openModal, money, fmtDateTime, calcTotals, round2, audit, session, confirmBox, settings, buildJournal, todayISO, onSubmit, canAct, fieldError } from "../core.js";
 import { reserveJv, writeVoucher } from "../journal.js";
 import { unitsOf } from "../packs.js";
 import { choosePrint, saleForPrint } from "../print.js";
@@ -333,7 +333,7 @@ function askReason(title, onOk) {
     mb.querySelector("[data-cancel]").addEventListener("click", close);
     onSubmit(mb.querySelector("#rs-form"), async (e) => {
       const reason = String(new FormData(e.target).get("reason") || "").trim();
-      if (reason.length < 3) return toast("Write the reason (at least 3 letters).", "error");
+      if (reason.length < 3) return fieldError(e.target, "reason", "Write the reason (at least 3 letters).");
       await onOk(reason);
       close();
     });

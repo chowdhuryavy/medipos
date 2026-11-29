@@ -1,6 +1,6 @@
 // Supplier bills on credit: due dates, status, and paying a supplier against its oldest bills first.
 import { db, collection, doc, getDocs, query, where, runTransaction, serverTimestamp } from "./firebase.js";
-import { settings, money, esc, round2, toast, openModal, onSubmit, audit, buildJournal, ACCOUNTS, todayISO } from "./core.js";
+import { settings, money, esc, round2, toast, openModal, onSubmit, fieldError, audit, buildJournal, ACCOUNTS, todayISO } from "./core.js";
 import { reserveJv, writeVoucher, postWithVoucher } from "./journal.js";
 
 const DAY = 86400000;
@@ -123,7 +123,7 @@ export async function openPaySupplier(supplier, reload) {
       e.preventDefault();
       const fd = new FormData(e.target);
       const amount = round2(Number(fd.get("amount")) || 0);
-      if (!(amount > 0)) return toast("Enter an amount above 0", "error");
+      if (!(amount > 0)) return fieldError(e.target, "amount", "Enter an amount above 0");
       try {
         const { cleared } = await postWithVoucher(() => settleSupplier({ supplierId: supplier.id, name: supplier.name, amount, cashAccount: String(fd.get("method")) }), (r) => r.jvNo);
         toast(cleared.length ? `Paid. Updated ${cleared.join(", ")}` : "Payment recorded", "success");

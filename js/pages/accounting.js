@@ -4,7 +4,7 @@ import { billInputHtml, readBillFrom, billRecord, viewBills } from "../bills.js"
 import { branding } from "../branding.js";
 import { manageExpenseCategories, expenseCategories } from "../expense-categories.js";
 import { periodOf, closedDateCheck, assertPeriodsOpen, setOpenRange, openRange, openRangeText, isOpenMonth } from "../periods.js";
-import { onSubmit, onAction, downloadCSV, canAct } from "../core.js";
+import { onSubmit, onAction, downloadCSV, canAct, fieldError } from "../core.js";
 import { printHtml } from "../print.js";
 import { SERVICE_TYPES, serviceProviders, floatKey } from "../services.js";
 import { db, collection, doc, getDoc, getDocs, query, where, orderBy, limit, addDoc, setDoc, updateDoc, deleteDoc, runTransaction, serverTimestamp } from "../firebase.js";
@@ -208,7 +208,7 @@ function openFloatTopUp(accounts, reload) {
       const amount = round2(Number(f.get("amount")) || 0);
       const provider = String(f.get("provider"));
       const method = String(f.get("method"));
-      if (!(amount > 0)) return toast("Enter an amount above 0", "error");
+      if (!(amount > 0)) return fieldError(e.target, "amount", "Enter an amount above 0");
       const type = String(f.get("kind")) === "operator" ? "recharge" : "cashin";
       const key = floatKey(type, provider);
       try {
@@ -830,7 +830,7 @@ function openExpenseForm(expenseAccounts, accounts, reload) {
       const accName = accounts.find((a) => a.code === account)?.name || account;
       const category = expenseCategories(expenseAccounts).find((c) => c.account === account)?.name || accName;
       const paidFromName = payMethods.find((m) => m.account === method)?.label || method;
-      if (!(amount > 0)) return toast("Enter an amount above 0", "error");
+      if (!(amount > 0)) return fieldError(e.target, "amount", "Enter an amount above 0");
       try {
         const expRef = doc(collection(db, "expenses"));
         const jvNo = await postWithVoucher(async () => {

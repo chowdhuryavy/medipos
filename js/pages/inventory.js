@@ -1,5 +1,5 @@
 import { reserveJv, writeVoucher, postWithVoucher } from "../journal.js";
-import { onSubmit, onAction, onDelegated } from "../core.js";
+import { onSubmit, onAction, onDelegated, fieldError } from "../core.js";
 import { db, collection, doc, getDocs, query, where, addDoc, updateDoc, deleteDoc, runTransaction, serverTimestamp, writeBatch } from "../firebase.js";
 import {
   settings, money, esc, icon, toast, openModal, confirmBox, alertBox, todayISO, daysFromNowISO,
@@ -333,12 +333,12 @@ export function openProduct(p, reload) {
       e.preventDefault();
       const fd = new FormData(form);
       const name = String(fd.get("name") || "").trim();
-      if (!name) return toast("Product name is required", "error");
+      if (!name) return fieldError(form, "name", "Product name is required");
 
       const salePrice = round2(Number(fd.get("salePrice")) || 0);
       const minRaw = String(fd.get("minPrice") || "").trim();
       const minPrice = minRaw === "" ? salePrice : round2(Number(minRaw) || 0);
-      if (minPrice > salePrice) return toast("The lowest price cannot be more than the sale price", "error");
+      if (minPrice > salePrice) return fieldError(form, "minPrice", "The lowest price cannot be more than the sale price");
 
       const packs = [...form.querySelectorAll(".pack-row")].map((row) => {
         const v = (k) => row.querySelector(`[data-pk="${k}"]`).value.trim();
@@ -474,13 +474,13 @@ function openStock({ products, batches, preId, reload }) {
       const p = products.find((x) => x.id === productId);
       const u = unitByKey(p, fd.get("unit"));
       const qty = parseInt(fd.get("qty"), 10);
-      if (!(qty > 0)) return toast("Quantity must be at least 1", "error");
+      if (!(qty > 0)) return fieldError(form, "qty", "Quantity must be at least 1");
       const pieces = toPieces(u, qty);
       try {
         let jvNo = null;
         if (mode === "in") {
           const expiry = String(fd.get("expiry") || "");
-          if (!expiry) return toast("An expiry date is required", "error");
+          if (!expiry) return fieldError(form, "expiry", "An expiry date is required");
           const costPerPiece = round4((Number(fd.get("cost")) || 0) / u.size);
           jvNo = await postWithVoucher(() => receiveStock({ productId, pieces, cost: costPerPiece, expiry, batchNo: String(fd.get("batchNo") || "") }));
         } else {

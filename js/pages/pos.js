@@ -2,7 +2,7 @@ import { reserveJv, writeVoucher, postWithVoucher } from "../journal.js";
 import { db, collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, query, where, orderBy, limit, runTransaction, serverTimestamp, increment } from "../firebase.js";
 import { post } from "../api.js";
 import { billTab } from "./bills.js";
-import { onAction, onSubmit, isPostable } from "../core.js";
+import { onAction, onSubmit, isPostable, fieldError } from "../core.js";
 import { printReceipt, choosePrint } from "../print.js";
 import {
   session, settings, paymentMethod, money, esc, icon, toast, openModal, alertBox, todayISO, calcTotals,
@@ -701,7 +701,7 @@ export async function render(el) {
       mb.querySelector("[data-cancel]").addEventListener("click", close);
       onSubmit(mb.querySelector("#rs-form"), async (e) => {
         const reason = String(new FormData(e.target).get("reason") || "").trim();
-        if (reason.length < 3) return toast("Write the reason (at least 3 letters).", "error");
+        if (reason.length < 3) return fieldError(e.target, "reason", "Write the reason (at least 3 letters).");
         await onOk(reason);
         close();
       });

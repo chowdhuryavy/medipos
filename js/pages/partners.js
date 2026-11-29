@@ -1,6 +1,6 @@
 import { openPaySupplier } from "../payables.js";
 import { reserveJv, writeVoucher, postWithVoucher } from "../journal.js";
-import { onSubmit, onAction, onDelegated } from "../core.js";
+import { onSubmit, onAction, onDelegated, fieldError } from "../core.js";
 import { db, collection, doc, getDocs, addDoc, updateDoc, deleteDoc, runTransaction, serverTimestamp } from "../firebase.js";
 import { settings, money, esc, icon, toast, openModal, confirmBox, round2, buildJournal, audit, ACCOUNTS, can, canAct, session } from "../core.js";
 
@@ -106,7 +106,7 @@ function openForm(type, p, reload) {
         address: String(fd.get("address") || "").trim(),
         updatedAt: serverTimestamp(),
       };
-      if (!data.name) return toast("Name is required", "error");
+      if (!data.name) return fieldError(e.target, "name", "Name is required");
       if (isCustomer) data.creditLimit = Number(fd.get("creditLimit")) || 0;
       else {
         data.terms = String(fd.get("terms") || "").trim();
@@ -149,7 +149,7 @@ function openSettle(type, p, reload) {
       const fd = new FormData(e.target);
       const amount = round2(Number(fd.get("amount")) || 0);
       const cashAccount = String(fd.get("method"));
-      if (!(amount > 0)) return toast("Enter an amount above 0", "error");
+      if (!(amount > 0)) return fieldError(e.target, "amount", "Enter an amount above 0");
       try {
         await postWithVoucher(() => settle({ type, id: p.id, name: p.name, amount, cashAccount }));
         toast("Recorded", "success");

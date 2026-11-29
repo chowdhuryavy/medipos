@@ -344,6 +344,29 @@ export function toast(message, type = "info") {
   setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 300); }, 3200);
 }
 
+/** Shows a message under the named field of a form, focuses the field and clears the message when the field changes. */
+export function fieldError(form, name, message) {
+  const input = form.querySelector(`[name="${name}"]`);
+  if (!input) return toast(message, "error");
+  const label = input.closest("label") || input.parentElement;
+  label.querySelectorAll(".field-err").forEach((n) => n.remove());
+  const p = document.createElement("p");
+  p.className = "field-err";
+  p.setAttribute("role", "alert");
+  p.innerHTML = `${icon("alert")}<span>${esc(message)}</span>`;
+  label.appendChild(p);
+  input.setAttribute("aria-invalid", "true");
+  input.focus();
+  const clear = () => {
+    p.remove();
+    input.removeAttribute("aria-invalid");
+    input.removeEventListener("input", clear);
+    input.removeEventListener("change", clear);
+  };
+  input.addEventListener("input", clear);
+  input.addEventListener("change", clear);
+}
+
 /** The icon shown in a modal's header, from its title. */
 export function modalIcon(title = "") {
   const t = String(title).toLowerCase();
