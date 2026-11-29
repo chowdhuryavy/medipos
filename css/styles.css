@@ -2145,7 +2145,9 @@ html[data-lang="bn"] body { line-height: 1.6; }
 /* Desktop sign-in, larger again: the card (modal) and the illustration box on the left. */
 @media (min-width: 901px) {
   .login-screen.has-side .login-card { zoom: 1.22; }
-  .login-side { zoom: 1.3; }
+  /* The side panel is sized by the screen height (see the block below), not by zoom, so it never runs past the window. */
+  .login-side { zoom: 1; }
+  .login-side svg { height: min(40vh, 420px); width: auto; max-width: 100%; }
 }
 
 /* Desktop sign-in on laptop-height screens (under 960px tall): no enlarging zoom and tighter spacing,
@@ -2156,7 +2158,9 @@ html[data-lang="bn"] body { line-height: 1.6; }
   .login-screen.has-side .login-card h1 { font-size: 26px; }
   .login-screen.has-side .login-form { gap: 10px; }
   .login-screen.has-side .login-card .btn.xl { min-height: 48px; }
-  .login-side { zoom: 1; }
+  .login-side { zoom: 1; gap: 10px; }
+  .login-side svg { height: min(30vh, 300px); }
+  .login-side h2 { font-size: 26px; }
 }
 
 /* Desktop dialogs (password reset, forms, confirmations): about 15% larger. The small account panel is left as it is. */
@@ -2732,14 +2736,14 @@ html[data-theme="dark"] .rc-preview { background: #1e293b; }
 /* Version history: load more older releases */
 .vs-more { display: flex; justify-content: center; padding-top: 12px; }
 
-/* Dashboard tiles, desktop: icon on top, label and value below (the earlier dashboard layout) */
+/* Dashboard tiles, desktop: the icon and the bold label sit side by side on the top row, and the value is centred below them. */
 @media (min-width: 901px) {
   .kpi-grid, .kpi-grid.five { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
-  .kpi { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 20px; min-height: 150px; }
+  .kpi { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; row-gap: 12px; padding: 18px 20px; min-height: 0; }
   .kpi .kpi-ico { width: 46px; height: 46px; border-radius: 14px; }
-  .kpi > div:last-child { display: grid; gap: 6px; min-width: 0; }
-  .kpi small { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .1px; }
-  .kpi strong { font-size: clamp(22px, 2vw, 26px); line-height: 1.15; white-space: nowrap; }
+  .kpi > div:last-child { display: contents; }
+  .kpi small { grid-column: 2; font-size: 13px; font-weight: 700; color: var(--muted); letter-spacing: .1px; line-height: 1.3; min-width: 0; }
+  .kpi strong { grid-column: 1 / -1; justify-self: center; text-align: center; font-size: clamp(22px, 2vw, 26px); line-height: 1.15; white-space: nowrap; }
 }
 
 /* Bills: tick boxes, select-all and the bulk action bar */
