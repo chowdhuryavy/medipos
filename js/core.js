@@ -266,6 +266,18 @@ export function money(n) {
   return fmtCache.format(value);
 }
 export const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+/** The colour tone of a KPI tile, worked out from its label so tiles with the same meaning match on every page. */
+export function kpiTone(label = "") {
+  const t = String(label).toLowerCase();
+  if (/overdue|owe suppliers/.test(t)) return "alert";
+  if (/low-stock|low stock|expir/.test(t)) return "stock";
+  if (/expense/.test(t)) return "expense";
+  if (/on order/.test(t)) return "brand";
+  if (/sold|sales|bills? today|average bill|stock value|today.s revenue/.test(t)) return "sales";
+  if (/cash|bank|wallet|revenue|profit|customers owe|owe you|money|gross/.test(t)) return "money";
+  return "brand";
+}
+
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const todayISO = () => new Date().toLocaleDateString("en-CA");
 export const daysAgoISO = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString("en-CA"); };

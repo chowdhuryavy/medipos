@@ -4,7 +4,7 @@ import { billInputHtml, readBillFrom, billRecord, viewBills } from "../bills.js"
 import { branding } from "../branding.js";
 import { manageExpenseCategories, expenseCategories } from "../expense-categories.js";
 import { periodOf, closedDateCheck, assertPeriodsOpen, setOpenRange, openRange, openRangeText, isOpenMonth } from "../periods.js";
-import { onSubmit, onAction, downloadCSV, canAct, fieldError } from "../core.js";
+import { onSubmit, onAction, downloadCSV, canAct, fieldError, kpiTone } from "../core.js";
 import { printHtml } from "../print.js";
 import { SERVICE_TYPES, serviceProviders, floatKey } from "../services.js";
 import { db, collection, doc, getDoc, getDocs, query, where, orderBy, limit, addDoc, setDoc, updateDoc, deleteDoc, runTransaction, serverTimestamp } from "../firebase.js";
@@ -110,7 +110,7 @@ async function viewOverview(body, go) {
   const floatOk = Math.abs(floatTotal - ledgerFloat) < 0.01;
 
   const kpi = (ico, label, value, tone = "") => `
-    <article class="card kpi hover-lift ${tone}"><div class="kpi-ico">${icon(ico)}</div><div><small>${esc(label)}</small><strong>${esc(value)}</strong></div></article>`;
+    <article class="card kpi hover-lift kpi-tone-${kpiTone(label)} ${tone}"><div class="kpi-ico">${icon(ico)}</div><div><small>${esc(label)}</small><strong>${esc(value)}</strong></div></article>`;
 
   body.innerHTML = `
     <section class="card">

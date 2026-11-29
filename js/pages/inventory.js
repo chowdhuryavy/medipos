@@ -1,5 +1,5 @@
 import { reserveJv, writeVoucher, postWithVoucher } from "../journal.js";
-import { onSubmit, onAction, onDelegated, fieldError } from "../core.js";
+import { onSubmit, onAction, onDelegated, fieldError, kpiTone } from "../core.js";
 import { db, collection, doc, getDocs, query, where, addDoc, updateDoc, deleteDoc, runTransaction, serverTimestamp, writeBatch } from "../firebase.js";
 import {
   settings, money, esc, icon, toast, openModal, confirmBox, alertBox, todayISO, daysFromNowISO,
@@ -60,7 +60,7 @@ export async function render(el) {
     ${invTab === "order" ? orderCardHtml(products) : `
     <section class="kpi-grid five">
       ${kpis.map(([label, value, ic], i) => `
-        <article class="card kpi hover-lift" style="--d:${i * 60}ms">
+        <article class="card kpi hover-lift kpi-tone-${kpiTone(label)}" style="--d:${i * 60}ms">
           <div class="kpi-ico">${icon(ic)}</div>
           <div><small>${esc(label)}</small><strong>${value}</strong></div>
         </article>`).join("")}

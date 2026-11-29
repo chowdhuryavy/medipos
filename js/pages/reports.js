@@ -1,6 +1,6 @@
 import { onAction } from "../core.js";
 import { db, collection, query, where, getDocs } from "../firebase.js";
-import { session, money, esc, icon, toast, todayISO, monthStartISO, daysFromNowISO, downloadCSV, audit, settings } from "../core.js";
+import { session, money, esc, icon, toast, todayISO, monthStartISO, daysFromNowISO, downloadCSV, audit, settings, kpiTone } from "../core.js";
 import { pushToSheets } from "../sheets.js";
 import { printReport } from "../print.js";
 import { REPORTS, buildReportTables, toSections } from "../report-tables.js";
@@ -128,7 +128,7 @@ export async function render(el) {
         </div>
       </section>` : ""}
       ${d.summary ? `<section class="kpi-grid">${d.summary.map(([l, v], i) => `
-        <article class="card kpi hover-lift" style="--d:${i * 60}ms"><div class="kpi-ico">${icon("reports")}</div><div><small>${esc(l)}</small><strong>${esc(v)}</strong></div></article>`).join("")}</section>` : ""}
+        <article class="card kpi hover-lift kpi-tone-${kpiTone(l)}" style="--d:${i * 60}ms"><div class="kpi-ico">${icon("reports")}</div><div><small>${esc(l)}</small><strong>${esc(v)}</strong></div></article>`).join("")}</section>` : ""}
       <section class="card">
         <div class="table-wrap"><table class="stack-mobile">
           <thead><tr>${d.headers.map((h, i) => `<th class="${d.numeric.includes(i) ? "r" : ""}">${esc(h)}</th>`).join("")}</tr></thead>
