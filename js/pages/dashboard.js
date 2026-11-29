@@ -63,18 +63,18 @@ export async function render(el) {
   const monthExpenses = sum(expenses, "amount");
 
   const kpis = [
-    { label: "Today's revenue", value: todayTotal, fmt: money, icon: "cart" },
-    { label: "Bills today", value: todaySales.length, icon: "check" },
-    { label: "Average bill today", value: todaySales.length ? round2(todayTotal / todaySales.length) : 0, fmt: money, icon: "reports" },
-    { label: "Cash in today", value: todayCash, fmt: money, icon: "currency" },
-    { label: "Items sold today", value: todayItems, icon: "pos" },
-    { label: "Gross profit today", value: sum(todaySales, "net") - sum(todaySales, "cogs"), fmt: money, icon: "reports" },
-    { label: "Revenue this month", value: sum(monthSales, "total"), fmt: money, icon: "accounting" },
-    { label: "Expenses this month", value: monthExpenses, fmt: money, icon: "accounting" },
-    { label: "Low-stock items", value: lowStock.length, icon: "alert" },
-    { label: `Expiring in ${settings.expiryWarnDays} days`, value: expiring.length, icon: "alert" },
+    { label: "Today's revenue", value: todayTotal, fmt: money, tone: "sales", icon: "cart" },
+    { label: "Bills today", value: todaySales.length, tone: "sales", icon: "check" },
+    { label: "Average bill today", value: todaySales.length ? round2(todayTotal / todaySales.length) : 0, fmt: money, tone: "sales", icon: "reports" },
+    { label: "Cash in today", value: todayCash, fmt: money, tone: "money", icon: "currency" },
+    { label: "Items sold today", value: todayItems, tone: "sales", icon: "pos" },
+    { label: "Gross profit today", value: sum(todaySales, "net") - sum(todaySales, "cogs"), fmt: money, tone: "money", icon: "reports" },
+    { label: "Revenue this month", value: sum(monthSales, "total"), fmt: money, tone: "money", icon: "accounting" },
+    { label: "Expenses this month", value: monthExpenses, fmt: money, tone: "expense", icon: "accounting" },
+    { label: "Low-stock items", value: lowStock.length, tone: "stock", icon: "alert" },
+    { label: `Expiring in ${settings.expiryWarnDays} days`, value: expiring.length, tone: "stock", icon: "alert" },
     { label: "On order list", value: onOrder.length, icon: "cart" },
-    { label: "Supplier bills overdue", value: round2(openBills.filter((b) => dayDiff(billDue(b)) < 0).reduce((a, b) => a + billRemaining(b), 0)), fmt: money, icon: "alert" },
+    { label: "Supplier bills overdue", value: round2(openBills.filter((b) => dayDiff(billDue(b)) < 0).reduce((a, b) => a + billRemaining(b), 0)), fmt: money, tone: "alert", icon: "alert" },
   ];
 
   // Stock health: out, low and healthy products (active only).
@@ -143,7 +143,7 @@ export async function render(el) {
 
     <section class="kpi-grid">
       ${kpis.map((k, i) => `
-        <article class="card kpi hover-lift" style="--d:${i * 60}ms">
+        <article class="card kpi hover-lift kpi-tone-${k.tone || "brand"}" style="--d:${i * 60}ms">
           <div class="kpi-ico">${icon(k.icon)}</div>
           <div><small>${esc(k.label)}</small><strong data-kpi="${i}">0</strong></div>
         </article>`).join("")}

@@ -327,7 +327,7 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--da
 /* ───────── login ───────── */
 .login-screen { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 16px; position: relative; overflow: hidden;
   background: linear-gradient(135deg, #0b4f4a, #0f766e 50%, #115e59); }
-.login-art { position: absolute; inset: 0; pointer-events: none; }
+.login-art { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .orb { position: absolute; border-radius: 50%; filter: blur(40px); opacity: .5; animation: float 12s ease-in-out infinite; }
 .o1 { width: 340px; height: 340px; background: #5eead4; top: -80px; left: -60px; }
 .o2 { width: 260px; height: 260px; background: #f59e0b; bottom: -60px; right: -40px; animation-delay: -4s; opacity: .3; }
@@ -2742,6 +2742,18 @@ html[data-theme="dark"] .rc-preview { background: #1e293b; }
 
 /* Version history: load more older releases */
 .vs-more { display: flex; justify-content: center; padding-top: 12px; }
+
+/* Dashboard tiles: each tile has its own colour. Light theme uses stronger colours; dark theme uses brighter ones for contrast. */
+.kpi.kpi-tone-sales .kpi-ico { color: #2563eb; background: rgba(37, 99, 235, .12); }
+.kpi.kpi-tone-money .kpi-ico { color: #16a34a; background: rgba(22, 163, 74, .12); }
+.kpi.kpi-tone-expense .kpi-ico { color: #7c3aed; background: rgba(124, 58, 237, .12); }
+.kpi.kpi-tone-stock .kpi-ico { color: #d97706; background: rgba(217, 119, 6, .14); }
+.kpi.kpi-tone-alert .kpi-ico { color: #dc2626; background: rgba(220, 38, 38, .12); }
+html[data-theme="dark"] .kpi.kpi-tone-sales .kpi-ico { color: #60a5fa; background: rgba(96, 165, 250, .16); }
+html[data-theme="dark"] .kpi.kpi-tone-money .kpi-ico { color: #4ade80; background: rgba(74, 222, 128, .14); }
+html[data-theme="dark"] .kpi.kpi-tone-expense .kpi-ico { color: #c4b5fd; background: rgba(167, 139, 250, .16); }
+html[data-theme="dark"] .kpi.kpi-tone-stock .kpi-ico { color: #fbbf24; background: rgba(251, 191, 36, .14); }
+html[data-theme="dark"] .kpi.kpi-tone-alert .kpi-ico { color: #f87171; background: rgba(248, 113, 113, .15); }
 
 /* Dashboard tiles, desktop: the icon and the bold label sit side by side on the top row, and the value is centred below them. */
 @media (min-width: 901px) {
