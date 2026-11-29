@@ -109,19 +109,9 @@ function loginSide() {
   const shop = branding.shopName || branding.appName || APP_NAME;
   const label = shop.length > 20 ? `${shop.slice(0, 19)}…` : shop;
   const nameSize = label.length > 16 ? 15 : 18;
-  // Address and phone from Settings, printed on the sign (public branding record, so they show before sign-in).
-  const addr = String(branding.shopAddress || "").trim();
-  const phone = String(branding.shopPhone || "").trim();
-  const hasContact = !!(addr || phone);
-  const addrText = addr.length > 34 ? `${addr.slice(0, 33)}…` : addr;
-  const dy = hasContact ? 0 : 12; // with no address or phone, the name moves down to sit centred on the sign
-  const contactLines = [
-    addr ? `<text x="190" y="100" fill="#d1faf0" font-size="10" font-family="inherit">${esc(addrText)}</text>` : "",
-    phone ? `<text x="190" y="${addr ? 116 : 100}" fill="#d1faf0" font-size="10" font-weight="700" font-family="inherit">Tel: ${esc(phone)}</text>` : "",
-  ].join("");
   const logo = branding.logoUrl
-    ? `<image href="${esc(branding.logoUrl)}" x="124" y="62" width="44" height="44" preserveAspectRatio="xMidYMid meet"/>`
-    : `<path d="M-12 -28 H12 V-12 H28 V12 H12 V28 H-12 V12 H-28 V-12 H-12 Z" transform="translate(146 84) scale(.42)" fill="#0f766e"/>`;
+    ? `<image href="${esc(branding.logoUrl)}" x="124" y="88" width="44" height="44" preserveAspectRatio="xMidYMid meet"/>`
+    : `<path d="M-12 -28 H12 V-12 H28 V12 H12 V28 H-12 V12 H-28 V-12 H-12 Z" transform="translate(146 110) scale(.42)" fill="#0f766e"/>`;
   return `
   <aside class="login-side" aria-hidden="true">
     <svg viewBox="0 0 480 400" xmlns="http://www.w3.org/2000/svg">
@@ -144,13 +134,12 @@ function loginSide() {
       <rect x="36" y="134" width="408" height="18" rx="4" fill="#0b4f4a"/>
       <rect x="36" y="150" width="408" height="3" fill="#fbbf24"/>
 
-      <rect x="104" y="34" width="272" height="100" rx="14" fill="#0b4f4a" filter="url(#lsShadow)"/>
-      <rect x="110" y="40" width="260" height="88" rx="10" fill="none" stroke="#5eead4" stroke-opacity=".35"/>
-      <circle cx="146" cy="84" r="27" fill="#ffffff"/>
+      <rect x="104" y="66" width="272" height="66" rx="14" fill="#0b4f4a" filter="url(#lsShadow)"/>
+      <rect x="110" y="72" width="260" height="54" rx="10" fill="none" stroke="#5eead4" stroke-opacity=".35"/>
+      <circle cx="146" cy="99" r="27" fill="#ffffff"/>
       ${logo}
-      <text x="190" y="${62 + dy}" fill="#ffffff" font-size="${nameSize}" font-weight="700" font-family="inherit">${esc(label)}</text>
-      <text x="190" y="${81 + dy}" fill="#99f6e4" font-size="10" font-weight="700" letter-spacing="2.4" font-family="inherit">PHARMACY</text>
-      ${contactLines}
+      <text x="190" y="96" fill="#ffffff" font-size="${nameSize}" font-weight="700" font-family="inherit">${esc(label)}</text>
+      <text x="190" y="115" fill="#99f6e4" font-size="10" font-weight="700" letter-spacing="2.4" font-family="inherit">PHARMACY</text>
 
       <rect x="60" y="150" width="360" height="0" fill="none"/>
       <rect x="36" y="156" width="408" height="44" fill="url(#lsAwning)"/>
@@ -405,12 +394,10 @@ function showForcePasswordChange(user) {
 
 /* The loading and sign-in screens read the public branding record, so keep its shop name in step with Settings. */
 async function syncPublicBranding() {
-  if (!settings.shopName) return;
-  const data = { shopName: settings.shopName, appName: settings.shopName, shopAddress: settings.shopAddress || "", shopPhone: settings.shopPhone || "" };
-  if (["shopName", "shopAddress", "shopPhone"].every((k) => (branding[k] || "") === (data[k] || ""))) return;
+  if (!settings.shopName || branding.shopName === settings.shopName) return;
   try {
-    await setDoc(doc(db, "branding", "public"), data, { merge: true });
-    Object.assign(branding, data);
+    await setDoc(doc(db, "branding", "public"), { shopName: settings.shopName, appName: settings.shopName }, { merge: true });
+    Object.assign(branding, { shopName: settings.shopName, appName: settings.shopName });
   } catch (err) {
     console.warn("Could not sync the shop name:", err.message);
   }

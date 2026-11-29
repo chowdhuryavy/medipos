@@ -520,13 +520,7 @@ async function viewSettings(body) {
 async function saveGeneral(patch, message) {
   await setDoc(doc(db, "settings", "general"), { ...patch, updatedAt: serverTimestamp() }, { merge: true });
   // The loading screen and sign-in page read branding/public before anyone is signed in.
-  if (patch.shopName || "shopAddress" in patch || "shopPhone" in patch) {
-    const pub = {};
-    if (patch.shopName) Object.assign(pub, { shopName: patch.shopName, appName: patch.shopName });
-    if ("shopAddress" in patch) pub.shopAddress = patch.shopAddress || "";
-    if ("shopPhone" in patch) pub.shopPhone = patch.shopPhone || "";
-    await setDoc(doc(db, "branding", "public"), pub, { merge: true });
-  }
+  if (patch.shopName) await setDoc(doc(db, "branding", "public"), { shopName: patch.shopName, appName: patch.shopName }, { merge: true });
   await audit("settings.update", { keys: Object.keys(patch) });
   toast(message, "success");
   reloadKeepingPage(900);

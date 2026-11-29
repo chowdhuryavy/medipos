@@ -23,9 +23,9 @@ export async function loadBranding() {
     const snap = await getDoc(doc(db, "branding", "public"));
     if (snap.exists()) {
       Object.assign(branding, snap.data());
-      const { shopName, appName, shopAddress, shopPhone, logoUrl, brandColor, loadingStyle, loadingMessage } = branding;
+      const { shopName, appName, logoUrl, brandColor, loadingStyle, loadingMessage } = branding;
       try {
-        localStorage.setItem(CACHE_KEY, JSON.stringify({ shopName, appName, shopAddress, shopPhone, logoUrl, brandColor, loadingStyle, loadingMessage }));
+        localStorage.setItem(CACHE_KEY, JSON.stringify({ shopName, appName, logoUrl, brandColor, loadingStyle, loadingMessage }));
       } catch {
         /* the logo may be too large to cache: the name still works */
       }

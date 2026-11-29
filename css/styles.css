@@ -2155,8 +2155,8 @@ html[data-lang="bn"] body { line-height: 1.6; }
 @media (min-width: 901px) {
   .login-screen.has-side .login-card { zoom: 1.22; }
   /* The side panel is sized by the screen height (see the block below), not by zoom, so it never runs past the window. */
-  .login-side { zoom: 1; max-width: 680px; }
-  .login-side svg { height: min(60vh, 600px); width: auto; max-width: 100%; }
+  .login-side { zoom: 1; }
+  .login-side svg { height: min(50vh, 480px); width: auto; max-width: 100%; }
 }
 
 /* Sign-in side panel: the customer walks in through the shop door on a loop, with a swinging step. */
@@ -2182,7 +2182,7 @@ html[data-lang="bn"] body { line-height: 1.6; }
   .login-screen.has-side .login-form { gap: 10px; }
   .login-screen.has-side .login-card .btn.xl { min-height: 48px; }
   .login-side { zoom: 1; gap: 10px; }
-  .login-side svg { height: min(48vh, 440px); }
+  .login-side svg { height: min(40vh, 360px); }
   .login-side h2 { font-size: 26px; }
 }
 
