@@ -2164,6 +2164,8 @@ html[data-lang="bn"] body { line-height: 1.6; }
 .lg-bob { animation: lsBob .5s ease-in-out infinite alternate; }
 .lg-leg-a, .lg-leg-b { transform-box: fill-box; transform-origin: 50% 0; animation: lsLeg .5s ease-in-out infinite alternate; }
 .lg-leg-b { animation-direction: alternate-reverse; }
+.lg-arm-a, .lg-arm-b { transform-box: fill-box; transform-origin: 50% 0; animation: lsLeg .5s ease-in-out infinite alternate; }
+.lg-arm-a { animation-direction: alternate-reverse; }
 @keyframes lsWalk {
   0% { transform: translateX(0); opacity: 0; }
   8% { opacity: 1; }
