@@ -2759,7 +2759,10 @@ html[data-theme="dark"] .rc-preview { background: #1e293b; }
 
 /* Phone sign-in: the card fills the screen height and its content is centred in it, with equal space above and below. */
 @media (max-width: 600px) {
-  .login-card { min-height: calc(100dvh - 24px); align-content: center; }
+  /* Brand, fields and button sit together at the top; "Designed by", version and rights are pinned to the card bottom. */
+  .login-card { display: flex; flex-direction: column; gap: 14px; min-height: calc(100dvh - 32px); padding: 36px 24px 20px; }
+  .login-card .link-btn { align-self: center; }
+  .login-screen .login-card .login-foot { margin: auto 0 0; padding-top: 12px; }
 }
 
 /* Sign-in card: "Forgot password?" and "Designed by" were the same bold teal, so they looked like one item.
