@@ -2152,7 +2152,7 @@ html[data-lang="bn"] body { line-height: 1.6; }
   .login-screen.has-side .login-card { zoom: 1.22; }
   /* The side panel is sized by the screen height (see the block below), not by zoom, so it never runs past the window. */
   .login-side { zoom: 1; }
-  .login-side svg { height: min(40vh, 420px); width: auto; max-width: 100%; }
+  .login-side svg { height: min(50vh, 480px); width: auto; max-width: 100%; }
 }
 
 /* Sign-in side panel: the customer walks in through the shop door on a loop, with a swinging step. */
@@ -2178,7 +2178,7 @@ html[data-lang="bn"] body { line-height: 1.6; }
   .login-screen.has-side .login-form { gap: 10px; }
   .login-screen.has-side .login-card .btn.xl { min-height: 48px; }
   .login-side { zoom: 1; gap: 10px; }
-  .login-side svg { height: min(30vh, 300px); }
+  .login-side svg { height: min(40vh, 360px); }
   .login-side h2 { font-size: 26px; }
 }
 
@@ -2828,3 +2828,9 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 .login-card .app-credit { --ac-by: #0f766e; }
 /* The card is a little darker than white so it sits better on the teal background. */
 .login-card, .login-screen.has-side .login-card { background: #d4e9e4; }
+/* Field labels and inputs on the light sign-in card: dark text, light fields (also when the browser autofills them). */
+.login-screen .login-card label, .login-screen .login-card .field-label { color: #334155; opacity: 1; }
+.login-screen .login-card input, .login-screen .login-card input:-webkit-autofill {
+  background: #f8fafc; color: #0f172a; -webkit-text-fill-color: #0f172a; border: 1px solid #94a3b8;
+}
+.login-screen .login-card input:-webkit-autofill { -webkit-box-shadow: 0 0 0 1000px #f8fafc inset; }

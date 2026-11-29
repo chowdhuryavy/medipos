@@ -115,39 +115,54 @@ function loginSide() {
   <aside class="login-side" aria-hidden="true">
     <svg viewBox="0 0 480 400" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        <pattern id="lsAwning" width="36" height="40" patternUnits="userSpaceOnUse"><rect width="18" height="40" fill="#0f766e"/><rect x="18" width="18" height="40" fill="#f0fdfa"/></pattern>
+        <pattern id="lsAwning" width="34" height="44" patternUnits="userSpaceOnUse"><rect width="17" height="44" fill="#0f766e"/><rect x="17" width="17" height="44" fill="#f0fdfa"/></pattern>
+        <pattern id="lsBrick" width="40" height="20" patternUnits="userSpaceOnUse"><rect width="40" height="20" fill="#f7fbfa"/><path d="M0 19.5 H40 M0 0.5 H40 M20 0 V10" stroke="#d3e6e1" stroke-width="1" fill="none"/></pattern>
+        <linearGradient id="lsGlass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6f7f4"/><stop offset="1" stop-color="#a7dcd3"/></linearGradient>
+        <radialGradient id="lsGlow"><stop offset="0" stop-color="#fde68a" stop-opacity=".75"/><stop offset="1" stop-color="#fde68a" stop-opacity="0"/></radialGradient>
+        <filter id="lsShadow" x="-20%" y="-30%" width="140%" height="170%"><feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#042f2e" flood-opacity=".35"/></filter>
       </defs>
       <rect x="20" y="20" width="440" height="360" rx="36" fill="#ffffff" fill-opacity=".14" stroke="#ffffff" stroke-opacity=".3"/>
-      <circle cx="412" cy="64" r="13" fill="#fbbf24"><animate attributeName="r" values="13;16;13" dur="2.6s" repeatCount="indefinite"/></circle>
-      <circle cx="70" cy="96" r="6" fill="#a7f3d0"><animate attributeName="opacity" values="1;.25;1" dur="1.8s" repeatCount="indefinite"/></circle>
+      <circle cx="416" cy="62" r="12" fill="#fbbf24"><animate attributeName="r" values="12;15;12" dur="2.6s" repeatCount="indefinite"/></circle>
+      <circle cx="58" cy="86" r="6" fill="#a7f3d0"><animate attributeName="opacity" values="1;.25;1" dur="1.8s" repeatCount="indefinite"/></circle>
 
-      <ellipse cx="240" cy="354" rx="208" ry="9" fill="#042f2e" fill-opacity=".35"/>
-      <rect x="70" y="150" width="340" height="202" rx="6" fill="#f8fafc"/>
-      <rect x="62" y="140" width="356" height="14" rx="4" fill="#0b4f4a"/>
+      <ellipse cx="240" cy="356" rx="216" ry="8" fill="#042f2e" fill-opacity=".35"/>
+      <rect x="36" y="350" width="408" height="16" rx="4" fill="#cfe9e4" fill-opacity=".7"/>
+      <path d="M76 350 V366 M116 350 V366 M156 350 V366 M196 350 V366 M236 350 V366 M276 350 V366 M316 350 V366 M356 350 V366 M396 350 V366 M436 350 V366" stroke="#0f766e" stroke-opacity=".12" stroke-width="1.5"/>
 
-      <rect x="112" y="78" width="256" height="64" rx="16" fill="#0b4f4a"/>
-      <circle cx="146" cy="110" r="26" fill="#ffffff"/>
+      <rect x="44" y="150" width="392" height="200" fill="url(#lsBrick)"/>
+      <rect x="36" y="134" width="408" height="18" rx="4" fill="#0b4f4a"/>
+      <rect x="36" y="150" width="408" height="3" fill="#fbbf24"/>
+
+      <rect x="104" y="66" width="272" height="66" rx="14" fill="#0b4f4a" filter="url(#lsShadow)"/>
+      <rect x="110" y="72" width="260" height="54" rx="10" fill="none" stroke="#5eead4" stroke-opacity=".35"/>
+      <circle cx="146" cy="99" r="27" fill="#ffffff"/>
       ${logo}
-      <text x="190" y="107" fill="#ffffff" font-size="${nameSize}" font-weight="700" font-family="inherit">${esc(label)}</text>
-      <text x="190" y="125" fill="#99f6e4" font-size="10" font-weight="700" letter-spacing="2.4" font-family="inherit">PHARMACY</text>
+      <text x="190" y="96" fill="#ffffff" font-size="${nameSize}" font-weight="700" font-family="inherit">${esc(label)}</text>
+      <text x="190" y="115" fill="#99f6e4" font-size="10" font-weight="700" letter-spacing="2.4" font-family="inherit">PHARMACY</text>
 
-      <rect x="60" y="150" width="360" height="40" fill="url(#lsAwning)"/>
-      ${Array.from({ length: 10 }, (_, i) => `<circle cx="${78 + i * 36}" cy="190" r="18" fill="${i % 2 ? "#f0fdfa" : "#0f766e"}"/>`).join("")}
+      <rect x="60" y="150" width="360" height="0" fill="none"/>
+      <rect x="36" y="156" width="408" height="44" fill="url(#lsAwning)"/>
+      <rect x="36" y="156" width="408" height="9" fill="#042f2e" fill-opacity=".22"/>
+      <circle cx="53" cy="200" r="17" fill="#0f766e"/><circle cx="87" cy="200" r="17" fill="#f0fdfa"/><circle cx="121" cy="200" r="17" fill="#0f766e"/><circle cx="155" cy="200" r="17" fill="#f0fdfa"/><circle cx="189" cy="200" r="17" fill="#0f766e"/><circle cx="223" cy="200" r="17" fill="#f0fdfa"/><circle cx="257" cy="200" r="17" fill="#0f766e"/><circle cx="291" cy="200" r="17" fill="#f0fdfa"/><circle cx="325" cy="200" r="17" fill="#0f766e"/><circle cx="359" cy="200" r="17" fill="#f0fdfa"/><circle cx="393" cy="200" r="17" fill="#0f766e"/><circle cx="427" cy="200" r="17" fill="#f0fdfa"/>
 
-      <rect x="88" y="214" width="112" height="86" rx="6" fill="#cdeee8" stroke="#0f766e" stroke-width="3"/>
-      <rect x="280" y="214" width="112" height="86" rx="6" fill="#cdeee8" stroke="#0f766e" stroke-width="3"/>
-      <path d="M88 252 H200 M88 282 H200 M280 252 H392 M280 282 H392" stroke="#0f766e" stroke-width="2" stroke-opacity=".45"/>
-      <rect x="100" y="228" width="12" height="24" rx="3" fill="#5eead4"/><rect x="120" y="232" width="14" height="20" rx="3" fill="#f59e0b"/><rect x="142" y="224" width="12" height="28" rx="3" fill="#ffffff"/><rect x="164" y="236" width="14" height="16" rx="3" fill="#0f766e"/>
-      <rect x="292" y="228" width="14" height="24" rx="3" fill="#ffffff"/><rect x="314" y="236" width="12" height="16" rx="3" fill="#5eead4"/><rect x="334" y="226" width="14" height="26" rx="3" fill="#f59e0b"/><rect x="356" y="232" width="12" height="20" rx="3" fill="#0f766e"/>
+      <rect x="64" y="226" width="150" height="102" rx="6" fill="url(#lsGlass)" stroke="#0b4f4a" stroke-width="4"/>
+      <rect x="262" y="226" width="150" height="102" rx="6" fill="url(#lsGlass)" stroke="#0b4f4a" stroke-width="4"/>
+      <path d="M64 266 H214 M64 300 H214 M262 266 H412 M262 300 H412" stroke="#0b4f4a" stroke-width="3" stroke-opacity=".45"/>
+      <rect x="72" y="242" width="16" height="24" rx="2" fill="#5eead4"/><rect x="92" y="236" width="12" height="30" rx="2" fill="#f59e0b"/><rect x="108" y="244" width="18" height="22" rx="2" fill="#ffffff"/><rect x="130" y="238" width="14" height="28" rx="2" fill="#0f766e"/><rect x="148" y="248" width="20" height="18" rx="2" fill="#fca5a5"/><rect x="172" y="240" width="14" height="26" rx="2" fill="#5eead4"/><rect x="190" y="246" width="12" height="20" rx="2" fill="#ffffff"/><rect x="72" y="272" width="20" height="28" rx="2" fill="#ffffff"/><rect x="96" y="278" width="16" height="22" rx="2" fill="#14b8a6"/><rect x="116" y="270" width="22" height="30" rx="2" fill="#fbbf24"/><rect x="142" y="282" width="14" height="18" rx="2" fill="#0f766e"/><rect x="160" y="274" width="20" height="26" rx="2" fill="#ffffff"/><rect x="184" y="278" width="14" height="22" rx="2" fill="#f59e0b"/><rect x="270" y="240" width="14" height="26" rx="2" fill="#f59e0b"/><rect x="288" y="244" width="18" height="22" rx="2" fill="#ffffff"/><rect x="310" y="236" width="12" height="30" rx="2" fill="#5eead4"/><rect x="326" y="248" width="20" height="18" rx="2" fill="#0f766e"/><rect x="350" y="242" width="16" height="24" rx="2" fill="#ffffff"/><rect x="370" y="238" width="14" height="28" rx="2" fill="#fca5a5"/><rect x="388" y="246" width="12" height="20" rx="2" fill="#5eead4"/><rect x="270" y="272" width="22" height="28" rx="2" fill="#0f766e"/><rect x="296" y="278" width="14" height="22" rx="2" fill="#ffffff"/><rect x="314" y="270" width="18" height="30" rx="2" fill="#f59e0b"/><rect x="336" y="282" width="14" height="18" rx="2" fill="#5eead4"/><rect x="354" y="274" width="20" height="26" rx="2" fill="#ffffff"/><rect x="378" y="278" width="16" height="22" rx="2" fill="#14b8a6"/>
+      <path d="M74 232 L100 232 L74 262 Z M272 232 L298 232 L272 262 Z" fill="#ffffff" fill-opacity=".35"/>
 
-      <rect x="214" y="214" width="52" height="138" rx="4" fill="#0f766e"/>
-      <rect x="222" y="226" width="36" height="46" rx="3" fill="#bfe9e3" fill-opacity=".9"/>
-      <rect x="226" y="232" width="28" height="12" rx="3" fill="#16a34a"/>
-      <text x="240" y="241" fill="#ffffff" font-size="8" font-weight="700" text-anchor="middle" font-family="inherit">OPEN</text>
-      <circle cx="258" cy="296" r="2.5" fill="#fbbf24"/>
+      <rect x="222" y="220" width="40" height="132" rx="3" fill="#0f766e"/>
+      <rect x="228" y="232" width="28" height="48" rx="3" fill="#d5f1ec"/>
+      <rect x="230" y="286" width="24" height="13" rx="2" fill="#16a34a"/>
+      <text x="242" y="296" fill="#ffffff" font-size="7.5" font-weight="700" text-anchor="middle" font-family="inherit">OPEN</text>
+      <rect x="232" y="306" width="20" height="3" rx="1.5" fill="#e5e7eb"/>
+      <circle cx="256" cy="262" r="2.2" fill="#fbbf24"/>
 
-      <rect x="92" y="322" width="26" height="30" rx="4" fill="#fb923c"/><circle cx="105" cy="314" r="12" fill="#10b981"/><circle cx="98" cy="306" r="8" fill="#34d399"/>
-      <rect x="362" y="322" width="26" height="30" rx="4" fill="#fb923c"/><circle cx="375" cy="314" r="12" fill="#10b981"/><circle cx="382" cy="306" r="8" fill="#34d399"/>
+      <rect x="58" y="200" width="14" height="6" rx="2" fill="#334155"/><circle cx="65" cy="212" r="26" fill="url(#lsGlow)"/>
+      <rect x="408" y="200" width="14" height="6" rx="2" fill="#334155"/><circle cx="415" cy="212" r="26" fill="url(#lsGlow)"/>
+
+      <rect x="36" y="330" width="26" height="22" rx="4" fill="#fb923c"/><circle cx="49" cy="322" r="13" fill="#10b981"/><circle cx="42" cy="312" r="8" fill="#34d399"/>
+      <rect x="418" y="330" width="26" height="22" rx="4" fill="#fb923c"/><circle cx="431" cy="322" r="13" fill="#10b981"/><circle cx="424" cy="312" r="8" fill="#34d399"/>
 
       <g class="lg-walker">
         <g transform="translate(446 352)">
@@ -162,8 +177,6 @@ function loginSide() {
           </g>
         </g>
       </g>
-
-      <rect x="30" y="352" width="420" height="12" rx="4" fill="#ffffff" fill-opacity=".45"/>
     </svg>
     <p class="login-eyebrow">Pharmacy point of sale</p>
     <h2>Sell, stock and accounts in one place.</h2>
