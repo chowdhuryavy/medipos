@@ -615,6 +615,12 @@ startUpdateWatch();
 /* ───────── boot & auth state ───────── */
 
 restoreTheme();
+// Icon-only buttons (edit, delete, refresh and the like) show their name when the mouse rests on them.
+// The name comes from aria-label, so every icon button gets a tooltip without changing each screen.
+document.addEventListener("pointerover", (e) => {
+  const b = e.target.closest?.(".icon-btn[aria-label]:not([title])");
+  if (b) b.title = b.getAttribute("aria-label");
+});
 // Never leave the page blank: if this device has the saved loading style cached, draw it right away.
 // First visits with no cache keep a blank page for the moment it takes to read the saved style.
 if (localStorage.getItem("medipos.branding")) showSplash(root, "Loading…");
