@@ -2418,8 +2418,10 @@ html[data-theme="light"] .login-card label, html[data-theme="light"] .login-card
 .photo-preview img { width: 100%; height: 100%; object-fit: contain; }
 .photo-tools { display: grid; gap: 6px; min-width: 0; }
 
-/* Reports: space between the summary cards and the table under them */
-.kpi-grid + .card { margin-top: 14px; }
+/* Reports: space between the summary cards and the table under them, and between the filter card and the summary cards */
+.kpi-grid + .card, .card + .kpi-grid { margin-top: 14px; }
+/* Reports: the results (summary tiles and tables) sit 14px below the filter card. */
+.card + #r-out:not(:empty) { margin-top: 14px; }
 
 /* Sale screen, light theme: softer surfaces, product images, clearer bill rows. Colours stay the app's teal. */
 html[data-theme="light"] .pos-catalog,
