@@ -65,7 +65,7 @@ function thermalBody(sale) {
         <div class="t-title">SALES RECEIPT</div>
       </div>
       <div class="t-dash"></div>
-      ${row("Invoice", esc(sale.invoiceNo))}
+      ${row("Invoice", esc(sale.invoiceNo), "t-b")}
       ${row("Date", esc(stamp()))}
       ${row("Cashier", esc(session.name || ""))}
       ${row("Customer", esc(sale.customerName || "Walk-in"))}
@@ -73,12 +73,12 @@ function thermalBody(sale) {
       ${items}
       <div class="t-dash"></div>
       ${row("Subtotal", money(sale.subtotal))}
-      ${sale.discount ? row("Discount", "− " + money(sale.discount)) : ""}
+      ${sale.discount ? row("Discount", "− " + money(sale.discount), "t-b") : ""}
       ${row("VAT", money(sale.vat))}
       <div class="t-dash"></div>
       ${row("TOTAL", money(sale.total), "t-big")}
-      ${row("Paid by", esc(sale.paymentLabel))}
-      ${sale.tendered != null ? row("Cash", money(sale.tendered)) + row("Change", money(Math.max(0, sale.change))) : ""}
+      ${row("Paid by", esc(sale.paymentLabel), "t-b")}
+      ${sale.tendered != null ? row("Cash", money(sale.tendered), "t-b") + row("Change", money(Math.max(0, sale.change)), "t-b") : ""}
       <div class="t-dash"></div>
       <div class="t-center t-foot">${esc(settings.receiptFooter || "Thank you for your visit")}</div>
     </div>`;
@@ -106,6 +106,11 @@ function invoiceBody(sale) {
     </div>
     <p class="inv-sign">Received by ______________________</p>
     <p class="muted-print">${esc(settings.receiptFooter || "")}</p>`;
+}
+
+/** Thermal report (Sales reports page): the same roll paper, with the given body inside. */
+export function printThermal(title, body, { narrow = false } = {}) {
+  printNow(narrow ? "thermal narrow58" : "thermal", `<div class="thermal">${body}</div>`, title);
 }
 
 /** A4 report from a table (used by Reports). */

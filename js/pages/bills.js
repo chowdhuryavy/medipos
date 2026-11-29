@@ -15,6 +15,7 @@ export async function render(el) {
   el.innerHTML = `
     <div class="tabs" role="tablist">
       ${TABS.map(([k, l, ic], i) => `<button class="tab ${i === 0 ? "active" : ""}" data-tab="${k}" role="tab">${icon(ic)}<span>${l}</span></button>`).join("")}
+      <a class="btn ghost sm report-entry" href="#/salesreports" title="Sales reports: daily sales, discounts, voids and items">${icon("reports")}<span>Reports</span></a>
     </div>
     <div id="bills-body"></div>`;
   const body = el.querySelector("#bills-body");

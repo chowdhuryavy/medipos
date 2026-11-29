@@ -28,6 +28,7 @@ const PAGES = {
   partners: "Customers",
   accounting: "Accounting",
   reports: "Reports",
+  salesreports: "Sales reports",
   returns: "Returns",
   admin: "Admin",
 };
@@ -614,7 +615,9 @@ async function route() {
   document.getElementById("page-title").textContent = PAGE_TITLE[page];
   document.title = `${PAGE_TITLE[page]} · ${settings.shopName}`;
 
-  if (!can(page)) {
+  // Sales reports open from the Sell and Bills screens, so anyone who can use either of them can read it.
+  const canOpen = page === "salesreports" ? (can("pos") || can("bills")) : can(page);
+  if (!canOpen) {
     el.innerHTML = `
       <div class="empty-state card">${icon("alert")}<h3>Access denied</h3>
       <p class="muted">Your role (${esc(roles[session.role].label)}) cannot open this page. Ask an administrator if you need it.</p></div>`;
