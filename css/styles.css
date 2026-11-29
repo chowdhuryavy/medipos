@@ -2871,3 +2871,7 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 .sr-paper { display: flex; gap: 6px; }
 .sr-paper .active { border-color: #0f766e; color: #0f766e; }
 @media (max-width: 760px) { .sr-layout { grid-template-columns: 1fr; } }
+
+/* Accounting: even space between the overview, the cards and the entries (the gap replaces the card margins). */
+#acc-body { display: grid; gap: 14px; }
+#acc-body > .card, #acc-body > .kpi-grid { margin: 0; }

@@ -603,10 +603,21 @@ function buildShell() {
 /* ───────── router ───────── */
 
 let firstRoute = true;
+// Dashboard quick links such as "#/accounting?do=expense" open that form straight away.
+const QUICK_ACTIONS = {
+  "accounting:expense": '[data-qa="expense"]',
+  "purchasing:new": "#pur-add",
+  "inventory:stock": "#i-stock",
+  "inventory:order": '[data-itab="order"]',
+  "partners:customer": "#pt-new",
+};
+
 async function route() {
   const allowed = screenPages();
-  const key = location.hash.replace(/^#\/?/, "") || allowed[0];
+  const [hashKey, hashQuery = ""] = location.hash.replace(/^#\/?/, "").split("?");
+  const key = hashKey || allowed[0];
   const page = PAGES[key] ? key : allowed[0];
+  const quickAction = new URLSearchParams(hashQuery).get("do") || "";
   const el = document.getElementById("view");
   if (!el) return;
   const token = ++routeToken;
@@ -633,6 +644,8 @@ async function route() {
     if (token !== routeToken) return;
     el.innerHTML = "";
     await withTimeout(mod.render(el), 25000);
+    if (quickAction) history.replaceState(null, "", `#/${page}`);
+    el.querySelector(QUICK_ACTIONS[`${page}:${quickAction}`] || "__none__")?.click();
     el.classList.remove("enter");
     void el.offsetWidth; // restart the enter animation
     el.classList.add("enter");

@@ -12,11 +12,11 @@ import { allOpenBills, billDue, billRemaining, dayDiff } from "../payables.js";
 // Quick buttons. Each one only appears for pages the signed-in role can open.
 const QUICK = [
   ["pos", "Sell", "cart", "#/pos", "primary"],
-  ["purchasing", "New purchase", "plus", "#/purchasing"],
-  ["inventory", "Stock in / out", "sync", "#/inventory"],
-  ["inventory", "Order list", "cart", "#/inventory"],
-  ["partners", "Customers", "partners", "#/partners"],
-  ["accounting", "Record expense", "accounting", "#/accounting"],
+  ["purchasing", "New purchase", "plus", "#/purchasing?do=new"],
+  ["inventory", "Stock in / out", "sync", "#/inventory?do=stock"],
+  ["inventory", "Order list", "cart", "#/inventory?do=order"],
+  ["partners", "New customer", "partners", "#/partners?do=customer"],
+  ["accounting", "Record expense", "accounting", "#/accounting?do=expense"],
   ["reports", "Reports", "reports", "#/reports"],
 ];
 
