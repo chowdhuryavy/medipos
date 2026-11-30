@@ -213,6 +213,9 @@ function loginSide() {
   const shop = branding.shopName || branding.appName || APP_NAME;
   const label = shop.length > 26 ? `${shop.slice(0, 25)}…` : shop;
   const nameSize = label.length > 20 ? 20 : 24;
+  // The Bangla name, when set in Settings, sits on a second line of the sign.
+  const bn = String(branding.shopNameBn || "").trim();
+  const signH = bn ? 80 : 58;
   const mark = branding.logoUrl
     ? `<clipPath id="lsLogoClip"><circle cx="506" cy="40" r="23"/></clipPath><image href="${esc(branding.logoUrl)}" x="483" y="17" width="46" height="46" preserveAspectRatio="xMidYMid meet" clip-path="url(#lsLogoClip)"/>`
     : `<path d="M-12 -28 H12 V-12 H28 V12 H12 V28 H-12 V12 H-28 V-12 H-12 Z" transform="translate(506 40) scale(.4)" fill="#0f766e"/>`;
@@ -222,11 +225,12 @@ function loginSide() {
       <video class="scene-video" src="img/pharmacy-loop.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
       <div class="shop3d-sign">
         <svg viewBox="0 0 1482 833" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <rect x="470" y="12" width="540" height="58" rx="14" fill="#0b4f4a" fill-opacity=".92"/>
-          <rect x="478" y="18" width="524" height="46" rx="10" fill="none" stroke="#5eead4" stroke-opacity=".35"/>
-          <circle cx="506" cy="40" r="26" fill="#ffffff"/>
+          <rect x="470" y="12" width="540" height="${signH}" rx="14" fill="#0b4f4a" fill-opacity=".92"/>
+          <rect x="478" y="18" width="524" height="${signH - 12}" rx="10" fill="none" stroke="#5eead4" stroke-opacity=".35"/>
+          <circle cx="506" cy="${bn ? 42 : 40}" r="26" fill="#ffffff"/>
           ${mark}
-          <text x="546" y="48" fill="#ffffff" font-size="${nameSize}" font-weight="700" font-family="inherit">${esc(label)}</text>
+          <text x="546" y="${bn ? 44 : 48}" fill="#ffffff" font-size="${nameSize}" font-weight="700" font-family="inherit">${esc(label)}</text>
+          ${bn ? `<text x="546" y="76" fill="#ccfbf1" font-size="20" font-weight="600" font-family="'Kohinoor Bangla', 'Nirmala UI', 'Noto Sans Bengali', system-ui, sans-serif">${esc(bn)}</text>` : ""}
         </svg>
       </div>
     </div>
@@ -246,7 +250,7 @@ function showLogin(message = "", tone = "error") {
       ${loginSide()}
       <div class="login-card">
         ${logoHtml(icon("pos"))}
-        <h1>${esc(branding.appName || APP_NAME)}</h1>
+        <h1>${esc(branding.appName || APP_NAME)}${branding.shopNameBn ? `<span class="login-bn">${esc(String(branding.shopNameBn).trim())}</span>` : ""}</h1>
         <p class="muted">Staff sign-in</p>
         ${message ? `<div class="alert ${tone === "ok" ? "ok" : ""}" role="alert">${esc(message)}</div>` : ""}
         <form id="login-form" novalidate class="login-form">
