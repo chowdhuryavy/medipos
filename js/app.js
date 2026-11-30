@@ -172,8 +172,8 @@ function loginSide() {
   const label = shop.length > 20 ? `${shop.slice(0, 19)}…` : shop;
   const nameSize = label.length > 16 ? 15 : 18;
   const logo = branding.logoUrl
-    ? `<image href="${esc(branding.logoUrl)}" x="124" y="88" width="44" height="44" preserveAspectRatio="xMidYMid meet"/>`
-    : `<path d="M-12 -28 H12 V-12 H28 V12 H12 V28 H-12 V12 H-28 V-12 H-12 Z" transform="translate(146 110) scale(.42)" fill="#0f766e"/>`;
+    ? `<clipPath id="lsLogoClip"><circle cx="146" cy="99" r="26"/></clipPath><image href="${esc(branding.logoUrl)}" x="114" y="67" width="64" height="64" preserveAspectRatio="xMidYMid meet" clip-path="url(#lsLogoClip)"/>`
+    : `<path d="M-12 -28 H12 V-12 H28 V12 H12 V28 H-12 V12 H-28 V-12 H-12 Z" transform="translate(146 99) scale(.42)" fill="#0f766e"/>`;
   return `
   <aside class="login-side" aria-hidden="true">
     <svg viewBox="0 0 480 400" xmlns="http://www.w3.org/2000/svg">
