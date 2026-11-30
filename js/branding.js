@@ -29,9 +29,9 @@ export async function loadBranding() {
     const snap = await getDoc(doc(db, "branding", "public"));
     if (snap.exists()) {
       Object.assign(branding, snap.data());
-      const { shopName, shopNameBn, appName, logoUrl, brandColor, loadingStyle, loadingMessage } = branding;
+      const { shopName, shopNameBn, appName, logoUrl, iconPng, brandColor, loadingStyle, loadingMessage } = branding;
       try {
-        localStorage.setItem(CACHE_KEY, JSON.stringify({ shopName, shopNameBn, appName, logoUrl, brandColor, loadingStyle, loadingMessage }));
+        localStorage.setItem(CACHE_KEY, JSON.stringify({ shopName, shopNameBn, appName, logoUrl, iconPng, brandColor, loadingStyle, loadingMessage }));
       } catch {
         /* the logo may be too large to cache: the name still works */
       }
@@ -44,6 +44,13 @@ export async function loadBranding() {
   if (branding.shopName) document.title = branding.shopName;
   applyBrandIcons();
   return branding;
+}
+
+function iconVersion() {
+  const s = branding.iconPng || branding.logoUrl || "";
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
 }
 
 /** The logo image, or the default icon tile when no logo has been uploaded. */
@@ -82,7 +89,8 @@ export function applyBrandIcons() {
   if (branding.logoUrl) {
     const type = branding.logoUrl.match(/^data:([^;,]+)/)?.[1] || "image/png";
     setLink("icon", branding.logoUrl, type);
-    setLink("apple-touch-icon", "/api/logo");
+    // A new version number in the address makes the phone fetch the new icon instead of its saved one.
+    setLink("apple-touch-icon", `/api/logo?icon=1&v=${iconVersion()}`);
   }
   setMeta("apple-mobile-web-app-title", branding.appName || "MediPOS");
   setMeta("application-name", branding.appName || "MediPOS");

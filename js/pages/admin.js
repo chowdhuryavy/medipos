@@ -451,7 +451,9 @@ async function viewSettings(body) {
         onSubmit(lg, async (e) => {
           e.preventDefault();
           if (!changed) return close();
-          await setDoc(doc(db, "branding", "public"), { logoUrl, updatedAt: serverTimestamp() }, { merge: true });
+          // The phone's tab and home-screen icon must be a PNG, so a separate 180 px PNG is made from every new logo.
+          const iconPng = await touchIconFrom(logoUrl);
+          await setDoc(doc(db, "branding", "public"), { logoUrl, iconPng, updatedAt: serverTimestamp() }, { merge: true });
           await audit("branding.logo", { changed: true });
           toast("Logo saved", "success");
           close();
@@ -2002,6 +2004,27 @@ const LOGO_MAX_CHARS = 350_000;
 const LOGO_TYPES = /\.(png|jpe?g|webp|heic|heif|gif|bmp)$/i;
 
 // Decodes the picked file (including iPhone HEIC and large camera photos), scales it down and returns a PNG data URL.
+/** A 180 px PNG of the logo on white, for the phone's home screen and tab icon. Empty when there is no logo. */
+async function touchIconFrom(logoDataUrl) {
+  if (!logoDataUrl) return "";
+  const img = await new Promise((resolve, reject) => {
+    const i = new Image();
+    i.onload = () => resolve(i);
+    i.onerror = () => reject(new Error("The phone icon could not be made from this logo."));
+    i.src = logoDataUrl;
+  });
+  const c = document.createElement("canvas");
+  c.width = 180;
+  c.height = 180;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, 180, 180);
+  const k = Math.min(150 / img.width, 150 / img.height);
+  const w = img.width * k, h = img.height * k;
+  ctx.drawImage(img, (180 - w) / 2, (180 - h) / 2, w, h);
+  return c.toDataURL("image/png");
+}
+
 async function readLogo(file) {
   const looksLikeImage = file.type?.startsWith("image/") || LOGO_TYPES.test(file.name || "");
   if (!looksLikeImage) throw new Error("Choose an image file (PNG, JPG, WebP or HEIC).");

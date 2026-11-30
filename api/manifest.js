@@ -11,7 +11,7 @@ export default async function handler(req, res) {
   }
   const name = String(b.shopName || b.appName || "MediPOS").slice(0, 40);
   const icons = b.logoUrl
-    ? [192, 512].map((s) => ({ src: "/api/logo", sizes: `${s}x${s}`, type: "image/png", purpose: "any" }))
+    ? [192, 512].map((s) => ({ src: "/api/logo?icon=1", sizes: `${s}x${s}`, type: "image/png", purpose: "any" }))
     : [];
   res.setHeader("Content-Type", "application/manifest+json");
   res.setHeader("Cache-Control", "no-cache");
