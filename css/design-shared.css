@@ -20,3 +20,24 @@ html[data-theme="light"] .app-credit { --ac-by: var(--brand, #0f766e); --ac-ver-
 
 /* Bangla shop name under the English name on the sign-in card */
 .login-card .login-bn { display: block; margin-top: 4px; font-size: 17px; font-weight: 600; opacity: .85; font-family: "Kohinoor Bangla", "Nirmala UI", "Noto Sans Bengali", system-ui, sans-serif; }
+
+/* Credit line motion (same on every screen): a light sheen runs across "Designed by Avy" and the version badge floats gently. */
+html { --ac-glint: #fde68a; }
+html[data-theme="light"] { --ac-glint: #d97706; }
+.app-credit .ac-by {
+  background: linear-gradient(90deg, var(--ac-by) 0%, var(--ac-glint) 40%, var(--ac-by) 60%, var(--ac-by) 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: acSheen 4.5s linear infinite;
+}
+.app-credit .ac-ver {
+  display: inline-block;
+  animation: acFloat 3.2s ease-in-out infinite;
+}
+@keyframes acSheen { from { background-position: 100% 50%; } to { background-position: -150% 50%; } }
+@keyframes acFloat {
+  0%, 100% { transform: translateY(0); box-shadow: 0 0 0 0 rgba(94, 234, 212, .45); }
+  50% { transform: translateY(-2px); box-shadow: 0 0 0 6px rgba(94, 234, 212, 0); }
+}
