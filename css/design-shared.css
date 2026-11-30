@@ -41,7 +41,3 @@ html[data-theme="light"] { --ac-glint: #d97706; }
   0%, 100% { transform: translateY(0); box-shadow: 0 0 0 0 rgba(94, 234, 212, .45); }
   50% { transform: translateY(-2px); box-shadow: 0 0 0 6px rgba(94, 234, 212, 0); }
 }
-
-/* Admin-only security notice: a red banner across the top of the app (shown only when the signed-in role is admin). */
-.security-alert { background: #b91c1c; color: #fff; font-size: 13px; font-weight: 600; line-height: 1.4; padding: 8px 14px; text-align: center; position: relative; z-index: 5; }
-.security-alert strong { font-weight: 800; letter-spacing: .3px; }
