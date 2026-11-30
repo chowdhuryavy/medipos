@@ -117,43 +117,86 @@ const WALKER_LOOK = {
     bag: "#f59e0b", bagDark: "#b45309",
   },
 };
-function walker(x, delay, look) {
-  const id = look.id;
+// Shop interior: shelves of medicine boxes and bottles along the back wall. Skip ranges leave room for the poster and clock.
+function shelfBoxes(plankY, h, skip, seed) {
+  const colors = ["#5eead4", "#f59e0b", "#ffffff", "#0f766e", "#fca5a5", "#14b8a6", "#fbbf24", "#bfdbfe"];
+  let out = "";
+  let i = seed;
+  for (let x = 48; x < 430; i++) {
+    const w = 12 + ((i * 7) % 9);
+    const bh = h - ((i * 5) % 6);
+    const c = colors[i % colors.length];
+    const hit = skip.some(([a, b]) => x < b && x + w > a);
+    if (!hit) {
+      if (i % 4 === 0) {
+        out += `<rect x="${x + 2}" y="${plankY - bh - 4}" width="${w - 4}" height="${bh + 4}" rx="3" fill="${c}"/><rect x="${x + 4}" y="${plankY - bh - 7}" width="${w - 8}" height="4" rx="1" fill="#0b4f4a"/>`;
+      } else {
+        out += `<rect x="${x}" y="${plankY - bh}" width="${w}" height="${bh}" rx="1.5" fill="${c}"/><rect x="${x + 2}" y="${plankY - bh * 0.55}" width="${w - 4}" height="3" fill="#ffffff" opacity=".8"/>`;
+      }
+    }
+    x += w + 3;
+  }
+  return out;
+}
+
+// The pharmacist stands behind the counter (origin: the floor). Her arms are animated in styles.css: one greets, one reaches for a box.
+function pharmacistFigure() {
+  return `
+      <g transform="translate(330 350)">
+        <path d="M-17 -56 L-17 -84 Q-16 -95 0 -95 Q16 -95 17 -84 L17 -56 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+        <path d="M0 -92 V-60" stroke="#5eead4" stroke-width="2.4"/>
+        <path d="M-7 -90 L0 -82 L7 -90" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+        <circle cx="-9" cy="-72" r="3.4" fill="#0f766e"/>
+        <rect x="-3.5" y="-103" width="7" height="8" fill="#c98f66"/>
+        <ellipse cx="0" cy="-112" rx="11" ry="12" fill="#e9b88c"/>
+        <path d="M-11.5 -113 Q-11 -125 0 -125 Q11 -125 11.5 -113 Q6 -119 0 -119 Q-6 -119 -11.5 -113 Z" fill="#1f2937"/>
+        <circle cx="-4" cy="-111" r="1.4" fill="#1f2937"/><circle cx="4" cy="-111" r="1.4" fill="#1f2937"/>
+        <path d="M-3 -104 Q0 -101.5 3 -104" fill="none" stroke="#9a3412" stroke-width="1.3" stroke-linecap="round"/>
+        <g transform="translate(-16 -84)"><g class="sc-ph-pick">
+          <rect x="-4" y="0" width="8" height="28" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+          <circle cx="0" cy="31" r="4.5" fill="#e9b88c"/>
+          <rect class="sc-box" x="-6" y="25" width="12" height="9" rx="1.5" fill="#38bdf8"/>
+        </g></g>
+        <g transform="translate(16 -84)"><g class="sc-ph-greet">
+          <rect x="-4" y="0" width="8" height="28" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+          <circle cx="0" cy="31" r="4.5" fill="#e9b88c"/>
+        </g></g>
+      </g>`;
+}
+
+// One customer: walks in, points at a medicine, takes a bag and walks out. Legs and arms swing only while walking.
+function customerFigure(look) {
+  const id = "sc-cust";
+  const gradients = `
+        <linearGradient id="${id}-skin" x1="0" x2="1"><stop offset="0" stop-color="${look.skinLight}"/><stop offset="1" stop-color="${look.skin}"/></linearGradient>
+        <linearGradient id="${id}-shirt" x1="0" x2="1"><stop offset="0" stop-color="${look.shirtLight}"/><stop offset=".55" stop-color="${look.shirt}"/><stop offset="1" stop-color="${look.shirtDark}"/></linearGradient>
+        <linearGradient id="${id}-pants" x1="0" x2="1"><stop offset="0" stop-color="${look.trousersLight}"/><stop offset="1" stop-color="${look.trousers}"/></linearGradient>`;
   const hairBack = look.hairStyle === "long"
     ? `<path d="M-15 -106 Q-17 -124 0 -124 Q17 -124 15 -106 L17 -80 Q0 -76 -17 -80 Z" fill="${look.hair}"/>`
     : "";
   const hairFront = look.hairStyle === "long"
     ? `<path d="M-12 -108 Q-12 -122 2 -122 Q12 -120 12 -108 Q6 -116 -2 -116 Q-8 -114 -12 -108 Z" fill="${look.hair}"/>`
-    : `<path d="M-12.5 -106 Q-13.5 -121 0 -122 Q13.5 -121 12.5 -106 Q10 -113 6 -115 Q0 -110 -8 -115 Q-11 -112 -12.5 -106 Z" fill="${look.hair}"/>`;
-  const bag = look.bag
-    ? `<g transform="translate(2 40)"><path d="M0 4 Q3 -6 6 4" fill="none" stroke="${look.bagDark}" stroke-width="2"/><rect x="-2" y="4" width="16" height="18" rx="2.5" fill="${look.bag}"/><rect x="-2" y="4" width="16" height="4" fill="${look.bagDark}" opacity=".35"/></g>`
     : "";
-  const gradients = `
-        <linearGradient id="${id}-skin" x1="0" x2="1"><stop offset="0" stop-color="${look.skinLight}"/><stop offset="1" stop-color="${look.skin}"/></linearGradient>
-        <linearGradient id="${id}-shirt" x1="0" x2="1"><stop offset="0" stop-color="${look.shirtLight}"/><stop offset=".55" stop-color="${look.shirt}"/><stop offset="1" stop-color="${look.shirtDark}"/></linearGradient>
-        <linearGradient id="${id}-pants" x1="0" x2="1"><stop offset="0" stop-color="${look.trousersLight}"/><stop offset="1" stop-color="${look.trousers}"/></linearGradient>`;
+  const arm = (skinFill) => `
+          <rect x="-4" y="0" width="8" height="22" rx="4" fill="url(#${id}-shirt)"/>
+          <rect x="-3.5" y="20" width="7.5" height="19" rx="3.5" fill="url(#${id}-shirt)"/>
+          <ellipse cx="0" cy="42" rx="4" ry="5" fill="${skinFill}"/>`;
   return `
-      <g class="lg-walker" style="animation-delay:${delay}s"><g transform="translate(${x} 352)"><g class="lg-bob">
+      <g class="sc-cust"><g transform="translate(0 352)">
         <defs>${gradients}
         </defs>
         ${hairBack}
         <rect x="-4.5" y="-97" width="9" height="11" fill="${look.skinShade}"/>
-        <g class="lg-leg-a"><path d="M-12 -54 L-1 -54 L-2 -7 L-11 -7 Z" fill="url(#${id}-pants)"/><path d="M-13 -7 L-1 -7 L1 -1 Q-6 2 -15 -1 Z" fill="${look.shoes}"/></g>
-        <g class="lg-leg-b"><path d="M1 -54 L12 -54 L11 -7 L2 -7 Z" fill="url(#${id}-pants)"/><path d="M-1 -7 L11 -7 L15 -1 Q8 2 -1 -1 Z" fill="${look.shoes}"/></g>
+        <g class="sc-leg-a"><path d="M-12 -54 L-1 -54 L-2 -7 L-11 -7 Z" fill="url(#${id}-pants)"/><path d="M-13 -7 L-1 -7 L1 -1 Q-6 2 -15 -1 Z" fill="${look.shoes}"/></g>
+        <g class="sc-leg-b"><path d="M1 -54 L12 -54 L11 -7 L2 -7 Z" fill="url(#${id}-pants)"/><path d="M-1 -7 L11 -7 L15 -1 Q8 2 -1 -1 Z" fill="${look.shoes}"/></g>
         <path d="M-14 -58 Q0 -52 14 -58 L13 -48 Q0 -44 -13 -48 Z" fill="${look.trousers}"/>
         <path d="M-15 -89 Q0 -95 15 -89 Q18 -70 14 -52 Q0 -47 -14 -52 Q-18 -70 -15 -89 Z" fill="url(#${id}-shirt)"/>
         <path d="M-5 -92 L0 -84 L5 -92" fill="none" stroke="${look.shirtLight}" stroke-width="1.6" stroke-linejoin="round"/>
-        <g transform="translate(-13 -86)"><g class="lg-arm-b">
-          <rect x="-4" y="0" width="8" height="22" rx="4" fill="url(#${id}-shirt)"/>
-          <rect x="-3.5" y="20" width="7.5" height="19" rx="3.5" fill="url(#${id}-shirt)"/>
-          <ellipse cx="0" cy="42" rx="4" ry="5" fill="url(#${id}-skin)"/>
+        <g transform="translate(-13 -86)"><g class="sc-arm-back">${arm(look.skin)}
+          <g class="sc-bag" transform="translate(-6 38)"><path d="M3 4 Q6 -6 9 4" fill="none" stroke="${look.bagDark}" stroke-width="2"/><rect x="0" y="4" width="16" height="18" rx="2.5" fill="${look.bag}"/><rect x="0" y="4" width="16" height="4" fill="${look.bagDark}" opacity=".35"/></g>
         </g></g>
-        <g transform="translate(13 -86)"><g class="lg-arm-a">
-          <rect x="-4" y="0" width="8" height="22" rx="4" fill="url(#${id}-shirt)"/>
-          <rect x="-3.5" y="20" width="7.5" height="19" rx="3.5" fill="url(#${id}-shirt)"/>
-          <ellipse cx="0" cy="42" rx="4" ry="5" fill="url(#${id}-skin)"/>
-          ${bag}
-        </g></g>
+        <g transform="translate(13 -86)"><g class="sc-arm-front"><g class="sc-point">${arm(look.skin)}
+        </g></g></g>
         <path d="M-2 -97 L-2 -90 L2 -90 L2 -97 Z" fill="${look.skinShade}"/>
         <ellipse cx="-11.5" cy="-106" rx="2.2" ry="3.2" fill="${look.skin}"/>
         <ellipse cx="11.5" cy="-106" rx="2.2" ry="3.2" fill="${look.skin}"/>
@@ -162,9 +205,8 @@ function walker(x, delay, look) {
         <ellipse cx="-4.5" cy="-108" rx="2.1" ry="2.7" fill="#1f2937"/>
         <ellipse cx="4.5" cy="-108" rx="2.1" ry="2.7" fill="#1f2937"/>
         <path d="M-7.5 -113 Q-4.5 -115 -1.5 -113 M1.5 -113 Q4.5 -115 7.5 -113" fill="none" stroke="${look.hair}" stroke-width="1.9" stroke-linecap="round"/>
-        <path d="M0 -106 Q1.6 -102 0 -101 Q-1 -101 -1.6 -101" fill="none" stroke="${look.skinShade}" stroke-width="1" stroke-linecap="round"/>
         <path d="M-3.2 -97 Q0 -95 3.2 -97" fill="none" stroke="#9a3412" stroke-width="1.7" stroke-linecap="round"/>
-      </g></g></g>`;
+      </g></g>`;
 }
 
 function loginSide() {
@@ -190,81 +232,66 @@ function loginSide() {
 
       <ellipse cx="240" cy="356" rx="216" ry="8" fill="#042f2e" fill-opacity=".35"/>
       <rect x="36" y="350" width="408" height="16" rx="4" fill="#cfe9e4" fill-opacity=".7"/>
-      <path d="M76 350 V366 M116 350 V366 M156 350 V366 M196 350 V366 M236 350 V366 M276 350 V366 M316 350 V366 M356 350 V366 M396 350 V366 M436 350 V366" stroke="#0f766e" stroke-opacity=".12" stroke-width="1.5"/>
 
       <rect x="44" y="150" width="392" height="200" fill="url(#lsBrick)"/>
       <rect x="36" y="134" width="408" height="18" rx="4" fill="#0b4f4a"/>
       <rect x="36" y="150" width="408" height="3" fill="#fbbf24"/>
-
       <rect x="104" y="66" width="272" height="66" rx="14" fill="#0b4f4a" filter="url(#lsShadow)"/>
       <rect x="110" y="72" width="260" height="54" rx="10" fill="none" stroke="#5eead4" stroke-opacity=".35"/>
       <circle cx="146" cy="99" r="27" fill="#ffffff"/>
       ${logo}
       <text x="190" y="105" fill="#ffffff" font-size="${nameSize}" font-weight="700" font-family="inherit">${esc(label)}</text>
 
-      <rect x="60" y="150" width="360" height="0" fill="none"/>
+      <rect x="44" y="216" width="392" height="134" fill="#eef8f5"/>
+      <rect x="44" y="246" width="392" height="5" fill="#0b4f4a"/>
+      <rect x="44" y="282" width="392" height="5" fill="#0b4f4a"/>
+      <rect x="44" y="318" width="392" height="5" fill="#0b4f4a"/>
+      ${shelfBoxes(246, 24, [[146, 190], [316, 360]], 1)}
+      ${shelfBoxes(282, 26, [], 3)}
+      ${shelfBoxes(318, 30, [], 5)}
+
       <rect x="36" y="156" width="408" height="44" fill="url(#lsAwning)"/>
       <rect x="36" y="156" width="408" height="9" fill="#042f2e" fill-opacity=".22"/>
       <circle cx="53" cy="200" r="17" fill="#0f766e"/><circle cx="87" cy="200" r="17" fill="#f0fdfa"/><circle cx="121" cy="200" r="17" fill="#0f766e"/><circle cx="155" cy="200" r="17" fill="#f0fdfa"/><circle cx="189" cy="200" r="17" fill="#0f766e"/><circle cx="223" cy="200" r="17" fill="#f0fdfa"/><circle cx="257" cy="200" r="17" fill="#0f766e"/><circle cx="291" cy="200" r="17" fill="#f0fdfa"/><circle cx="325" cy="200" r="17" fill="#0f766e"/><circle cx="359" cy="200" r="17" fill="#f0fdfa"/><circle cx="393" cy="200" r="17" fill="#0f766e"/><circle cx="427" cy="200" r="17" fill="#f0fdfa"/>
 
-      <rect x="64" y="226" width="150" height="102" rx="6" fill="url(#lsGlass)" stroke="#0b4f4a" stroke-width="4"/>
-      <rect x="262" y="226" width="150" height="102" rx="6" fill="url(#lsGlass)" stroke="#0b4f4a" stroke-width="4"/>
-      <path d="M64 266 H214 M64 300 H214 M262 266 H412 M262 300 H412" stroke="#0b4f4a" stroke-width="3" stroke-opacity=".45"/>
-      <rect x="72" y="242" width="16" height="24" rx="2" fill="#5eead4"/><rect x="92" y="236" width="12" height="30" rx="2" fill="#f59e0b"/><rect x="108" y="244" width="18" height="22" rx="2" fill="#ffffff"/><rect x="130" y="238" width="14" height="28" rx="2" fill="#0f766e"/><rect x="148" y="248" width="20" height="18" rx="2" fill="#fca5a5"/><rect x="172" y="240" width="14" height="26" rx="2" fill="#5eead4"/><rect x="190" y="246" width="12" height="20" rx="2" fill="#ffffff"/><rect x="72" y="272" width="20" height="28" rx="2" fill="#ffffff"/><rect x="96" y="278" width="16" height="22" rx="2" fill="#14b8a6"/><rect x="116" y="270" width="22" height="30" rx="2" fill="#fbbf24"/><rect x="142" y="282" width="14" height="18" rx="2" fill="#0f766e"/><rect x="160" y="274" width="20" height="26" rx="2" fill="#ffffff"/><rect x="184" y="278" width="14" height="22" rx="2" fill="#f59e0b"/><rect x="270" y="240" width="14" height="26" rx="2" fill="#f59e0b"/><rect x="288" y="244" width="18" height="22" rx="2" fill="#ffffff"/><rect x="310" y="236" width="12" height="30" rx="2" fill="#5eead4"/><rect x="326" y="248" width="20" height="18" rx="2" fill="#0f766e"/><rect x="350" y="242" width="16" height="24" rx="2" fill="#ffffff"/><rect x="370" y="238" width="14" height="28" rx="2" fill="#fca5a5"/><rect x="388" y="246" width="12" height="20" rx="2" fill="#5eead4"/><rect x="270" y="272" width="22" height="28" rx="2" fill="#0f766e"/><rect x="296" y="278" width="14" height="22" rx="2" fill="#ffffff"/><rect x="314" y="270" width="18" height="30" rx="2" fill="#f59e0b"/><rect x="336" y="282" width="14" height="18" rx="2" fill="#5eead4"/><rect x="354" y="274" width="20" height="26" rx="2" fill="#ffffff"/><rect x="378" y="278" width="16" height="22" rx="2" fill="#14b8a6"/>
-      <path d="M74 232 L100 232 L74 262 Z M272 232 L298 232 L272 262 Z" fill="#ffffff" fill-opacity=".35"/>
+      <rect x="150" y="218" width="36" height="24" rx="2" fill="#ffffff" stroke="#0f766e" stroke-width="1.5"/>
+      <path d="M168 224 V236 M162 230 H174" stroke="#16a34a" stroke-width="3.5" stroke-linecap="round"/>
+      <circle cx="340" cy="230" r="12" fill="#ffffff" stroke="#0b4f4a" stroke-width="2.5"/>
+      <path d="M340 224 V230 L344 233" fill="none" stroke="#0b4f4a" stroke-width="1.8" stroke-linecap="round"/>
+      <line class="sc-sec" x1="340" y1="230" x2="340" y2="221" stroke="#ef4444" stroke-width="1"/>
 
-      <rect x="222" y="220" width="40" height="132" rx="3" fill="#0f766e"/>
-      <rect x="228" y="232" width="28" height="48" rx="3" fill="#d5f1ec"/>
-      <rect x="230" y="286" width="24" height="13" rx="2" fill="#16a34a"/>
-      <text x="242" y="296" fill="#ffffff" font-size="7.5" font-weight="700" text-anchor="middle" font-family="inherit">OPEN</text>
-      <rect x="232" y="306" width="20" height="3" rx="1.5" fill="#e5e7eb"/>
-      <circle cx="256" cy="262" r="2.2" fill="#fbbf24"/>
+      ${pharmacistFigure()}
+      <rect x="232" y="292" width="204" height="12" rx="2" fill="#14b8a6"/>
+      <rect x="232" y="304" width="204" height="46" fill="#0b4f4a"/>
+      <path d="M262 316 H406 M262 330 H406" stroke="#042f2e" stroke-opacity=".35" stroke-width="2"/>
 
-      <rect x="58" y="200" width="14" height="6" rx="2" fill="#334155"/><circle cx="65" cy="212" r="26" fill="url(#lsGlow)"/>
-      <rect x="408" y="200" width="14" height="6" rx="2" fill="#334155"/><circle cx="415" cy="212" r="26" fill="url(#lsGlow)"/>
-
-      <rect x="36" y="330" width="26" height="22" rx="4" fill="#fb923c"/><circle cx="49" cy="322" r="13" fill="#10b981"/><circle cx="42" cy="312" r="8" fill="#34d399"/>
-      <rect x="418" y="330" width="26" height="22" rx="4" fill="#fb923c"/><circle cx="431" cy="322" r="13" fill="#10b981"/><circle cx="424" cy="312" r="8" fill="#34d399"/>
-
-      ${walker(446, 0, WALKER_LOOK.a)}
-      ${walker(468, -3.2, WALKER_LOOK.b)}
-      <rect x="60" y="150" width="360" height="0" fill="none"/>
-      <rect x="36" y="156" width="408" height="44" fill="url(#lsAwning)"/>
-      <rect x="36" y="156" width="408" height="9" fill="#042f2e" fill-opacity=".22"/>
-      <circle cx="53" cy="200" r="17" fill="#0f766e"/><circle cx="87" cy="200" r="17" fill="#f0fdfa"/><circle cx="121" cy="200" r="17" fill="#0f766e"/><circle cx="155" cy="200" r="17" fill="#f0fdfa"/><circle cx="189" cy="200" r="17" fill="#0f766e"/><circle cx="223" cy="200" r="17" fill="#f0fdfa"/><circle cx="257" cy="200" r="17" fill="#0f766e"/><circle cx="291" cy="200" r="17" fill="#f0fdfa"/><circle cx="325" cy="200" r="17" fill="#0f766e"/><circle cx="359" cy="200" r="17" fill="#f0fdfa"/><circle cx="393" cy="200" r="17" fill="#0f766e"/><circle cx="427" cy="200" r="17" fill="#f0fdfa"/>
-
-      <rect x="64" y="226" width="150" height="102" rx="6" fill="url(#lsGlass)" stroke="#0b4f4a" stroke-width="4"/>
-      <rect x="262" y="226" width="150" height="102" rx="6" fill="url(#lsGlass)" stroke="#0b4f4a" stroke-width="4"/>
-      <path d="M64 266 H214 M64 300 H214 M262 266 H412 M262 300 H412" stroke="#0b4f4a" stroke-width="3" stroke-opacity=".45"/>
-      <rect x="72" y="242" width="16" height="24" rx="2" fill="#5eead4"/><rect x="92" y="236" width="12" height="30" rx="2" fill="#f59e0b"/><rect x="108" y="244" width="18" height="22" rx="2" fill="#ffffff"/><rect x="130" y="238" width="14" height="28" rx="2" fill="#0f766e"/><rect x="148" y="248" width="20" height="18" rx="2" fill="#fca5a5"/><rect x="172" y="240" width="14" height="26" rx="2" fill="#5eead4"/><rect x="190" y="246" width="12" height="20" rx="2" fill="#ffffff"/><rect x="72" y="272" width="20" height="28" rx="2" fill="#ffffff"/><rect x="96" y="278" width="16" height="22" rx="2" fill="#14b8a6"/><rect x="116" y="270" width="22" height="30" rx="2" fill="#fbbf24"/><rect x="142" y="282" width="14" height="18" rx="2" fill="#0f766e"/><rect x="160" y="274" width="20" height="26" rx="2" fill="#ffffff"/><rect x="184" y="278" width="14" height="22" rx="2" fill="#f59e0b"/><rect x="270" y="240" width="14" height="26" rx="2" fill="#f59e0b"/><rect x="288" y="244" width="18" height="22" rx="2" fill="#ffffff"/><rect x="310" y="236" width="12" height="30" rx="2" fill="#5eead4"/><rect x="326" y="248" width="20" height="18" rx="2" fill="#0f766e"/><rect x="350" y="242" width="16" height="24" rx="2" fill="#ffffff"/><rect x="370" y="238" width="14" height="28" rx="2" fill="#fca5a5"/><rect x="388" y="246" width="12" height="20" rx="2" fill="#5eead4"/><rect x="270" y="272" width="22" height="28" rx="2" fill="#0f766e"/><rect x="296" y="278" width="14" height="22" rx="2" fill="#ffffff"/><rect x="314" y="270" width="18" height="30" rx="2" fill="#f59e0b"/><rect x="336" y="282" width="14" height="18" rx="2" fill="#5eead4"/><rect x="354" y="274" width="20" height="26" rx="2" fill="#ffffff"/><rect x="378" y="278" width="16" height="22" rx="2" fill="#14b8a6"/>
-      <path d="M74 232 L100 232 L74 262 Z M272 232 L298 232 L272 262 Z" fill="#ffffff" fill-opacity=".35"/>
-
-      <rect x="222" y="220" width="40" height="132" rx="3" fill="#0f766e"/>
-      <rect x="228" y="232" width="28" height="48" rx="3" fill="#d5f1ec"/>
-      <rect x="230" y="286" width="24" height="13" rx="2" fill="#16a34a"/>
-      <text x="242" y="296" fill="#ffffff" font-size="7.5" font-weight="700" text-anchor="middle" font-family="inherit">OPEN</text>
-      <rect x="232" y="306" width="20" height="3" rx="1.5" fill="#e5e7eb"/>
-      <circle cx="256" cy="262" r="2.2" fill="#fbbf24"/>
-
-      <rect x="58" y="200" width="14" height="6" rx="2" fill="#334155"/><circle cx="65" cy="212" r="26" fill="url(#lsGlow)"/>
-      <rect x="408" y="200" width="14" height="6" rx="2" fill="#334155"/><circle cx="415" cy="212" r="26" fill="url(#lsGlow)"/>
-
-      <rect x="36" y="330" width="26" height="22" rx="4" fill="#fb923c"/><circle cx="49" cy="322" r="13" fill="#10b981"/><circle cx="42" cy="312" r="8" fill="#34d399"/>
-      <rect x="418" y="330" width="26" height="22" rx="4" fill="#fb923c"/><circle cx="431" cy="322" r="13" fill="#10b981"/><circle cx="424" cy="312" r="8" fill="#34d399"/>
-
-      <g class="lg-walker">
-        <g transform="translate(446 352)">
-          <g class="lg-bob">
-            <rect class="lg-leg-a" x="-9" y="-46" width="7" height="46" rx="3" fill="#334155"/>
-            <rect class="lg-leg-b" x="2" y="-46" width="7" height="46" rx="3" fill="#1e293b"/>
-            <rect x="-14" y="-98" width="28" height="56" rx="10" fill="#3b82f6"/>
-            <rect x="8" y="-80" width="16" height="22" rx="3" fill="#fbbf24"/>
-            <path d="M12 -80 Q16 -92 20 -80" fill="none" stroke="#b45309" stroke-width="2"/>
-            <circle cx="0" cy="-114" r="14" fill="#f2c9a0"/>
-            <path d="M-14 -116 Q-14 -132 0 -131 Q14 -132 14 -116 Q8 -124 0 -124 Q-8 -124 -14 -116 Z" fill="#1f2937"/>
-          </g>
-        </g>
+      <rect x="270" y="246" width="46" height="30" rx="3" fill="#1e293b"/>
+      <rect x="274" y="250" width="38" height="22" rx="1.5" fill="#5eead4" fill-opacity=".9"/>
+      <rect x="278" y="256" width="24" height="2.5" fill="#0f766e"/>
+      <rect x="278" y="262" width="16" height="2.5" fill="#0f766e"/>
+      <rect x="290" y="276" width="6" height="16" fill="#334155"/>
+      <rect x="282" y="290" width="22" height="3" fill="#334155"/>
+      <rect x="334" y="284" width="16" height="8" rx="3" fill="#334155"/>
+      <rect class="sc-laser" x="350" y="287" width="20" height="1.8" fill="#ef4444"/>
+      <rect x="380" y="278" width="38" height="14" rx="3" fill="#e2e8f0" stroke="#94a3b8"/>
+      <g class="sc-paper">
+        <rect x="386" y="258" width="26" height="20" fill="#ffffff" stroke="#cbd5e1" stroke-width=".8"/>
+        <rect x="390" y="264" width="18" height="1.6" fill="#94a3b8"/>
+        <rect x="390" y="269" width="14" height="1.6" fill="#94a3b8"/>
       </g>
+
+      <rect x="80" y="226" width="54" height="124" rx="4" fill="url(#lsGlass)" stroke="#0b4f4a" stroke-width="4"/>
+      <path d="M107 226 V350" stroke="#0b4f4a" stroke-width="2.5"/>
+      <rect x="92" y="240" width="30" height="12" rx="2" fill="#16a34a"/>
+      <text x="107" y="249" fill="#ffffff" font-size="7" font-weight="700" text-anchor="middle" font-family="inherit">OPEN</text>
+      <rect x="124" y="286" width="3" height="18" rx="1.5" fill="#334155"/>
+
+      ${customerFigure(WALKER_LOOK.b)}
+
+      <rect x="36" y="330" width="26" height="22" rx="4" fill="#fb923c"/><circle cx="49" cy="322" r="13" fill="#10b981"/><circle cx="42" cy="312" r="8" fill="#34d399"/>
+      <rect x="418" y="330" width="26" height="22" rx="4" fill="#fb923c"/><circle cx="431" cy="322" r="13" fill="#10b981"/><circle cx="424" cy="312" r="8" fill="#34d399"/>
+      <rect x="58" y="200" width="14" height="6" rx="2" fill="#334155"/><circle cx="65" cy="212" r="26" fill="url(#lsGlow)"/>
+      <rect x="408" y="200" width="14" height="6" rx="2" fill="#334155"/><circle cx="415" cy="212" r="26" fill="url(#lsGlow)"/>
     </svg>
     <p class="login-eyebrow">Point of sale</p>
     <h2>Sell, stock and accounts in one place.</h2>

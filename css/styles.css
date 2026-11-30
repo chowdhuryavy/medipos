@@ -2159,21 +2159,163 @@ html[data-lang="bn"] body { line-height: 1.6; }
   .login-side svg { height: min(58vh, 620px); width: auto; max-width: 100%; }
 }
 
-/* Sign-in side panel: the customer walks in through the shop door on a loop, with a swinging step. */
-.lg-walker { animation: lsWalk 7s ease-in-out infinite; }
-.lg-bob { animation: lsBob .5s ease-in-out infinite alternate; }
-.lg-leg-a, .lg-leg-b { transform-box: fill-box; transform-origin: 50% 0; animation: lsLeg .5s ease-in-out infinite alternate; }
-.lg-leg-b { animation-direction: alternate-reverse; }
-.lg-arm-a, .lg-arm-b { transform-box: fill-box; transform-origin: 50% 0; animation: lsLeg .5s ease-in-out infinite alternate; }
-.lg-arm-a { animation-direction: alternate-reverse; }
-@keyframes lsWalk {
-  0% { transform: translateX(0); opacity: 0; }
-  8% { opacity: 1; }
-  72% { transform: translateX(-150px); opacity: 1; }
-  88%, 100% { transform: translateX(-165px); opacity: 0; }
+/* Sign-in scene: one 16-second loop. A customer walks in, points at a medicine, the pharmacist greets and picks it up,
+   the scanner reads it, the receipt prints, and the customer takes a bag and leaves. Only transform and opacity animate. */
+.sc-cust { animation: scCust 16s linear infinite; }
+.sc-leg-a, .sc-leg-b, .sc-arm-back, .sc-arm-front { transform-box: fill-box; transform-origin: 50% 0; }
+.sc-leg-a { animation: scLegA 16s linear infinite; }
+.sc-leg-b { animation: scLegB 16s linear infinite; }
+.sc-arm-back { animation: scArmBack 16s linear infinite; }
+.sc-arm-front { animation: scArmFront 16s linear infinite; }
+.sc-point { transform-box: fill-box; transform-origin: 50% 0; animation: scPoint 16s ease-in-out infinite; }
+.sc-bag { animation: scBag 16s linear infinite; }
+.sc-ph-greet, .sc-ph-pick { transform-box: fill-box; transform-origin: 50% 0; }
+.sc-ph-greet { animation: scPhGreet 16s ease-in-out infinite; }
+.sc-ph-pick { animation: scPhPick 16s ease-in-out infinite; }
+.sc-box { animation: scBox 16s linear infinite; }
+.sc-laser { transform-box: fill-box; transform-origin: 0 50%; animation: scLaser 16s linear infinite; }
+.sc-paper { transform-box: fill-box; transform-origin: 50% 100%; animation: scPaper 16s linear infinite; }
+.sc-sec { transform-box: view-box; transform-origin: 340px 230px; animation: scSec 60s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .sc-cust, .sc-leg-a, .sc-leg-b, .sc-arm-back, .sc-arm-front, .sc-point, .sc-ph-greet, .sc-ph-pick, .sc-box, .sc-laser, .sc-paper, .sc-bag, .sc-sec { animation: none; } .sc-cust { transform: translate(205px, 0); } .sc-bag, .sc-box { opacity: 1; } }
+@keyframes scCust {
+  0% { opacity: 0; transform: translate(110px, 0) scale(1, 1); }
+  1% { opacity: 1; transform: translate(110px, 0) scale(1, 1); }
+  14% { opacity: 1; transform: translate(205px, 0) scale(1, 1); }
+  74% { opacity: 1; transform: translate(205px, 0) scale(1, 1); }
+  74.5% { opacity: 1; transform: translate(205px, 0) scale(-1, 1); }
+  88% { opacity: 1; transform: translate(110px, 0) scale(-1, 1); }
+  90% { opacity: 0; transform: translate(110px, 0) scale(-1, 1); }
+  100% { opacity: 0; transform: translate(110px, 0) scale(-1, 1); }
 }
-@keyframes lsLeg { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
-@keyframes lsBob { from { transform: translateY(0); } to { transform: translateY(-2px); } }
+@keyframes scLegA {
+  0% { transform: rotate(0deg); }
+  2.5% { transform: rotate(16deg); }
+  5% { transform: rotate(-16deg); }
+  7.5% { transform: rotate(16deg); }
+  10% { transform: rotate(-16deg); }
+  12.5% { transform: rotate(16deg); }
+  14% { transform: rotate(0deg); }
+  74% { transform: rotate(0deg); }
+  76.5% { transform: rotate(16deg); }
+  79% { transform: rotate(-16deg); }
+  81.5% { transform: rotate(16deg); }
+  84% { transform: rotate(-16deg); }
+  86.5% { transform: rotate(16deg); }
+  88% { transform: rotate(0deg); }
+  100% { transform: rotate(0deg); }
+}
+@keyframes scLegB {
+  0% { transform: rotate(0deg); }
+  2.5% { transform: rotate(-16deg); }
+  5% { transform: rotate(16deg); }
+  7.5% { transform: rotate(-16deg); }
+  10% { transform: rotate(16deg); }
+  12.5% { transform: rotate(-16deg); }
+  14% { transform: rotate(0deg); }
+  74% { transform: rotate(0deg); }
+  76.5% { transform: rotate(-16deg); }
+  79% { transform: rotate(16deg); }
+  81.5% { transform: rotate(-16deg); }
+  84% { transform: rotate(16deg); }
+  86.5% { transform: rotate(-16deg); }
+  88% { transform: rotate(0deg); }
+  100% { transform: rotate(0deg); }
+}
+@keyframes scArmBack {
+  0% { transform: rotate(0deg); }
+  2.5% { transform: rotate(-10deg); }
+  5% { transform: rotate(10deg); }
+  7.5% { transform: rotate(-10deg); }
+  10% { transform: rotate(10deg); }
+  12.5% { transform: rotate(-10deg); }
+  14% { transform: rotate(0deg); }
+  74% { transform: rotate(0deg); }
+  76.5% { transform: rotate(-10deg); }
+  79% { transform: rotate(10deg); }
+  81.5% { transform: rotate(-10deg); }
+  84% { transform: rotate(10deg); }
+  86.5% { transform: rotate(-10deg); }
+  88% { transform: rotate(0deg); }
+  100% { transform: rotate(0deg); }
+}
+@keyframes scArmFront {
+  0% { transform: rotate(0deg); }
+  2.5% { transform: rotate(10deg); }
+  5% { transform: rotate(-10deg); }
+  7.5% { transform: rotate(10deg); }
+  10% { transform: rotate(-10deg); }
+  12.5% { transform: rotate(10deg); }
+  14% { transform: rotate(0deg); }
+  74% { transform: rotate(0deg); }
+  76.5% { transform: rotate(10deg); }
+  79% { transform: rotate(-10deg); }
+  81.5% { transform: rotate(10deg); }
+  84% { transform: rotate(-10deg); }
+  86.5% { transform: rotate(10deg); }
+  88% { transform: rotate(0deg); }
+  100% { transform: rotate(0deg); }
+}
+@keyframes scPoint {
+  0% { transform: rotate(0deg); }
+  19% { transform: rotate(0deg); }
+  20% { transform: rotate(-80deg); }
+  30% { transform: rotate(-80deg); }
+  32% { transform: rotate(0deg); }
+  100% { transform: rotate(0deg); }
+}
+@keyframes scBag {
+  0% { opacity: 0; }
+  58% { opacity: 0; }
+  60% { opacity: 1; }
+  88% { opacity: 1; }
+  89% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes scPhGreet {
+  0% { transform: rotate(0deg); }
+  14% { transform: rotate(0deg); }
+  16% { transform: rotate(-150deg); }
+  18% { transform: rotate(-125deg); }
+  20% { transform: rotate(-150deg); }
+  22% { transform: rotate(-125deg); }
+  24% { transform: rotate(-150deg); }
+  26% { transform: rotate(0deg); }
+  100% { transform: rotate(0deg); }
+}
+@keyframes scPhPick {
+  0% { transform: rotate(0deg); }
+  30% { transform: rotate(0deg); }
+  32% { transform: rotate(150deg); }
+  40% { transform: rotate(150deg); }
+  44% { transform: rotate(0deg); }
+  100% { transform: rotate(0deg); }
+}
+@keyframes scBox {
+  0% { opacity: 0; }
+  31% { opacity: 0; }
+  32% { opacity: 1; }
+  46% { opacity: 1; }
+  47% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes scLaser {
+  0% { transform: scaleX(0); }
+  39% { transform: scaleX(0); }
+  42% { transform: scaleX(1); }
+  46% { transform: scaleX(1); }
+  48% { transform: scaleX(0); }
+  100% { transform: scaleX(0); }
+}
+@keyframes scPaper {
+  0% { transform: scaleY(0); }
+  46% { transform: scaleY(0); }
+  52% { transform: scaleY(1); }
+  74% { transform: scaleY(1); }
+  75% { transform: scaleY(0); }
+  100% { transform: scaleY(0); }
+}
+@keyframes scSec { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
 
 /* Desktop sign-in on laptop-height screens (under 960px tall): no enlarging zoom and tighter spacing,
    so the whole card and its footer fit without scrolling. Taller screens keep the larger size above. */
