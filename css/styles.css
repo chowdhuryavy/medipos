@@ -2366,8 +2366,7 @@ html[data-lang="bn"] body { line-height: 1.6; }
 /* Sign-in picture: the 3D pharmacy with the animated pharmacist and customer on top, and the shop name on a board across the top. */
 .login-side .shop3d { position: relative; aspect-ratio: 1482 / 833; border-radius: 22px; overflow: hidden; box-shadow: 0 30px 50px -18px rgba(2, 44, 40, .55); animation: float 9s ease-in-out infinite; }
 .login-side .shop3d img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
-.login-side .shop3d img.scene-out { opacity: 1; }
-.login-side .shop3d img.scene-in { opacity: 0; }
+.login-side .shop3d video.scene-video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
 .login-side .shop3d svg, .login-side .shop3d-sign svg { position: absolute; inset: 0; width: 100%; height: 100%; animation: none; filter: none; }
 .login-side .shop3d-sign { position: absolute; inset: 0; pointer-events: none; }
 .login-side .shop3d-sign svg { overflow: visible; }

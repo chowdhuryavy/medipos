@@ -219,22 +219,7 @@ function loginSide() {
   return `
   <aside class="login-side" aria-hidden="true">
     <div class="shop3d">
-      <img class="scene-out" src="img/pharmacy-outside.jpg" alt="" draggable="false" />
-      <img class="scene-in" src="img/pharmacy-3d.jpg" alt="" draggable="false" />
-      <svg viewBox="0 0 1482 833" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <defs>
-          <clipPath id="shop-clip"><rect x="0" y="0" width="1482" height="330"/></clipPath>
-        </defs>
-        <g clip-path="url(#shop-clip)"><g class="sc-ph-walk">${pharmacistFigure(680, 338, 1.06)}</g></g>
-        <rect class="sc-laser" x="618" y="338" width="66" height="2.6" rx="1.3" fill="#ef4444"/>
-        <rect x="528" y="306" width="40" height="14" rx="3" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
-        <g class="sc-paper">
-          <rect x="535" y="288" width="26" height="18" fill="#ffffff" stroke="#cbd5e1" stroke-width=".8"/>
-          <rect x="539" y="294" width="18" height="1.8" fill="#94a3b8"/>
-          <rect x="539" y="299" width="14" height="1.8" fill="#94a3b8"/>
-        </g>
-        ${customerFigure(WALKER_LOOK.b)}
-      </svg>
+      <video class="scene-video" src="img/pharmacy-loop.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
       <div class="shop3d-sign">
         <svg viewBox="0 0 1482 833" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <rect x="470" y="12" width="540" height="58" rx="14" fill="#0b4f4a" fill-opacity=".92"/>
