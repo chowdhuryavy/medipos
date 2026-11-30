@@ -595,6 +595,7 @@ function buildShell() {
         ${designCredit()}
       </aside>
       <div class="main">
+        ${session.role === "admin" ? `<div class="security-alert" role="alert"><strong>Security:</strong> Sign out when you leave this computer. Never share admin accounts or passwords. Only administrators see this notice.</div>` : ""}
         <header class="topbar">
           <button class="menu-btn menu-style-${menuStyle}" id="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar">
             <span class="menu-grid" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
