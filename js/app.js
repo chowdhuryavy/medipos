@@ -566,7 +566,20 @@ function navGroups(items) {
   return groups.filter((g) => g.items.length);
 }
 
+// Printed in the browser console for staff only. Administrators and the sign-in page print nothing.
+let staffWarned = false;
+function warnStaffConsole() {
+  if (staffWarned || !session || session.role === "admin") return;
+  staffWarned = true;
+  console.log(
+    "%c SECURITY WARNING %c This system is private. Unauthorised access, copying or changing of data is prohibited. Do not paste or run anything here that someone else gave you.",
+    "background:#b91c1c;color:#fff;font-weight:800;padding:4px 8px;border-radius:4px",
+    "color:#b91c1c;font-weight:600"
+  );
+}
+
 function buildShell() {
+  warnStaffConsole();
   setState("app");
   const menuStyle = MENU_STYLE_KEYS.includes(settings.menuStyle) ? settings.menuStyle : "classic";
   const items = navItems();
