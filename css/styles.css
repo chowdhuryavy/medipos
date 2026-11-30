@@ -2956,8 +2956,8 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 /* The sign-in card is always white, so the credit and version use light-card colours in both themes.
    The version line sits outside .app-credit, so the colours are set on the card itself. */
 .login-card { --ac-by: #0f766e; --ac-ver-fg: #0f172a; --ac-ver-bg: #e6fffa; --ac-ver-bd: #99f6e4; }
-/* The card is a little darker than white so it sits better on the teal background. */
-.login-card, .login-screen.has-side .login-card { background: #d4e9e4; }
+/* The card is darker than before, so it sits better on the teal background. */
+.login-card, .login-screen.has-side .login-card { background: #bcdad2; }
 /* Field labels and inputs on the light sign-in card: dark text, light fields (also when the browser autofills them). */
 .login-screen .login-card label, .login-screen .login-card .field-label { color: #334155; opacity: 1; }
 .login-screen .login-card input, .login-screen .login-card input:-webkit-autofill {

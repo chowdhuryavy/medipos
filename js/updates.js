@@ -2,7 +2,7 @@
 import { VERSION } from "./version.js";
 import { esc } from "./core.js";
 
-const CHECK_EVERY = 10 * 60 * 1000;
+const CHECK_EVERY = 2 * 60 * 1000;
 
 async function liveVersion() {
   const res = await fetch(`/js/version.js?check=${Date.now()}`, { cache: "no-store" });
@@ -49,7 +49,7 @@ function showBanner(latest) {
   bar.querySelector("#ub-reload").addEventListener("click", () => location.reload());
 }
 
-/** Checks now and then every 10 minutes, and whenever the person comes back to the app. */
+/** Checks every 2 minutes, and whenever the person comes back to the app. */
 export function checkForUpdate() {
   return liveVersion().then((latest) => {
     if (latest && latest !== VERSION) showBanner(latest);
