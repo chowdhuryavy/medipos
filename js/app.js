@@ -105,167 +105,19 @@ function friendlyError(err) {
 
 // Desktop side picture on the sign-in screen. Inline SVG, so no image file and no change to the Content-Security-Policy.
 /* The left panel of the desktop sign-in: a medicine shop with the shop's name and logo on its sign, and a customer walking in. */
-// Two customers walking in front of the shop. Each has shaded clothes, a face, hair, hands and shoes.
-const WALKER_LOOK = {
-  a: {
-    id: "wa", skin: "#e9b88c", skinLight: "#f6d2b2", skinShade: "#c98f66", hair: "#1f2937", hairStyle: "short",
-    shirt: "#2563eb", shirtLight: "#60a5fa", shirtDark: "#1e40af", trousers: "#1e293b", trousersLight: "#334155", shoes: "#0f172a",
-  },
-  b: {
-    id: "wb", skin: "#a86b45", skinLight: "#c58a62", skinShade: "#7c4a2d", hair: "#2b1d14", hairStyle: "long",
-    shirt: "#e11d48", shirtLight: "#fb7185", shirtDark: "#9f1239", trousers: "#334155", trousersLight: "#475569", shoes: "#e2e8f0",
-    bag: "#f59e0b", bagDark: "#b45309",
-  },
-};
-function walker(x, delay, look) {
-  const id = look.id;
-  const hairBack = look.hairStyle === "long"
-    ? `<path d="M-15 -106 Q-17 -124 0 -124 Q17 -124 15 -106 L17 -80 Q0 -76 -17 -80 Z" fill="${look.hair}"/>`
-    : "";
-  const hairFront = look.hairStyle === "long"
-    ? `<path d="M-12 -108 Q-12 -122 2 -122 Q12 -120 12 -108 Q6 -116 -2 -116 Q-8 -114 -12 -108 Z" fill="${look.hair}"/>`
-    : `<path d="M-12.5 -106 Q-13.5 -121 0 -122 Q13.5 -121 12.5 -106 Q10 -113 6 -115 Q0 -110 -8 -115 Q-11 -112 -12.5 -106 Z" fill="${look.hair}"/>`;
-  const bag = look.bag
-    ? `<g transform="translate(2 40)"><path d="M0 4 Q3 -6 6 4" fill="none" stroke="${look.bagDark}" stroke-width="2"/><rect x="-2" y="4" width="16" height="18" rx="2.5" fill="${look.bag}"/><rect x="-2" y="4" width="16" height="4" fill="${look.bagDark}" opacity=".35"/></g>`
-    : "";
-  const gradients = `
-        <linearGradient id="${id}-skin" x1="0" x2="1"><stop offset="0" stop-color="${look.skinLight}"/><stop offset="1" stop-color="${look.skin}"/></linearGradient>
-        <linearGradient id="${id}-shirt" x1="0" x2="1"><stop offset="0" stop-color="${look.shirtLight}"/><stop offset=".55" stop-color="${look.shirt}"/><stop offset="1" stop-color="${look.shirtDark}"/></linearGradient>
-        <linearGradient id="${id}-pants" x1="0" x2="1"><stop offset="0" stop-color="${look.trousersLight}"/><stop offset="1" stop-color="${look.trousers}"/></linearGradient>`;
-  return `
-      <g class="lg-walker" style="animation-delay:${delay}s"><g transform="translate(${x} 352)"><g class="lg-bob">
-        <defs>${gradients}
-        </defs>
-        ${hairBack}
-        <rect x="-4.5" y="-97" width="9" height="11" fill="${look.skinShade}"/>
-        <g class="lg-leg-a"><path d="M-12 -54 L-1 -54 L-2 -7 L-11 -7 Z" fill="url(#${id}-pants)"/><path d="M-13 -7 L-1 -7 L1 -1 Q-6 2 -15 -1 Z" fill="${look.shoes}"/></g>
-        <g class="lg-leg-b"><path d="M1 -54 L12 -54 L11 -7 L2 -7 Z" fill="url(#${id}-pants)"/><path d="M-1 -7 L11 -7 L15 -1 Q8 2 -1 -1 Z" fill="${look.shoes}"/></g>
-        <path d="M-14 -58 Q0 -52 14 -58 L13 -48 Q0 -44 -13 -48 Z" fill="${look.trousers}"/>
-        <path d="M-15 -89 Q0 -95 15 -89 Q18 -70 14 -52 Q0 -47 -14 -52 Q-18 -70 -15 -89 Z" fill="url(#${id}-shirt)"/>
-        <path d="M-5 -92 L0 -84 L5 -92" fill="none" stroke="${look.shirtLight}" stroke-width="1.6" stroke-linejoin="round"/>
-        <g transform="translate(-13 -86)"><g class="lg-arm-b">
-          <rect x="-4" y="0" width="8" height="22" rx="4" fill="url(#${id}-shirt)"/>
-          <rect x="-3.5" y="20" width="7.5" height="19" rx="3.5" fill="url(#${id}-shirt)"/>
-          <ellipse cx="0" cy="42" rx="4" ry="5" fill="url(#${id}-skin)"/>
-        </g></g>
-        <g transform="translate(13 -86)"><g class="lg-arm-a">
-          <rect x="-4" y="0" width="8" height="22" rx="4" fill="url(#${id}-shirt)"/>
-          <rect x="-3.5" y="20" width="7.5" height="19" rx="3.5" fill="url(#${id}-shirt)"/>
-          <ellipse cx="0" cy="42" rx="4" ry="5" fill="url(#${id}-skin)"/>
-          ${bag}
-        </g></g>
-        <path d="M-2 -97 L-2 -90 L2 -90 L2 -97 Z" fill="${look.skinShade}"/>
-        <ellipse cx="-11.5" cy="-106" rx="2.2" ry="3.2" fill="${look.skin}"/>
-        <ellipse cx="11.5" cy="-106" rx="2.2" ry="3.2" fill="${look.skin}"/>
-        <ellipse cx="0" cy="-108" rx="11.5" ry="13" fill="url(#${id}-skin)"/>
-        ${hairFront}
-        <ellipse cx="-4.5" cy="-108" rx="2.1" ry="2.7" fill="#1f2937"/>
-        <ellipse cx="4.5" cy="-108" rx="2.1" ry="2.7" fill="#1f2937"/>
-        <path d="M-7.5 -113 Q-4.5 -115 -1.5 -113 M1.5 -113 Q4.5 -115 7.5 -113" fill="none" stroke="${look.hair}" stroke-width="1.9" stroke-linecap="round"/>
-        <path d="M0 -106 Q1.6 -102 0 -101 Q-1 -101 -1.6 -101" fill="none" stroke="${look.skinShade}" stroke-width="1" stroke-linecap="round"/>
-        <path d="M-3.2 -97 Q0 -95 3.2 -97" fill="none" stroke="#9a3412" stroke-width="1.7" stroke-linecap="round"/>
-      </g></g></g>`;
-}
-
 function loginSide() {
   const shop = branding.shopName || branding.appName || APP_NAME;
-  const label = shop.length > 20 ? `${shop.slice(0, 19)}…` : shop;
-  const nameSize = label.length > 16 ? 15 : 18;
-  const logo = branding.logoUrl
-    ? `<clipPath id="lsLogoClip"><circle cx="146" cy="99" r="26"/></clipPath><image href="${esc(branding.logoUrl)}" x="114" y="67" width="64" height="64" preserveAspectRatio="xMidYMid meet" clip-path="url(#lsLogoClip)"/>`
-    : `<path d="M-12 -28 H12 V-12 H28 V12 H12 V28 H-12 V12 H-28 V-12 H-12 Z" transform="translate(146 99) scale(.42)" fill="#0f766e"/>`;
+  // The shop name and logo from Settings are shown over the sign and the counter of the shop photo.
+  const logoHtml = branding.logoUrl
+    ? `<img src="${esc(branding.logoUrl)}" alt="" />`
+    : `<svg viewBox="-30 -30 60 60" aria-hidden="true"><path d="M-12 -28 H12 V-12 H28 V12 H12 V28 H-12 V12 H-28 V-12 H-12 Z" fill="#0f766e"/></svg>`;
   return `
   <aside class="login-side" aria-hidden="true">
-    <svg viewBox="0 0 480 400" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <pattern id="lsAwning" width="34" height="44" patternUnits="userSpaceOnUse"><rect width="17" height="44" fill="#0f766e"/><rect x="17" width="17" height="44" fill="#f0fdfa"/></pattern>
-        <pattern id="lsBrick" width="40" height="20" patternUnits="userSpaceOnUse"><rect width="40" height="20" fill="#f7fbfa"/><path d="M0 19.5 H40 M0 0.5 H40 M20 0 V10" stroke="#d3e6e1" stroke-width="1" fill="none"/></pattern>
-        <linearGradient id="lsGlass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6f7f4"/><stop offset="1" stop-color="#a7dcd3"/></linearGradient>
-        <radialGradient id="lsGlow"><stop offset="0" stop-color="#fde68a" stop-opacity=".75"/><stop offset="1" stop-color="#fde68a" stop-opacity="0"/></radialGradient>
-        <filter id="lsShadow" x="-20%" y="-30%" width="140%" height="170%"><feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#042f2e" flood-opacity=".35"/></filter>
-      </defs>
-      <rect x="20" y="20" width="440" height="360" rx="36" fill="#ffffff" fill-opacity=".14" stroke="#ffffff" stroke-opacity=".3"/>
-      <circle cx="416" cy="62" r="12" fill="#fbbf24"><animate attributeName="r" values="12;15;12" dur="2.6s" repeatCount="indefinite"/></circle>
-      <circle cx="58" cy="86" r="6" fill="#a7f3d0"><animate attributeName="opacity" values="1;.25;1" dur="1.8s" repeatCount="indefinite"/></circle>
-
-      <ellipse cx="240" cy="356" rx="216" ry="8" fill="#042f2e" fill-opacity=".35"/>
-      <rect x="36" y="350" width="408" height="16" rx="4" fill="#cfe9e4" fill-opacity=".7"/>
-      <path d="M76 350 V366 M116 350 V366 M156 350 V366 M196 350 V366 M236 350 V366 M276 350 V366 M316 350 V366 M356 350 V366 M396 350 V366 M436 350 V366" stroke="#0f766e" stroke-opacity=".12" stroke-width="1.5"/>
-
-      <rect x="44" y="150" width="392" height="200" fill="url(#lsBrick)"/>
-      <rect x="36" y="134" width="408" height="18" rx="4" fill="#0b4f4a"/>
-      <rect x="36" y="150" width="408" height="3" fill="#fbbf24"/>
-
-      <rect x="104" y="66" width="272" height="66" rx="14" fill="#0b4f4a" filter="url(#lsShadow)"/>
-      <rect x="110" y="72" width="260" height="54" rx="10" fill="none" stroke="#5eead4" stroke-opacity=".35"/>
-      <circle cx="146" cy="99" r="27" fill="#ffffff"/>
-      ${logo}
-      <text x="190" y="105" fill="#ffffff" font-size="${nameSize}" font-weight="700" font-family="inherit">${esc(label)}</text>
-
-      <rect x="60" y="150" width="360" height="0" fill="none"/>
-      <rect x="36" y="156" width="408" height="44" fill="url(#lsAwning)"/>
-      <rect x="36" y="156" width="408" height="9" fill="#042f2e" fill-opacity=".22"/>
-      <circle cx="53" cy="200" r="17" fill="#0f766e"/><circle cx="87" cy="200" r="17" fill="#f0fdfa"/><circle cx="121" cy="200" r="17" fill="#0f766e"/><circle cx="155" cy="200" r="17" fill="#f0fdfa"/><circle cx="189" cy="200" r="17" fill="#0f766e"/><circle cx="223" cy="200" r="17" fill="#f0fdfa"/><circle cx="257" cy="200" r="17" fill="#0f766e"/><circle cx="291" cy="200" r="17" fill="#f0fdfa"/><circle cx="325" cy="200" r="17" fill="#0f766e"/><circle cx="359" cy="200" r="17" fill="#f0fdfa"/><circle cx="393" cy="200" r="17" fill="#0f766e"/><circle cx="427" cy="200" r="17" fill="#f0fdfa"/>
-
-      <rect x="64" y="226" width="150" height="102" rx="6" fill="url(#lsGlass)" stroke="#0b4f4a" stroke-width="4"/>
-      <rect x="262" y="226" width="150" height="102" rx="6" fill="url(#lsGlass)" stroke="#0b4f4a" stroke-width="4"/>
-      <path d="M64 266 H214 M64 300 H214 M262 266 H412 M262 300 H412" stroke="#0b4f4a" stroke-width="3" stroke-opacity=".45"/>
-      <rect x="72" y="242" width="16" height="24" rx="2" fill="#5eead4"/><rect x="92" y="236" width="12" height="30" rx="2" fill="#f59e0b"/><rect x="108" y="244" width="18" height="22" rx="2" fill="#ffffff"/><rect x="130" y="238" width="14" height="28" rx="2" fill="#0f766e"/><rect x="148" y="248" width="20" height="18" rx="2" fill="#fca5a5"/><rect x="172" y="240" width="14" height="26" rx="2" fill="#5eead4"/><rect x="190" y="246" width="12" height="20" rx="2" fill="#ffffff"/><rect x="72" y="272" width="20" height="28" rx="2" fill="#ffffff"/><rect x="96" y="278" width="16" height="22" rx="2" fill="#14b8a6"/><rect x="116" y="270" width="22" height="30" rx="2" fill="#fbbf24"/><rect x="142" y="282" width="14" height="18" rx="2" fill="#0f766e"/><rect x="160" y="274" width="20" height="26" rx="2" fill="#ffffff"/><rect x="184" y="278" width="14" height="22" rx="2" fill="#f59e0b"/><rect x="270" y="240" width="14" height="26" rx="2" fill="#f59e0b"/><rect x="288" y="244" width="18" height="22" rx="2" fill="#ffffff"/><rect x="310" y="236" width="12" height="30" rx="2" fill="#5eead4"/><rect x="326" y="248" width="20" height="18" rx="2" fill="#0f766e"/><rect x="350" y="242" width="16" height="24" rx="2" fill="#ffffff"/><rect x="370" y="238" width="14" height="28" rx="2" fill="#fca5a5"/><rect x="388" y="246" width="12" height="20" rx="2" fill="#5eead4"/><rect x="270" y="272" width="22" height="28" rx="2" fill="#0f766e"/><rect x="296" y="278" width="14" height="22" rx="2" fill="#ffffff"/><rect x="314" y="270" width="18" height="30" rx="2" fill="#f59e0b"/><rect x="336" y="282" width="14" height="18" rx="2" fill="#5eead4"/><rect x="354" y="274" width="20" height="26" rx="2" fill="#ffffff"/><rect x="378" y="278" width="16" height="22" rx="2" fill="#14b8a6"/>
-      <path d="M74 232 L100 232 L74 262 Z M272 232 L298 232 L272 262 Z" fill="#ffffff" fill-opacity=".35"/>
-
-      <rect x="222" y="220" width="40" height="132" rx="3" fill="#0f766e"/>
-      <rect x="228" y="232" width="28" height="48" rx="3" fill="#d5f1ec"/>
-      <rect x="230" y="286" width="24" height="13" rx="2" fill="#16a34a"/>
-      <text x="242" y="296" fill="#ffffff" font-size="7.5" font-weight="700" text-anchor="middle" font-family="inherit">OPEN</text>
-      <rect x="232" y="306" width="20" height="3" rx="1.5" fill="#e5e7eb"/>
-      <circle cx="256" cy="262" r="2.2" fill="#fbbf24"/>
-
-      <rect x="58" y="200" width="14" height="6" rx="2" fill="#334155"/><circle cx="65" cy="212" r="26" fill="url(#lsGlow)"/>
-      <rect x="408" y="200" width="14" height="6" rx="2" fill="#334155"/><circle cx="415" cy="212" r="26" fill="url(#lsGlow)"/>
-
-      <rect x="36" y="330" width="26" height="22" rx="4" fill="#fb923c"/><circle cx="49" cy="322" r="13" fill="#10b981"/><circle cx="42" cy="312" r="8" fill="#34d399"/>
-      <rect x="418" y="330" width="26" height="22" rx="4" fill="#fb923c"/><circle cx="431" cy="322" r="13" fill="#10b981"/><circle cx="424" cy="312" r="8" fill="#34d399"/>
-
-      ${walker(446, 0, WALKER_LOOK.a)}
-      ${walker(468, -3.2, WALKER_LOOK.b)}
-      <rect x="60" y="150" width="360" height="0" fill="none"/>
-      <rect x="36" y="156" width="408" height="44" fill="url(#lsAwning)"/>
-      <rect x="36" y="156" width="408" height="9" fill="#042f2e" fill-opacity=".22"/>
-      <circle cx="53" cy="200" r="17" fill="#0f766e"/><circle cx="87" cy="200" r="17" fill="#f0fdfa"/><circle cx="121" cy="200" r="17" fill="#0f766e"/><circle cx="155" cy="200" r="17" fill="#f0fdfa"/><circle cx="189" cy="200" r="17" fill="#0f766e"/><circle cx="223" cy="200" r="17" fill="#f0fdfa"/><circle cx="257" cy="200" r="17" fill="#0f766e"/><circle cx="291" cy="200" r="17" fill="#f0fdfa"/><circle cx="325" cy="200" r="17" fill="#0f766e"/><circle cx="359" cy="200" r="17" fill="#f0fdfa"/><circle cx="393" cy="200" r="17" fill="#0f766e"/><circle cx="427" cy="200" r="17" fill="#f0fdfa"/>
-
-      <rect x="64" y="226" width="150" height="102" rx="6" fill="url(#lsGlass)" stroke="#0b4f4a" stroke-width="4"/>
-      <rect x="262" y="226" width="150" height="102" rx="6" fill="url(#lsGlass)" stroke="#0b4f4a" stroke-width="4"/>
-      <path d="M64 266 H214 M64 300 H214 M262 266 H412 M262 300 H412" stroke="#0b4f4a" stroke-width="3" stroke-opacity=".45"/>
-      <rect x="72" y="242" width="16" height="24" rx="2" fill="#5eead4"/><rect x="92" y="236" width="12" height="30" rx="2" fill="#f59e0b"/><rect x="108" y="244" width="18" height="22" rx="2" fill="#ffffff"/><rect x="130" y="238" width="14" height="28" rx="2" fill="#0f766e"/><rect x="148" y="248" width="20" height="18" rx="2" fill="#fca5a5"/><rect x="172" y="240" width="14" height="26" rx="2" fill="#5eead4"/><rect x="190" y="246" width="12" height="20" rx="2" fill="#ffffff"/><rect x="72" y="272" width="20" height="28" rx="2" fill="#ffffff"/><rect x="96" y="278" width="16" height="22" rx="2" fill="#14b8a6"/><rect x="116" y="270" width="22" height="30" rx="2" fill="#fbbf24"/><rect x="142" y="282" width="14" height="18" rx="2" fill="#0f766e"/><rect x="160" y="274" width="20" height="26" rx="2" fill="#ffffff"/><rect x="184" y="278" width="14" height="22" rx="2" fill="#f59e0b"/><rect x="270" y="240" width="14" height="26" rx="2" fill="#f59e0b"/><rect x="288" y="244" width="18" height="22" rx="2" fill="#ffffff"/><rect x="310" y="236" width="12" height="30" rx="2" fill="#5eead4"/><rect x="326" y="248" width="20" height="18" rx="2" fill="#0f766e"/><rect x="350" y="242" width="16" height="24" rx="2" fill="#ffffff"/><rect x="370" y="238" width="14" height="28" rx="2" fill="#fca5a5"/><rect x="388" y="246" width="12" height="20" rx="2" fill="#5eead4"/><rect x="270" y="272" width="22" height="28" rx="2" fill="#0f766e"/><rect x="296" y="278" width="14" height="22" rx="2" fill="#ffffff"/><rect x="314" y="270" width="18" height="30" rx="2" fill="#f59e0b"/><rect x="336" y="282" width="14" height="18" rx="2" fill="#5eead4"/><rect x="354" y="274" width="20" height="26" rx="2" fill="#ffffff"/><rect x="378" y="278" width="16" height="22" rx="2" fill="#14b8a6"/>
-      <path d="M74 232 L100 232 L74 262 Z M272 232 L298 232 L272 262 Z" fill="#ffffff" fill-opacity=".35"/>
-
-      <rect x="222" y="220" width="40" height="132" rx="3" fill="#0f766e"/>
-      <rect x="228" y="232" width="28" height="48" rx="3" fill="#d5f1ec"/>
-      <rect x="230" y="286" width="24" height="13" rx="2" fill="#16a34a"/>
-      <text x="242" y="296" fill="#ffffff" font-size="7.5" font-weight="700" text-anchor="middle" font-family="inherit">OPEN</text>
-      <rect x="232" y="306" width="20" height="3" rx="1.5" fill="#e5e7eb"/>
-      <circle cx="256" cy="262" r="2.2" fill="#fbbf24"/>
-
-      <rect x="58" y="200" width="14" height="6" rx="2" fill="#334155"/><circle cx="65" cy="212" r="26" fill="url(#lsGlow)"/>
-      <rect x="408" y="200" width="14" height="6" rx="2" fill="#334155"/><circle cx="415" cy="212" r="26" fill="url(#lsGlow)"/>
-
-      <rect x="36" y="330" width="26" height="22" rx="4" fill="#fb923c"/><circle cx="49" cy="322" r="13" fill="#10b981"/><circle cx="42" cy="312" r="8" fill="#34d399"/>
-      <rect x="418" y="330" width="26" height="22" rx="4" fill="#fb923c"/><circle cx="431" cy="322" r="13" fill="#10b981"/><circle cx="424" cy="312" r="8" fill="#34d399"/>
-
-      <g class="lg-walker">
-        <g transform="translate(446 352)">
-          <g class="lg-bob">
-            <rect class="lg-leg-a" x="-9" y="-46" width="7" height="46" rx="3" fill="#334155"/>
-            <rect class="lg-leg-b" x="2" y="-46" width="7" height="46" rx="3" fill="#1e293b"/>
-            <rect x="-14" y="-98" width="28" height="56" rx="10" fill="#3b82f6"/>
-            <rect x="8" y="-80" width="16" height="22" rx="3" fill="#fbbf24"/>
-            <path d="M12 -80 Q16 -92 20 -80" fill="none" stroke="#b45309" stroke-width="2"/>
-            <circle cx="0" cy="-114" r="14" fill="#f2c9a0"/>
-            <path d="M-14 -116 Q-14 -132 0 -131 Q14 -132 14 -116 Q8 -124 0 -124 Q-8 -124 -14 -116 Z" fill="#1f2937"/>
-          </g>
-        </g>
-      </g>
-    </svg>
+    <div class="login-shop-photo">
+      <img src="img/shop-front.jpg" alt="" width="1200" height="900" />
+      <div class="lsp-sign"><span class="lsp-logo">${logoHtml}</span><span class="lsp-name">${esc(shop)}</span></div>
+      <div class="lsp-counter">${logoHtml}</div>
+    </div>
     <p class="login-eyebrow">Point of sale</p>
     <h2>Sell, stock and accounts in one place.</h2>
     <p>Fast sales, clear stock and books you can trust.</p>
