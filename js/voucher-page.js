@@ -2,7 +2,7 @@
 // It uses the same Firebase sign-in as the app, reads the voucher with the same rules, and offers
 // Print, Save PDF and Excel. It changes nothing in the books.
 import { auth, db, onAuthStateChanged, doc, getDoc, getDocs, collection, query, where, limit, addDoc, serverTimestamp } from "./firebase.js";
-import { shopLabel } from "./branding.js";
+import { shopNameFull } from "./branding.js";
 import { voucherHtml, isPastDay } from "./journal.js";
 import { toPdf, toXlsx, rasterLogo } from "./export-files.js";
 
@@ -59,7 +59,7 @@ async function loadState(user) {
   return { v: voucher, settings: general, branding: brand, accounts };
 }
 
-const shopName = () => state.settings.shopName || state.branding.shopName || state.branding.appName || shopLabel();
+const shopName = () => shopNameFull(state.settings);
 const accountName = (code) => state.accounts[code] || code;
 
 function render() {

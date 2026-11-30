@@ -40,6 +40,7 @@ export function printReceipt(sale, mode = "thermal") {
 function shopInfo() {
   return {
     name: settings.shopName || branding.shopName || branding.appName || "Pharmacy",
+    bn: String(settings.shopNameBn || "").trim(),
     address: settings.shopAddress || "",
     phone: settings.shopPhone || "",
     tax: settings.taxNumber || "",
@@ -58,7 +59,7 @@ function thermalBody(sale) {
     <div class="thermal">
       <div class="t-center">
         ${branding.logoUrl ? `<img class="t-logo" src="${esc(branding.logoUrl)}" alt="" />` : ""}
-        <div class="t-shop">${esc(s.name)}</div>
+        <div class="t-shop">${esc(s.name)}${s.bn ? `<div class="t-bn">${esc(s.bn)}</div>` : ""}</div>
         ${s.address ? `<div class="t-addr">${esc(s.address)}</div>` : ""}
         ${s.phone ? `<div class="t-addr">Tel: ${esc(s.phone)}</div>` : ""}
         ${s.tax ? `<div class="t-addr">Tax no. ${esc(s.tax)}</div>` : ""}
@@ -138,7 +139,7 @@ function a4Frame(title, period, body) {
       <div class="a4-head">
         <div class="a4-logo-cell">${branding.logoUrl ? `<img class="a4-logo" src="${esc(branding.logoUrl)}" alt="" />` : ""}</div>
         <div class="a4-shop">
-          <strong class="a4-shop-name">${esc(s.name)}</strong>
+          <strong class="a4-shop-name">${esc(s.name)}${s.bn ? `<br /><span class="a4-shop-bn">${esc(s.bn)}</span>` : ""}</strong>
           ${s.address ? `<small>${esc(s.address)}</small>` : ""}
           ${s.phone ? `<small>Tel: ${esc(s.phone)}</small>` : ""}
           ${s.tax ? `<small>Tax no. ${esc(s.tax)}</small>` : ""}

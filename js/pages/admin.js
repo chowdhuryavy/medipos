@@ -264,6 +264,7 @@ async function createAuthUser(email, password) {
 const FIELDS = [
   ["Shop profile", [
     ["shopName", "Shop name", "text"],
+    ["shopNameBn", "Shop name in Bangla (printed on invoices and reports under the English name)", "text"],
     ["shopAddress", "Address", "text"],
     ["shopPhone", "Phone", "tel"],
     ["taxNumber", "Tax / licence number", "text"],
@@ -521,6 +522,7 @@ async function saveGeneral(patch, message) {
   await setDoc(doc(db, "settings", "general"), { ...patch, updatedAt: serverTimestamp() }, { merge: true });
   // The loading screen and sign-in page read branding/public before anyone is signed in.
   if (patch.shopName) await setDoc(doc(db, "branding", "public"), { shopName: patch.shopName, appName: patch.shopName }, { merge: true });
+  if ("shopNameBn" in patch) await setDoc(doc(db, "branding", "public"), { shopNameBn: String(patch.shopNameBn || "").trim() }, { merge: true });
   await audit("settings.update", { keys: Object.keys(patch) });
   toast(message, "success");
   reloadKeepingPage(900);
@@ -2155,7 +2157,7 @@ async function viewBranding(body) {
     const brandColor = /^#[0-9a-f]{6}$/i.test(String(f.get("brandColor") || "")) ? String(f.get("brandColor")) : DEFAULT_BRAND_COLOR;
     try {
       await setDoc(doc(db, "branding", "public"), {
-        appName, shopName: settings.shopName, brandColor, updatedAt: serverTimestamp(),
+        appName, shopName: settings.shopName, shopNameBn: String(settings.shopNameBn || "").trim(), brandColor, updatedAt: serverTimestamp(),
         loadingMessage: String(f.get("loadingMessage") || "").trim().slice(0, 60),
         loadingStyle: LOADING_STYLES[f.get("loadingStyle")] ? String(f.get("loadingStyle")) : "orbit",
       }, { merge: true });

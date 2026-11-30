@@ -3,7 +3,7 @@
 // a correction is a reversal, which is a new voucher with its own number.
 import { db, doc, collection, getDoc, getDocs, query, where, limit, orderBy, writeBatch, setDoc, runTransaction } from "./firebase.js";
 import { buildJournal, esc, money, todayISO, openModal, toast, icon, session, settings } from "./core.js";
-import { branding, shopLabel } from "./branding.js";
+import { branding, shopLabel, shopNameFull } from "./branding.js";
 import { printHtml } from "./print.js";
 import { assertPeriodsOpen } from "./periods.js";
 
@@ -100,7 +100,7 @@ export async function showVoucher(jvNo) {
   const names = await accountNames();
   const accountName = (c) => names[c] || c;
   const html = voucherHtml(v, {
-    shop: shopLabel(settings),
+    shop: shopNameFull(settings),
     address: settings.shopAddress || "", phone: settings.shopPhone || "", tax: settings.taxNumber || "",
     logo: branding.logoUrl || "", by: v.by || "", accountName,
   });

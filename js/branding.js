@@ -5,7 +5,7 @@ import { APP_NAME } from "./config.js";
 // Public branding (app name, shop name, logo) readable before sign-in.
 // Last known name and logo on this device, so the loading screen is right even when the network is slow.
 const CACHE_KEY = "medipos.branding";
-export const branding = { appName: "MediPOS", shopName: "", logoUrl: "", brandColor: "", loadingStyle: "orbit", loadingMessage: "" };
+export const branding = { appName: "MediPOS", shopName: "", shopNameBn: "", logoUrl: "", brandColor: "", loadingStyle: "orbit", loadingMessage: "" };
 try {
   Object.assign(branding, JSON.parse(localStorage.getItem(CACHE_KEY) || "{}"));
 } catch {
@@ -15,6 +15,12 @@ try {
 export function shopLabel(settings = {}) {
   return settings?.shopName || branding.shopName || branding.appName || APP_NAME;
 }
+// English and Bangla shop name together, for invoices and reports, e.g. "MediPOS Pharmacy · মেডিপস ফার্মেসি".
+export function shopNameFull(settings = {}) {
+  const en = shopLabel(settings);
+  const bn = String(settings?.shopNameBn || branding.shopNameBn || "").trim();
+  return bn && bn !== en ? `${en} · ${bn}` : en;
+}
 // Show the cached shop name and logo on the tab straight away, before the network answers.
 if (branding.shopName) document.title = branding.shopName;
 
@@ -23,9 +29,9 @@ export async function loadBranding() {
     const snap = await getDoc(doc(db, "branding", "public"));
     if (snap.exists()) {
       Object.assign(branding, snap.data());
-      const { shopName, appName, logoUrl, brandColor, loadingStyle, loadingMessage } = branding;
+      const { shopName, shopNameBn, appName, logoUrl, brandColor, loadingStyle, loadingMessage } = branding;
       try {
-        localStorage.setItem(CACHE_KEY, JSON.stringify({ shopName, appName, logoUrl, brandColor, loadingStyle, loadingMessage }));
+        localStorage.setItem(CACHE_KEY, JSON.stringify({ shopName, shopNameBn, appName, logoUrl, brandColor, loadingStyle, loadingMessage }));
       } catch {
         /* the logo may be too large to cache: the name still works */
       }
