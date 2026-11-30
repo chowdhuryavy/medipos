@@ -140,9 +140,9 @@ function shelfBoxes(plankY, h, skip, seed) {
 }
 
 // The pharmacist stands behind the counter (origin: the floor). Her arms are animated in styles.css: one greets, one reaches for a box.
-function pharmacistFigure() {
+function pharmacistFigure(x, y, k) {
   return `
-      <g transform="translate(330 350)">
+      <g transform="translate(${x} ${y}) scale(${k})">
         <path d="M-17 -56 L-17 -84 Q-16 -95 0 -95 Q16 -95 17 -84 L17 -56 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
         <path d="M0 -92 V-60" stroke="#5eead4" stroke-width="2.4"/>
         <path d="M-7 -90 L0 -82 L7 -90" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
@@ -182,7 +182,7 @@ function customerFigure(look) {
           <rect x="-3.5" y="20" width="7.5" height="19" rx="3.5" fill="url(#${id}-shirt)"/>
           <ellipse cx="0" cy="42" rx="4" ry="5" fill="${skinFill}"/>`;
   return `
-      <g class="sc-cust"><g transform="translate(0 352)">
+      <g class="sc-cust"><g>
         <defs>${gradients}
         </defs>
         ${hairBack}
@@ -211,88 +211,39 @@ function customerFigure(look) {
 
 function loginSide() {
   const shop = branding.shopName || branding.appName || APP_NAME;
-  const label = shop.length > 20 ? `${shop.slice(0, 19)}…` : shop;
-  const nameSize = label.length > 16 ? 15 : 18;
-  const logo = branding.logoUrl
-    ? `<clipPath id="lsLogoClip"><circle cx="146" cy="99" r="26"/></clipPath><image href="${esc(branding.logoUrl)}" x="114" y="67" width="64" height="64" preserveAspectRatio="xMidYMid meet" clip-path="url(#lsLogoClip)"/>`
-    : `<path d="M-12 -28 H12 V-12 H28 V12 H12 V28 H-12 V12 H-28 V-12 H-12 Z" transform="translate(146 99) scale(.42)" fill="#0f766e"/>`;
+  const label = shop.length > 26 ? `${shop.slice(0, 25)}…` : shop;
+  const nameSize = label.length > 20 ? 20 : 24;
+  const mark = branding.logoUrl
+    ? `<clipPath id="lsLogoClip"><circle cx="506" cy="40" r="23"/></clipPath><image href="${esc(branding.logoUrl)}" x="483" y="17" width="46" height="46" preserveAspectRatio="xMidYMid meet" clip-path="url(#lsLogoClip)"/>`
+    : `<path d="M-12 -28 H12 V-12 H28 V12 H12 V28 H-12 V12 H-28 V-12 H-12 Z" transform="translate(506 40) scale(.4)" fill="#0f766e"/>`;
   return `
   <aside class="login-side" aria-hidden="true">
-    <svg viewBox="0 0 480 400" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <pattern id="lsAwning" width="34" height="44" patternUnits="userSpaceOnUse"><rect width="17" height="44" fill="#0f766e"/><rect x="17" width="17" height="44" fill="#f0fdfa"/></pattern>
-        <pattern id="lsBrick" width="40" height="20" patternUnits="userSpaceOnUse"><rect width="40" height="20" fill="#f7fbfa"/><path d="M0 19.5 H40 M0 0.5 H40 M20 0 V10" stroke="#d3e6e1" stroke-width="1" fill="none"/></pattern>
-        <linearGradient id="lsGlass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6f7f4"/><stop offset="1" stop-color="#a7dcd3"/></linearGradient>
-        <radialGradient id="lsGlow"><stop offset="0" stop-color="#fde68a" stop-opacity=".75"/><stop offset="1" stop-color="#fde68a" stop-opacity="0"/></radialGradient>
-        <filter id="lsShadow" x="-20%" y="-30%" width="140%" height="170%"><feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#042f2e" flood-opacity=".35"/></filter>
-      </defs>
-      <rect x="20" y="20" width="440" height="360" rx="36" fill="#ffffff" fill-opacity=".14" stroke="#ffffff" stroke-opacity=".3"/>
-      <circle cx="416" cy="62" r="12" fill="#fbbf24"><animate attributeName="r" values="12;15;12" dur="2.6s" repeatCount="indefinite"/></circle>
-      <circle cx="58" cy="86" r="6" fill="#a7f3d0"><animate attributeName="opacity" values="1;.25;1" dur="1.8s" repeatCount="indefinite"/></circle>
-
-      <ellipse cx="240" cy="356" rx="216" ry="8" fill="#042f2e" fill-opacity=".35"/>
-      <rect x="36" y="350" width="408" height="16" rx="4" fill="#cfe9e4" fill-opacity=".7"/>
-
-      <rect x="44" y="150" width="392" height="200" fill="url(#lsBrick)"/>
-      <rect x="36" y="134" width="408" height="18" rx="4" fill="#0b4f4a"/>
-      <rect x="36" y="150" width="408" height="3" fill="#fbbf24"/>
-      <rect x="104" y="66" width="272" height="66" rx="14" fill="#0b4f4a" filter="url(#lsShadow)"/>
-      <rect x="110" y="72" width="260" height="54" rx="10" fill="none" stroke="#5eead4" stroke-opacity=".35"/>
-      <circle cx="146" cy="99" r="27" fill="#ffffff"/>
-      ${logo}
-      <text x="190" y="105" fill="#ffffff" font-size="${nameSize}" font-weight="700" font-family="inherit">${esc(label)}</text>
-
-      <rect x="44" y="216" width="392" height="134" fill="#eef8f5"/>
-      <rect x="44" y="246" width="392" height="5" fill="#0b4f4a"/>
-      <rect x="44" y="282" width="392" height="5" fill="#0b4f4a"/>
-      <rect x="44" y="318" width="392" height="5" fill="#0b4f4a"/>
-      ${shelfBoxes(246, 24, [[146, 190], [316, 360]], 1)}
-      ${shelfBoxes(282, 26, [], 3)}
-      ${shelfBoxes(318, 30, [], 5)}
-
-      <rect x="36" y="156" width="408" height="44" fill="url(#lsAwning)"/>
-      <rect x="36" y="156" width="408" height="9" fill="#042f2e" fill-opacity=".22"/>
-      <circle cx="53" cy="200" r="17" fill="#0f766e"/><circle cx="87" cy="200" r="17" fill="#f0fdfa"/><circle cx="121" cy="200" r="17" fill="#0f766e"/><circle cx="155" cy="200" r="17" fill="#f0fdfa"/><circle cx="189" cy="200" r="17" fill="#0f766e"/><circle cx="223" cy="200" r="17" fill="#f0fdfa"/><circle cx="257" cy="200" r="17" fill="#0f766e"/><circle cx="291" cy="200" r="17" fill="#f0fdfa"/><circle cx="325" cy="200" r="17" fill="#0f766e"/><circle cx="359" cy="200" r="17" fill="#f0fdfa"/><circle cx="393" cy="200" r="17" fill="#0f766e"/><circle cx="427" cy="200" r="17" fill="#f0fdfa"/>
-
-      <rect x="150" y="218" width="36" height="24" rx="2" fill="#ffffff" stroke="#0f766e" stroke-width="1.5"/>
-      <path d="M168 224 V236 M162 230 H174" stroke="#16a34a" stroke-width="3.5" stroke-linecap="round"/>
-      <circle cx="340" cy="230" r="12" fill="#ffffff" stroke="#0b4f4a" stroke-width="2.5"/>
-      <path d="M340 224 V230 L344 233" fill="none" stroke="#0b4f4a" stroke-width="1.8" stroke-linecap="round"/>
-      <line class="sc-sec" x1="340" y1="230" x2="340" y2="221" stroke="#ef4444" stroke-width="1"/>
-
-      ${pharmacistFigure()}
-      <rect x="232" y="292" width="204" height="12" rx="2" fill="#14b8a6"/>
-      <rect x="232" y="304" width="204" height="46" fill="#0b4f4a"/>
-      <path d="M262 316 H406 M262 330 H406" stroke="#042f2e" stroke-opacity=".35" stroke-width="2"/>
-
-      <rect x="270" y="246" width="46" height="30" rx="3" fill="#1e293b"/>
-      <rect x="274" y="250" width="38" height="22" rx="1.5" fill="#5eead4" fill-opacity=".9"/>
-      <rect x="278" y="256" width="24" height="2.5" fill="#0f766e"/>
-      <rect x="278" y="262" width="16" height="2.5" fill="#0f766e"/>
-      <rect x="290" y="276" width="6" height="16" fill="#334155"/>
-      <rect x="282" y="290" width="22" height="3" fill="#334155"/>
-      <rect x="334" y="284" width="16" height="8" rx="3" fill="#334155"/>
-      <rect class="sc-laser" x="350" y="287" width="20" height="1.8" fill="#ef4444"/>
-      <rect x="380" y="278" width="38" height="14" rx="3" fill="#e2e8f0" stroke="#94a3b8"/>
-      <g class="sc-paper">
-        <rect x="386" y="258" width="26" height="20" fill="#ffffff" stroke="#cbd5e1" stroke-width=".8"/>
-        <rect x="390" y="264" width="18" height="1.6" fill="#94a3b8"/>
-        <rect x="390" y="269" width="14" height="1.6" fill="#94a3b8"/>
-      </g>
-
-      <rect x="80" y="226" width="54" height="124" rx="4" fill="url(#lsGlass)" stroke="#0b4f4a" stroke-width="4"/>
-      <path d="M107 226 V350" stroke="#0b4f4a" stroke-width="2.5"/>
-      <rect x="92" y="240" width="30" height="12" rx="2" fill="#16a34a"/>
-      <text x="107" y="249" fill="#ffffff" font-size="7" font-weight="700" text-anchor="middle" font-family="inherit">OPEN</text>
-      <rect x="124" y="286" width="3" height="18" rx="1.5" fill="#334155"/>
-
-      ${customerFigure(WALKER_LOOK.b)}
-
-      <rect x="36" y="330" width="26" height="22" rx="4" fill="#fb923c"/><circle cx="49" cy="322" r="13" fill="#10b981"/><circle cx="42" cy="312" r="8" fill="#34d399"/>
-      <rect x="418" y="330" width="26" height="22" rx="4" fill="#fb923c"/><circle cx="431" cy="322" r="13" fill="#10b981"/><circle cx="424" cy="312" r="8" fill="#34d399"/>
-      <rect x="58" y="200" width="14" height="6" rx="2" fill="#334155"/><circle cx="65" cy="212" r="26" fill="url(#lsGlow)"/>
-      <rect x="408" y="200" width="14" height="6" rx="2" fill="#334155"/><circle cx="415" cy="212" r="26" fill="url(#lsGlow)"/>
-    </svg>
+    <div class="shop3d">
+      <img src="img/pharmacy-3d.jpg" alt="" draggable="false" />
+      <svg viewBox="0 0 1482 833" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <clipPath id="shop-clip"><rect x="0" y="0" width="1482" height="330"/></clipPath>
+        </defs>
+        <g clip-path="url(#shop-clip)">${pharmacistFigure(678, 338, 1)}</g>
+        <rect class="sc-laser" x="618" y="338" width="66" height="2.6" rx="1.3" fill="#ef4444"/>
+        <rect x="528" y="306" width="40" height="14" rx="3" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+        <g class="sc-paper">
+          <rect x="535" y="288" width="26" height="18" fill="#ffffff" stroke="#cbd5e1" stroke-width=".8"/>
+          <rect x="539" y="294" width="18" height="1.8" fill="#94a3b8"/>
+          <rect x="539" y="299" width="14" height="1.8" fill="#94a3b8"/>
+        </g>
+        ${customerFigure(WALKER_LOOK.b)}
+      </svg>
+      <div class="shop3d-sign">
+        <svg viewBox="0 0 1482 833" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="470" y="12" width="540" height="58" rx="14" fill="#0b4f4a" fill-opacity=".92"/>
+          <rect x="478" y="18" width="524" height="46" rx="10" fill="none" stroke="#5eead4" stroke-opacity=".35"/>
+          <circle cx="506" cy="40" r="26" fill="#ffffff"/>
+          ${mark}
+          <text x="546" y="48" fill="#ffffff" font-size="${nameSize}" font-weight="700" font-family="inherit">${esc(label)}</text>
+        </svg>
+      </div>
+    </div>
     <p class="login-eyebrow">Point of sale</p>
     <h2>Sell, stock and accounts in one place.</h2>
     <p>Fast sales, clear stock and books you can trust.</p>

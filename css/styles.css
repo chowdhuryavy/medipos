@@ -2156,7 +2156,7 @@ html[data-lang="bn"] body { line-height: 1.6; }
   .login-screen.has-side .login-card { zoom: 1.22; }
   /* The side panel is sized by the screen height (see the block below), not by zoom, so it never runs past the window. */
   .login-side { zoom: 1; }
-  .login-side svg { height: min(58vh, 620px); width: auto; max-width: 100%; }
+  .login-side .shop3d { width: min(100%, 780px); }
 }
 
 /* Sign-in scene: one 16-second loop. A customer walks in, points at a medicine, the pharmacist greets and picks it up,
@@ -2175,17 +2175,15 @@ html[data-lang="bn"] body { line-height: 1.6; }
 .sc-box { animation: scBox 16s linear infinite; }
 .sc-laser { transform-box: fill-box; transform-origin: 0 50%; animation: scLaser 16s linear infinite; }
 .sc-paper { transform-box: fill-box; transform-origin: 50% 100%; animation: scPaper 16s linear infinite; }
-.sc-sec { transform-box: view-box; transform-origin: 340px 230px; animation: scSec 60s linear infinite; }
-@media (prefers-reduced-motion: reduce) { .sc-cust, .sc-leg-a, .sc-leg-b, .sc-arm-back, .sc-arm-front, .sc-point, .sc-ph-greet, .sc-ph-pick, .sc-box, .sc-laser, .sc-paper, .sc-bag, .sc-sec { animation: none; } .sc-cust { transform: translate(205px, 0); } .sc-bag, .sc-box { opacity: 1; } }
 @keyframes scCust {
-  0% { opacity: 0; transform: translate(110px, 0) scale(1, 1); }
-  1% { opacity: 1; transform: translate(110px, 0) scale(1, 1); }
-  14% { opacity: 1; transform: translate(205px, 0) scale(1, 1); }
-  74% { opacity: 1; transform: translate(205px, 0) scale(1, 1); }
-  74.5% { opacity: 1; transform: translate(205px, 0) scale(-1, 1); }
-  88% { opacity: 1; transform: translate(110px, 0) scale(-1, 1); }
-  90% { opacity: 0; transform: translate(110px, 0) scale(-1, 1); }
-  100% { opacity: 0; transform: translate(110px, 0) scale(-1, 1); }
+  0% { opacity: 0; transform: translate(700px, 820px) scale(1.3, 1.3); }
+  2% { opacity: 1; transform: translate(700px, 820px) scale(1.3, 1.3); }
+  14% { opacity: 1; transform: translate(650px, 530px) scale(.9, .9); }
+  74% { opacity: 1; transform: translate(650px, 530px) scale(.9, .9); }
+  74.5% { opacity: 1; transform: translate(650px, 530px) scale(-.9, .9); }
+  88% { opacity: 1; transform: translate(700px, 820px) scale(-1.3, 1.3); }
+  90% { opacity: 0; transform: translate(700px, 820px) scale(-1.3, 1.3); }
+  100% { opacity: 0; transform: translate(700px, 820px) scale(-1.3, 1.3); }
 }
 @keyframes scLegA {
   0% { transform: rotate(0deg); }
@@ -2314,7 +2312,6 @@ html[data-lang="bn"] body { line-height: 1.6; }
   75% { transform: scaleY(0); }
   100% { transform: scaleY(0); }
 }
-@keyframes scSec { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
 
 /* Desktop sign-in on laptop-height screens (under 960px tall): no enlarging zoom and tighter spacing,
@@ -2326,7 +2323,7 @@ html[data-lang="bn"] body { line-height: 1.6; }
   .login-screen.has-side .login-form { gap: 10px; }
   .login-screen.has-side .login-card .btn.xl { min-height: 48px; }
   .login-side { zoom: 1; gap: 10px; }
-  .login-side svg { height: min(56vh, 560px); width: auto; max-width: 100%; }
+  .login-side .shop3d { width: min(100%, 700px); }
   .login-side h2 { font-size: 26px; }
 }
 
@@ -3019,3 +3016,10 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 /* Accounting: even space between the overview, the cards and the entries (the gap replaces the card margins). */
 #acc-body { display: grid; gap: 14px; }
 #acc-body > .card, #acc-body > .kpi-grid { margin: 0; }
+
+/* Sign-in picture: the 3D pharmacy with the animated pharmacist and customer on top, and the shop name on a board across the top. */
+.login-side .shop3d { position: relative; aspect-ratio: 1482 / 833; border-radius: 22px; overflow: hidden; box-shadow: 0 30px 50px -18px rgba(2, 44, 40, .55); animation: float 9s ease-in-out infinite; }
+.login-side .shop3d img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
+.login-side .shop3d svg, .login-side .shop3d-sign svg { position: absolute; inset: 0; width: 100%; height: 100%; animation: none; filter: none; }
+.login-side .shop3d-sign { position: absolute; inset: 0; pointer-events: none; }
+.login-side .shop3d-sign svg { overflow: visible; }
