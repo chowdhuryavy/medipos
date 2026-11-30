@@ -159,11 +159,11 @@ function walker(x, delay, look) {
         <ellipse cx="11.5" cy="-106" rx="2.2" ry="3.2" fill="${look.skin}"/>
         <ellipse cx="0" cy="-108" rx="11.5" ry="13" fill="url(#${id}-skin)"/>
         ${hairFront}
-        <ellipse cx="-4.5" cy="-108" rx="1.5" ry="1.9" fill="#1f2937"/>
-        <ellipse cx="4.5" cy="-108" rx="1.5" ry="1.9" fill="#1f2937"/>
-        <path d="M-7.5 -113 Q-4.5 -115 -1.5 -113 M1.5 -113 Q4.5 -115 7.5 -113" fill="none" stroke="${look.hair}" stroke-width="1.3" stroke-linecap="round"/>
+        <ellipse cx="-4.5" cy="-108" rx="2.1" ry="2.7" fill="#1f2937"/>
+        <ellipse cx="4.5" cy="-108" rx="2.1" ry="2.7" fill="#1f2937"/>
+        <path d="M-7.5 -113 Q-4.5 -115 -1.5 -113 M1.5 -113 Q4.5 -115 7.5 -113" fill="none" stroke="${look.hair}" stroke-width="1.9" stroke-linecap="round"/>
         <path d="M0 -106 Q1.6 -102 0 -101 Q-1 -101 -1.6 -101" fill="none" stroke="${look.skinShade}" stroke-width="1" stroke-linecap="round"/>
-        <path d="M-3.2 -97 Q0 -95 3.2 -97" fill="none" stroke="#9a3412" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M-3.2 -97 Q0 -95 3.2 -97" fill="none" stroke="#9a3412" stroke-width="1.7" stroke-linecap="round"/>
       </g></g></g>`;
 }
 

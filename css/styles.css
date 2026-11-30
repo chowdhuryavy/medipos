@@ -2184,7 +2184,7 @@ html[data-lang="bn"] body { line-height: 1.6; }
   .login-screen.has-side .login-form { gap: 10px; }
   .login-screen.has-side .login-card .btn.xl { min-height: 48px; }
   .login-side { zoom: 1; gap: 10px; }
-  .login-side svg { height: min(40vh, 360px); }
+  .login-side svg { height: min(46vh, 420px); width: auto; max-width: 100%; }
   .login-side h2 { font-size: 26px; }
 }
 
