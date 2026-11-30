@@ -227,7 +227,7 @@ function loginSide() {
       <rect x="418" y="330" width="26" height="22" rx="4" fill="#fb923c"/><circle cx="431" cy="322" r="13" fill="#10b981"/><circle cx="424" cy="312" r="8" fill="#34d399"/>
 
       ${walker(446, 0, WALKER_LOOK.a)}
-      ${walker(486, -3.2, WALKER_LOOK.b)}
+      ${walker(468, -3.2, WALKER_LOOK.b)}
       <rect x="60" y="150" width="360" height="0" fill="none"/>
       <rect x="36" y="156" width="408" height="44" fill="url(#lsAwning)"/>
       <rect x="36" y="156" width="408" height="9" fill="#042f2e" fill-opacity=".22"/>
