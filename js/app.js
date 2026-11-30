@@ -219,12 +219,13 @@ function loginSide() {
   return `
   <aside class="login-side" aria-hidden="true">
     <div class="shop3d">
-      <img src="img/pharmacy-3d.jpg" alt="" draggable="false" />
+      <img class="scene-out" src="img/pharmacy-outside.jpg" alt="" draggable="false" />
+      <img class="scene-in" src="img/pharmacy-3d.jpg" alt="" draggable="false" />
       <svg viewBox="0 0 1482 833" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <defs>
           <clipPath id="shop-clip"><rect x="0" y="0" width="1482" height="330"/></clipPath>
         </defs>
-        <g clip-path="url(#shop-clip)">${pharmacistFigure(678, 338, 1)}</g>
+        <g clip-path="url(#shop-clip)"><g class="sc-ph-walk">${pharmacistFigure(680, 338, 1.06)}</g></g>
         <rect class="sc-laser" x="618" y="338" width="66" height="2.6" rx="1.3" fill="#ef4444"/>
         <rect x="528" y="306" width="40" height="14" rx="3" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
         <g class="sc-paper">
