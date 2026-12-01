@@ -744,9 +744,9 @@ document.addEventListener("pointerover", (e) => {
   const b = e.target.closest?.(".icon-btn[aria-label]:not([title])");
   if (b) b.title = b.getAttribute("aria-label");
 });
-// Never leave the page blank: if this device has the saved loading style cached, draw it right away.
-// First visits with no cache keep a blank page for the moment it takes to read the saved style.
-if (localStorage.getItem("medipos.branding")) showSplash(root, "Loading…");
+// Never leave the page blank: draw the loader straight away. On a first visit or after clearing browser data
+// there is no saved style yet, so the default loader shows until the shop's own style arrives.
+showSplash(root, "Loading…");
 // Branding must never hold up the sign-in page: wait at most 4 seconds for it.
 const brandingReady = Promise.race([
   loadBranding(),
