@@ -3,7 +3,8 @@
   "trailingSlash": false,
   "rewrites": [
     { "source": "/apple-touch-icon.png", "destination": "/api/logo?icon=1" },
-    { "source": "/apple-touch-icon-precomposed.png", "destination": "/api/logo?icon=1" }
+    { "source": "/apple-touch-icon-precomposed.png", "destination": "/api/logo?icon=1" },
+    { "source": "/favicon.ico", "destination": "/api/logo?icon=1" }
   ],
   "headers": [
     {
