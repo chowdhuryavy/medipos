@@ -1,7 +1,7 @@
 // Phonebook: every saved number (customers and suppliers) in one list, with Call and WhatsApp buttons.
 // The Add number tab saves a new customer or supplier with its name, phone, email and address.
-import { db, collection, getDocs, addDoc, query, limit, serverTimestamp } from "../firebase.js";
-import { esc, icon, whatsapp, canAct, onSubmit, toast, audit } from "../core.js";
+import { db, collection, doc, getDocs, addDoc, updateDoc, deleteDoc, query, limit, serverTimestamp } from "../firebase.js";
+import { esc, icon, whatsapp, canAct, onSubmit, onDelegated, fieldError, openModal, confirmBox, toast, audit } from "../core.js";
 import { normalizePhone } from "../whatsapp-docs.js";
 
 async function loadNumbers() {
@@ -32,14 +32,14 @@ export async function render(el) {
     el.querySelectorAll("[data-pb]").forEach((x) => x.classList.toggle("active", x === b));
     if (b.dataset.pb === "add") return showForm(body, reload);
     state.kind = b.dataset.pb;
-    showList(body, state);
+    showList(body, state, reload);
   }));
 
   await reload();
-  showList(body, state);
+  showList(body, state, reload);
 }
 
-function showList(body, state) {
+function showList(body, state, refresh) {
   const cc = whatsapp.cfg?.defaultCountryCode || "880";
   const canChat = whatsapp.enabled && canAct("whatsapp", "view");
   body.innerHTML = `
@@ -48,6 +48,7 @@ function showList(body, state) {
       <p class="muted small" id="pb-count"></p>
       <div id="pb-list"></div>
     </section>`;
+  const section = body.querySelector("section");
   const draw = () => {
     const q = body.querySelector("#pb-q").value.trim().toLowerCase();
     const digits = q.replace(/\D/g, "");
@@ -67,12 +68,66 @@ function showList(body, state) {
           <a class="btn ghost sm" href="tel:${esc(tel)}"><span>Call</span></a>
           ${canChat && phone ? `<a class="btn wa-btn sm" href="#/whatsapp?chat=${esc(phone)}&name=${encodeURIComponent(p.name || "")}">
             <span class="wa-dot" aria-hidden="true">${icon("send")}</span><span>WhatsApp</span></a>` : ""}
+          ${canEditKind(p.kind) ? `<button class="icon-btn sm" data-edit="${esc(p.id)}" data-kind="${esc(p.kind)}" aria-label="Edit">${icon("edit")}</button>` : ""}
+          ${canDeleteKind() ? `<button class="icon-btn sm hover-danger" data-del="${esc(p.id)}" data-kind="${esc(p.kind)}" aria-label="Delete">${icon("trash")}</button>` : ""}
         </div>
       </div>`;
     }).join("") : `<p class="muted center">No saved numbers match.</p>`;
   };
   body.querySelector("#pb-q").addEventListener("input", draw);
   draw();
+
+  onDelegated(section, async (e) => {
+    const b = e.target.closest("button[data-kind]");
+    if (!b) return;
+    const p = state.everyone.find((x) => x.id === b.dataset.edit || x.id === b.dataset.del);
+    if (!p) return;
+    if (b.dataset.edit) return openEdit(p, refresh);
+    if (await confirmBox(`Delete "${p.name || "this number"}"? Past records remain in the books.`)) {
+      await deleteDoc(doc(db, p.kind, p.id));
+      await audit("phonebook.delete", { type: p.kind, name: p.name || "" });
+      toast("Deleted", "success");
+      refresh();
+    }
+  });
+}
+
+// Editing follows the Customers and Suppliers rules: partners edit for customers; purchasing or partners edit for suppliers.
+const canEditKind = (kind) => kind === "suppliers" ? (canAct("purchasing", "edit") || canAct("partners", "edit")) : canAct("partners", "edit");
+const canDeleteKind = () => canAct("partners", "delete");
+
+function openEdit(p, refresh) {
+  openModal(`Edit ${p.name || "number"}`, `
+    <form id="pbe-form" class="form-grid">
+      <label class="span-2">Name<input name="name" required value="${esc(p.name || "")}" /></label>
+      <label>Phone<input name="phone" type="tel" inputmode="tel" required value="${esc(p.phone || "")}" /></label>
+      <label>Email<input name="email" type="email" inputmode="email" value="${esc(p.email || "")}" /></label>
+      <label class="span-2">Address<input name="address" value="${esc(p.address || "")}" /></label>
+      <div class="form-actions span-2">
+        <button type="button" class="btn ghost" data-cancel>Cancel</button>
+        <button class="btn primary" type="submit">${icon("check")}<span>Save</span></button>
+      </div>
+    </form>`, (body, close) => {
+    body.querySelector("[data-cancel]").addEventListener("click", close);
+    onSubmit(body.querySelector("#pbe-form"), async (e) => {
+      e.preventDefault();
+      const d = new FormData(e.target);
+      const name = String(d.get("name") || "").trim();
+      const phone = String(d.get("phone") || "").trim();
+      if (!name) return fieldError(e.target, "name", "Name is required");
+      if (phone.replace(/\D/g, "").length < 6) return fieldError(e.target, "phone", "Enter a phone number with at least 6 digits");
+      await updateDoc(doc(db, p.kind, p.id), {
+        name, phone,
+        email: String(d.get("email") || "").trim(),
+        address: String(d.get("address") || "").trim(),
+        updatedAt: serverTimestamp(),
+      });
+      await audit("phonebook.edit", { type: p.kind, id: p.id, name });
+      toast("Saved", "success");
+      close();
+      refresh();
+    });
+  });
 }
 
 function showForm(body, reload) {

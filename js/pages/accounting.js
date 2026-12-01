@@ -88,9 +88,9 @@ const VIEWS = {
 
 // Accounting tabs grouped by what people do: the same two-level pattern as Administration.
 const ACC_GROUPS = [
-  { key: "daily", label: "Daily work", icon: "dashboard", tabs: ["overview", "insights", "owner", "journal", "find", "search"] },
+  { key: "daily", label: "Daily work", icon: "dashboard", tabs: ["overview", "statements", "insights", "owner", "journal", "find", "search"] },
   { key: "entries", label: "Entries & files", icon: "edit", tabs: ["templates", "recurring", "approvals", "attachments"] },
-  { key: "books", label: "Ledger & reports", icon: "reports", tabs: ["ledger", "statements", "tax", "chart", "tree", "ageing", "export"] },
+  { key: "books", label: "Ledger & reports", icon: "reports", tabs: ["ledger", "tax", "chart", "tree", "ageing", "export"] },
   { key: "analysis", label: "Analysis", icon: "chart", tabs: ["budget", "segments", "matrix", "variance"] },
   { key: "monthend", label: "Month-end & audit", icon: "calendar", tabs: ["periods", "close", "counter", "bank", "audit", "history"] },
   { key: "parties", label: "Purchases & customers", icon: "partners", tabs: ["expenses", "orders", "returns", "customers", "receipt", "expiry"] },

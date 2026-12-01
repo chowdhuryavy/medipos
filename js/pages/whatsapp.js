@@ -12,6 +12,16 @@ const DAY = 24 * 60 * 60 * 1000;
 const toDate = (v) => (v?.toDate ? v.toDate() : v ? new Date(v) : null);
 const when = (v) => { const d = toDate(v); return d ? d.toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : ""; };
 const TICK = { sent: "✓", delivered: "✓✓", read: "✓✓", failed: "⚠" };
+// A stable colour per contact, so each person keeps the same avatar colour.
+const hueOf = (s) => { let h = 0; for (const c of String(s || "")) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+const initialsOf = (s) => String(s || "").replace(/^\+/, "").trim().split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase() || "#";
+const avatar = (name, phone, cls = "wa-av") => `<span class="${cls}" style="--h:${hueOf(name || phone)}" aria-hidden="true">${esc(initialsOf(name || phone))}</span>`;
+const dayLabel = (d) => {
+  const today = new Date().toDateString(), yest = new Date(Date.now() - DAY).toDateString();
+  if (d.toDateString() === today) return "Today";
+  if (d.toDateString() === yest) return "Yesterday";
+  return d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
+};
 
 let current = { tab: "inbox", phone: "", name: "" };
 
@@ -29,7 +39,10 @@ export async function render(el) {
       <button class="tab" data-wtab="broadcast" role="tab">${icon("reports")}<span>Broadcast</span></button>
       <button class="tab" data-wtab="contacts" role="tab">${icon("partners")}<span>Contacts</span></button>
     </div>
-    <p class="muted small">${whatsapp.active ? '<span class="badge ok">Active</span> Messages are sent now.' : '<span class="badge">Inactive</span> Sending is switched off. Ask an administrator to turn it on in Administration &gt; WhatsApp.'}</p>
+    <div class="wa-top">
+      <span class="wa-status ${whatsapp.active ? "on" : "off"}">${whatsapp.active ? "Active" : "Inactive"}</span>
+      <span class="muted small">${whatsapp.active ? "Messages are sent now." : "Sending is switched off. An administrator can turn it on in Administration &gt; WhatsApp."}</span>
+    </div>
     <div id="wa-body"></div>`;
   el.querySelectorAll("[data-wtab]").forEach((b) => b.addEventListener("click", () => show(b.dataset.wtab)));
   show(current.tab);
@@ -50,22 +63,35 @@ function show(tab) {
 function inbox() {
   const body = alive();
   body.innerHTML = `<div class="wa-layout">
-      <aside class="wa-list" id="wa-list"><div class="skeleton"></div></aside>
-      <section class="wa-thread" id="wa-thread"><p class="muted">Choose a conversation, or start one from Contacts.</p></section>
+      <aside class="wa-list">
+        <div class="search-bar wa-find">${icon("search")}<input id="wa-find" type="search" placeholder="Search chats" autocomplete="off" /></div>
+        <div id="wa-items"><div class="skeleton"></div></div>
+      </aside>
+      <section class="wa-thread" id="wa-thread">
+        <div class="wa-empty">${icon("send")}<strong>Your WhatsApp inbox</strong><span class="muted small">Choose a conversation on the left, or start one from Contacts.</span></div>
+      </section>
     </div>`;
+  let chats = [];
+  const draw = () => {
+    const items = document.getElementById("wa-items");
+    if (!items) return;
+    const q = (document.getElementById("wa-find")?.value || "").trim().toLowerCase();
+    if (!chats.length) { items.innerHTML = `<p class="muted small wa-none">No conversations yet. Customers who write to the shop appear here.</p>`; return; }
+    const shown = chats.filter((c) => !q || String(c.name || "").toLowerCase().includes(q) || c.id.includes(q));
+    items.innerHTML = shown.map((c) => `<button class="wa-item ${c.id === current.phone ? "active" : ""}" data-phone="${esc(c.id)}" data-name="${esc(c.name || "")}">
+        ${avatar(c.name, c.id)}
+        <span class="wa-item-body">
+          <span class="wa-item-top"><strong>${esc(c.name || `+${c.id}`)}</strong><small>${esc(when(c.lastAt))}</small></span>
+          <span class="wa-item-bot"><span>${esc(String(c.lastMessage || "").slice(0, 60))}</span>${c.unread ? `<b class="wa-unread">${c.unread}</b>` : ""}</span>
+        </span>
+      </button>`).join("") || `<p class="muted small wa-none">No chat matches your search.</p>`;
+    items.querySelectorAll("[data-phone]").forEach((b) => b.addEventListener("click", () => openChat(b.dataset.phone, b.dataset.name)));
+  };
+  document.getElementById("wa-find").addEventListener("input", draw);
   stops.push(onSnapshot(query(collection(db, "whatsappChats"), orderBy("lastAt", "desc"), limit(100)), (snap) => {
-    const list = document.getElementById("wa-list");
-    if (!list) return;
-    if (!snap.size) { list.innerHTML = `<p class="muted small">No conversations yet. Customers who write to the shop appear here.</p>`; return; }
-    list.innerHTML = snap.docs.map((d) => {
-      const c = d.data();
-      return `<button class="wa-item ${d.id === current.phone ? "active" : ""}" data-phone="${esc(d.id)}" data-name="${esc(c.name || "")}">
-        <div class="wa-item-top"><strong>${esc(c.name || `+${d.id}`)}</strong><small>${esc(when(c.lastAt))}</small></div>
-        <div class="wa-item-bot"><span>${esc(String(c.lastMessage || "").slice(0, 60))}</span>${c.unread ? `<b class="wa-unread">${c.unread}</b>` : ""}</div>
-      </button>`;
-    }).join("");
-    list.querySelectorAll("[data-phone]").forEach((b) => b.addEventListener("click", () => openChat(b.dataset.phone, b.dataset.name)));
-  }, () => { const list = document.getElementById("wa-list"); if (list) list.innerHTML = `<p class="muted small">Conversations could not be loaded.</p>`; }));
+    chats = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    draw();
+  }, () => { const items = document.getElementById("wa-items"); if (items) items.innerHTML = `<p class="muted small wa-none">Conversations could not be loaded.</p>`; }));
   if (current.phone) openChat(current.phone, current.name);
 }
 
@@ -77,10 +103,10 @@ function openChat(phone, name) {
   if (!thread) return;
   const canReply = canAct("whatsapp", "add");
   thread.innerHTML = `
-    <header class="wa-head"><strong>${esc(name || `+${phone}`)}</strong><small>+${esc(phone)}</small></header>
+    <header class="wa-head">${avatar(name, phone, "wa-av wa-av-lg")}<div class="wa-head-txt"><strong>${esc(name || `+${phone}`)}</strong><small>+${esc(phone)}</small></div></header>
     <div class="wa-msgs" id="wa-msgs"><div class="skeleton"></div></div>
     <form class="wa-reply" id="wa-reply">
-      <p class="muted small" id="wa-window"></p>
+      <div class="wa-notice" id="wa-window" hidden></div>
       <div class="wa-reply-row">
         <textarea name="text" rows="2" placeholder="Type a reply" ${canReply ? "" : "disabled"}></textarea>
         <button class="btn primary" type="submit" ${canReply ? "" : "disabled"}>${icon("send")}<span>Send</span></button>
@@ -91,17 +117,28 @@ function openChat(phone, name) {
     const box = document.getElementById("wa-msgs");
     if (!box) return;
     const msgs = snap.docs.map((d) => d.data()).sort((a, b) => (toDate(a.at)?.getTime() || 0) - (toDate(b.at)?.getTime() || 0));
-    box.innerHTML = msgs.map((m) => `<div class="wa-bubble ${m.direction === "out" ? "out" : "in"}">
-        <div>${esc(m.body)}</div>
-        <small>${esc(when(m.at))}${m.direction === "out" ? ` · ${esc(m.kind === "auto" ? "automatic" : m.kind === "broadcast" ? "broadcast" : m.by || "")} ${TICK[m.status] || ""}` : ""}</small>
-      </div>`).join("") || `<p class="muted small">No messages yet.</p>`;
+    let lastDay = "";
+    box.innerHTML = msgs.map((m) => {
+      const d = toDate(m.at);
+      const day = d ? d.toDateString() : "";
+      const sep = d && day !== lastDay ? `<div class="wa-day"><span>${esc(dayLabel(d))}</span></div>` : "";
+      lastDay = day || lastDay;
+      return `${sep}<div class="wa-bubble ${m.direction === "out" ? "out" : "in"}">
+          <div>${esc(m.body)}</div>
+          <small>${esc(when(m.at))}${m.direction === "out" ? ` · ${esc(m.kind === "auto" ? "automatic" : m.kind === "broadcast" ? "broadcast" : m.by || "")} ${TICK[m.status] || ""}` : ""}</small>
+        </div>`;
+    }).join("") || `<p class="muted small wa-none">No messages yet.</p>`;
     box.scrollTop = box.scrollHeight;
     // The customer's last message decides whether a free reply is allowed (24-hour window).
     const lastIn = [...msgs].reverse().find((m) => m.direction === "in");
     const open = lastIn && toDate(lastIn.at) && Date.now() - toDate(lastIn.at).getTime() < DAY;
     const note = document.getElementById("wa-window");
     const ta = thread.querySelector("textarea");
-    if (note) note.textContent = open ? "Free reply allowed: the customer wrote in the last 24 hours." : "More than 24 hours since the customer last wrote. Only an approved template can be sent, from Broadcast.";
+    if (note) {
+      note.hidden = false;
+      note.className = `wa-notice ${open ? "ok" : "warn"}`;
+      note.innerHTML = `${icon(open ? "check" : "alert")}<span>${open ? "Free reply: the customer wrote in the last 24 hours." : "More than 24 hours since the customer last wrote. Send an approved template from Broadcast instead."}</span>`;
+    }
     if (ta) ta.disabled = !open || !canReply;
     thread.querySelector("#wa-reply button").disabled = !open || !canReply;
     if (open) post("/api/till", { action: "read", phone }, { secure: true }).catch(() => {});
@@ -138,7 +175,7 @@ async function sent() {
           <td data-label="To">${esc(m.name || "")}<div class="muted small">+${esc(m.phone)}</div></td>
           <td data-label="Document">${esc(waDocument(m.docKey)?.label || "Message")}<div class="muted small">${esc(String(m.body || "").slice(0, 80))}</div></td>
           <td data-label="Sent by">${esc(m.kind === "auto" ? "Automatic" : m.kind === "broadcast" ? "Broadcast" : m.by || "")}</td>
-          <td data-label="Status">${esc(m.status || "")} ${TICK[m.status] || ""}</td></tr>`).join("") || `<tr><td colspan="5" class="muted center">Nothing sent yet.</td></tr>`}
+          <td data-label="Status"><span class="wa-pill ${esc(m.status || "")}">${esc(m.status || "—")} ${TICK[m.status] || ""}</span></td></tr>`).join("") || `<tr><td colspan="5" class="muted center">Nothing sent yet.</td></tr>`}
         </tbody></table></div>`;
     } catch (err) {
       out.innerHTML = `<p class="muted">Sent messages could not be loaded. ${esc(err.message)}</p>`;
