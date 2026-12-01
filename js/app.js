@@ -36,15 +36,15 @@ const PAGES = {
 };
 const PAGE_TITLE = { ...PAGES, pos: "Point of Sale", partners: "Customers & Suppliers", admin: "Administration" };
 const PAGE_ICON = {
-  dashboard: "dashboard", pos: "cart", bills: "receipt", inventory: "inventory", purchasing: "purchase",
-  partners: "partners", accounting: "accounting", reports: "reports", returns: "refresh", admin: "admin",
-  shift: "accounting", import: "inventory", prescriptions: "reports", activity: "partners", whatsapp: "whatsapp", phonebook: "partners",
+  dashboard: "dashboard", pos: "cart", bills: "receipt", shift: "clock", import: "upload", activity: "history",
+  prescriptions: "pill", whatsapp: "whatsapp", phonebook: "phone", inventory: "inventory", purchasing: "truck",
+  partners: "partners", accounting: "accounting", reports: "chart", salesreports: "currency", returns: "refresh", admin: "admin",
 };
 // Each sidebar page has its own colour: a coloured tile behind its white icon.
 const PAGE_COLOR = {
-  dashboard: "#0ea5e9", pos: "#22c55e", bills: "#f97316", shift: "#6366f1", import: "#8b5cf6", activity: "#64748b",
-  prescriptions: "#ec4899", whatsapp: "#25D366", phonebook: "#14b8a6", inventory: "#d97706", purchasing: "#0891b2",
-  partners: "#2563eb", accounting: "#7c3aed", reports: "#db2777", salesreports: "#c026d3", returns: "#dc2626", admin: "#475569",
+  dashboard: "#0ea5e9", pos: "#22c55e", bills: "#f97316", shift: "#6366f1", import: "#a855f7", activity: "#64748b",
+  prescriptions: "#ec4899", whatsapp: "#25D366", phonebook: "#14b8a6", inventory: "#ca8a04", purchasing: "#65a30d",
+  partners: "#2563eb", accounting: "#7c3aed", reports: "#78716c", salesreports: "#c026d3", returns: "#dc2626", admin: "#1e3a8a",
 };
 const MOBILE_MAX_TABS = 4;
 
