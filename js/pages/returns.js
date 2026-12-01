@@ -1,7 +1,8 @@
 // Returns and voids. Find a sale by its invoice number, return some units or void the whole sale.
 // The server checks the staff member's permission and an administrator's password, then posts the stock and money back.
 import { db, collection, doc, getDoc, getDocs, query, where, orderBy, limit } from "../firebase.js";
-import { money, esc, icon, toast, confirmBox, fmtDateTime, withBusy } from "../core.js";
+import { money, esc, icon, toast, confirmBox, fmtDateTime, withBusy, todayISO } from "../core.js";
+import { autoSendToParty } from "../whatsapp-auto.js";
 import { post } from "../api.js";
 import { postWithVoucher } from "../journal.js";
 
@@ -99,6 +100,10 @@ async function showSale(el, invoiceNo) {
     withBusy(btn, async () => {
       const r = await postWithVoucher(() => post("/api/till", { action: "return", kind: "return", saleId: sale.id, lines, reason: reasonOf(), ...approverOf() }, { secure: true }), (x) => x.jvNo);
       await after(r, "Return");
+      if (sale.customerId) {
+        const cust = (await getDoc(doc(db, "customers", sale.customerId))).data();
+        autoSendToParty("return", { phone: cust?.phone, docKey: "return", recipient: "customers", name: cust?.name || "", data: { ref: sale.invoiceNo || "", date: todayISO(), total: r.refund } });
+      }
     }).catch((err) => toast(err.message, "error"));
   });
 

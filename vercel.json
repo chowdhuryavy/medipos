@@ -46,6 +46,7 @@
       ]
     }
   ],
+  "crons": [{ "path": "/api/cron/reports", "schedule": "0 5 * * *" }],
   "buildCommand": "node scripts/stamp-version.js",
   "outputDirectory": "."
 }

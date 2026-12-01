@@ -4,6 +4,7 @@ import { db, doc, getDoc } from "./firebase.js";
 import { post } from "./api.js";
 import { whatsapp, settings } from "./core.js";
 import { docSettings, normalizePhone } from "./whatsapp-docs.js";
+import { renderReceiptPng } from "./receipt-image.js";
 
 export async function autoSendReceipt(sale) {
   try {
@@ -24,8 +25,38 @@ export async function autoSendReceipt(sale) {
       // Template values, in order: shop name, invoice number, total.
       params: [settings.shopName || "", sale.invoiceNo || "", total.toFixed(2)],
     };
+    if (whatsapp.cfg?.triggers?.receiptImage) {
+      const dataUrl = renderReceiptPng(settings.shopName || "", { ref: data.ref, date: data.date, items: data.items, total, paidBy: data.paidBy });
+      await post("/api/till", { action: "image", to: phone, dataUrl, caption: `Receipt ${sale.invoiceNo || ""}`.trim(), kind: "auto", name: cust?.name || "" }, { secure: true });
+      return;
+    }
     await post("/api/till", { action: "send", to: phone, docKey: "receipt", data, recipient: "customers", kind: "auto", name: cust?.name || "" }, { secure: true });
   } catch (err) {
     console.warn("WhatsApp receipt not sent:", err.message);
+  }
+}
+
+// Sends a document to the staff numbers (for example the daily summary) when its trigger is on.
+export async function autoSendToStaff(trigger, docKey, data) {
+  try {
+    if (!whatsapp.enabled || !whatsapp.active || !whatsapp.cfg?.triggers?.[trigger]) return;
+    const phones = String(whatsapp.cfg.staffPhones || "").split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
+    for (const to of phones) {
+      await post("/api/till", { action: "send", to, docKey, data, recipient: "staff", kind: "auto" }, { secure: true });
+    }
+  } catch (err) {
+    console.warn("WhatsApp not sent:", err.message);
+  }
+}
+
+// Sends a document to one customer or supplier when its trigger is on. phone is the saved number.
+export async function autoSendToParty(trigger, { phone, docKey, recipient, data, name = "" }) {
+  try {
+    if (!whatsapp.enabled || !whatsapp.active || !whatsapp.cfg?.triggers?.[trigger]) return;
+    const to = normalizePhone(phone, whatsapp.cfg.defaultCountryCode || "880");
+    if (to.length < 8) return;
+    await post("/api/till", { action: "send", to, docKey, data, recipient, kind: "auto", name }, { secure: true });
+  } catch (err) {
+    console.warn("WhatsApp not sent:", err.message);
   }
 }

@@ -1,4 +1,5 @@
 import { adminAuth, adminDb } from "../../server/firebase-admin.js";
+import { sendCodeOnWhatsApp } from "../../server/whatsapp.js";
 import { handle, httpError, requireStaff } from "../../server/http.js";
 import { sendMail } from "../../server/mail.js";
 import { loadEmailConfig, renderEmail } from "../../server/templates.js";
@@ -34,5 +35,6 @@ export default handle(async (req) => {
     if (err.expose) throw err;
     throw httpError(502, `The sign-in code could not be sent by email. ${err.message}`);
   }
+  await sendCodeOnWhatsApp("login", profile, code);
   return { ok: true, sentTo: maskEmail(email) };
 });

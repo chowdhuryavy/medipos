@@ -1,7 +1,8 @@
 // Cash shift: the till is opened with a counted float and closed with a counted cash figure.
 // Expected cash = opening cash + cash sales − cash refunds, all since the shift opened. Sales can't be charged without an open shift.
 import { db, collection, doc, getDocs, addDoc, updateDoc, deleteDoc, query, where, orderBy, limit, serverTimestamp } from "../firebase.js";
-import { session, settings, money, esc, icon, toast, audit, onSubmit, confirmBox, canWrite, canAct } from "../core.js";
+import { session, settings, money, esc, icon, toast, audit, onSubmit, confirmBox, canWrite, canAct, todayISO } from "../core.js";
+import { autoSendToStaff } from "../whatsapp-auto.js";
 import { printHtml } from "../print.js";
 
 const num = (v) => Number(v) || 0;
@@ -19,7 +20,8 @@ async function figures(openedAt) {
     .reduce((t, s) => t + num(s.collect ?? s.total), 0));
   const cashRefunds = round2(returns.docs.map((d) => d.data()).filter((r) => r.paymentKey === "cash")
     .reduce((t, r) => t + num(r.total), 0));
-  return { cashIn, cashRefunds };
+  const salesTotal = round2(sales.docs.map((d) => d.data()).reduce((t, s) => t + num(s.total), 0));
+  return { cashIn, cashRefunds, bills: sales.size, salesTotal };
 }
 
 // Printable shift report: cash count, sales and refunds by payment method, bills and voids, and signature lines.
@@ -205,6 +207,7 @@ export async function render(el) {
         difference: diff, note: note.value.trim(),
       });
       await audit("shift.close", { expectedCash: expected, countedCash: n, difference: diff });
+      autoSendToStaff("dailySummary", "dailySummary", { date: todayISO(), bills: fresh.bills, sales: fresh.salesTotal, cash: n, variance: diff });
       toast(diff === 0 ? "Shift closed. The cash matches." : `Shift closed. Difference ${money(diff)}.`, diff === 0 ? "success" : "error");
       render(el);
     });

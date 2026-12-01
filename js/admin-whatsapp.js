@@ -146,3 +146,53 @@ export async function viewWhatsAppSetup(body) {
     } catch (err) { toast(err.message, "error"); }
   });
 }
+
+
+/* ───────── WhatsApp triggers: what WhatsApp does on its own ───────── */
+
+const TRIGGERS = [
+  { key: "receiptImage", label: "Sale completed: send the receipt as a thermal picture", note: "Sent as a picture instead of text. Needs Sales receipt set to Automatic in Documents." },
+  { key: "dailySummary", label: "Shift closed: send the daily summary to the staff numbers", note: "Bills, sales, cash and the till variance." },
+  { key: "lpo", label: "Purchase order saved: send the LPO to the supplier", note: "Needs the supplier's phone number." },
+  { key: "return", label: "Return saved: send the return / credit note to the customer", note: "Needs the customer's phone number." },
+  { key: "stockAlert", label: "Every day: low stock and expiry alert to the staff numbers", note: "Items at or below reorder level, and batches expiring within 60 days." },
+  { key: "reminders", label: "Every day: payment reminders to customers with an overdue balance", note: "Up to 50 customers a day. Needs a Payment reminder template approved by Meta." },
+];
+
+export async function viewWhatsAppTriggers(body) {
+  const cfg = (await getDoc(doc(db, "settings", "whatsapp"))).data() || {};
+  const t = cfg.triggers || {};
+  const otp = cfg.otp || {};
+  body.innerHTML = `
+    <section class="card">
+      <header class="card-head"><h3>${icon("send")}<span>WhatsApp triggers</span></h3></header>
+      <p class="muted small">Choose what WhatsApp does on its own. Nothing is sent unless WhatsApp is switched on and the trigger is ticked. Each message also follows the recipient rules in Documents.</p>
+      <form id="wa-triggers" class="form-grid">
+        <fieldset class="span-2"><legend>Automatic messages</legend>
+          ${TRIGGERS.map((x) => `<label class="check span-2"><input type="checkbox" name="${x.key}" ${t[x.key] ? "checked" : ""} /> <span><b>${esc(x.label)}</b><br><small class="muted">${esc(x.note)}</small></span></label>`).join("")}
+        </fieldset>
+        <fieldset class="span-2"><legend>Login codes on WhatsApp</legend>
+          <p class="muted small">Codes always go to email. A ticked code also goes to the staff member's WhatsApp number (set on their profile). It needs an authentication template approved by Meta.</p>
+          <label class="check"><input type="checkbox" name="otpLogin" ${otp.login ? "checked" : ""} /> <span>Sign-in codes</span></label>
+          <label class="check"><input type="checkbox" name="otpReset" ${otp.reset ? "checked" : ""} /> <span>Password reset codes</span></label>
+          <label class="span-2">Authentication template name (from Meta)<input name="otpTemplate" value="${esc(cfg.otpTemplate || "")}" autocomplete="off" /></label>
+        </fieldset>
+        <label class="span-2">Staff WhatsApp numbers for summaries and alerts (one per line or separated by commas)<textarea name="staffPhones" rows="3">${esc(cfg.staffPhones || "")}</textarea></label>
+        <div class="form-actions span-2"><button class="btn primary" type="submit">${icon("check")}<span>Save triggers</span></button></div>
+      </form>
+    </section>`;
+  onSubmit(body.querySelector("#wa-triggers"), async (e) => {
+    const f = new FormData(e.target);
+    const triggers = Object.fromEntries(TRIGGERS.map((x) => [x.key, f.get(x.key) === "on"]));
+    await setDoc(doc(db, "settings", "whatsapp"), {
+      triggers,
+      otp: { login: f.get("otpLogin") === "on", reset: f.get("otpReset") === "on" },
+      otpTemplate: String(f.get("otpTemplate") || "").trim(),
+      staffPhones: String(f.get("staffPhones") || "").trim(),
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+    await audit("whatsapp.triggers", { triggers });
+    toast("Triggers saved. The page reloads to apply them.", "success");
+    setTimeout(() => reloadKeepingPage(), 800);
+  });
+}

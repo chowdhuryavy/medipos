@@ -1,6 +1,6 @@
 import { handle, httpError, requireAdmin } from "../server/http.js";
 import { tillStaff, processReturn, approveDiscount, staffActs } from "../server/till.js";
-import { loadWaConfig, handshake, sendMessage, broadcast, markRead, signatureOk, handleWebhook } from "../server/whatsapp.js";
+import { loadWaConfig, handshake, sendMessage, broadcast, markRead, signatureOk, handleWebhook, sendImage } from "../server/whatsapp.js";
 
 // One endpoint for till actions and WhatsApp. It stays a single function because the Hobby plan allows 12 per deployment.
 //   POST /api/till                      till actions (return, discount-approval) and WhatsApp staff actions (send, broadcast, read)
@@ -21,7 +21,11 @@ async function rawBody(req) {
 // Staff may use the WhatsApp page; cashiers may send an automatic receipt after a sale.
 async function assertWhatsApp(staff, body) {
   if (body.action === "send" && body.kind === "auto") {
-    try { await staffActs(staff, "whatsapp", "add"); return; } catch { await staffActs(staff, "pos", "add"); return; }
+    // Automatic messages come from whoever triggered them: the till, purchasing or returns.
+    for (const page of ["whatsapp", "pos", "purchasing", "returns"]) {
+      try { await staffActs(staff, page, "add"); return; } catch { /* try the next screen */ }
+    }
+    throw httpError(403, "You cannot send WhatsApp messages.");
   }
   await staffActs(staff, "whatsapp", "add");
 }
@@ -35,6 +39,10 @@ const dispatch = handle(async (req) => {
   const staff = await tillStaff(req);
   if (action === "return") return processReturn(staff, req.body);
   if (action === "discount-approval") return approveDiscount(staff, req.body);
+  if (action === "image") {
+    await assertWhatsApp(staff, { action: "send", kind: req.body.kind });
+    return sendImage({ to: req.body.to, dataUrl: req.body.dataUrl, caption: req.body.caption, kind: req.body.kind || "auto", by: staff.name, name: req.body.name });
+  }
   if (WA_ACTIONS.includes(action)) {
     const body = req.body;
     await assertWhatsApp(staff, body);

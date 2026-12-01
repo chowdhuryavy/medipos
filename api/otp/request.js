@@ -1,5 +1,6 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { adminAuth, adminDb } from "../../server/firebase-admin.js";
+import { sendCodeOnWhatsApp } from "../../server/whatsapp.js";
 import { handle, httpError } from "../../server/http.js";
 import { sendMail } from "../../server/mail.js";
 import { loadEmailConfig } from "../../server/templates.js";
@@ -55,5 +56,6 @@ export default handle(async (req) => {
     throw httpError(502, `The code could not be sent by email. ${err.message}`);
   }
 
+  await sendCodeOnWhatsApp("reset", profile, code);
   return { ok: true, message: "A 6-digit code has been sent to your email." };
 });

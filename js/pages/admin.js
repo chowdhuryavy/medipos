@@ -2,7 +2,7 @@ import { onSubmit, onAction, onDelegated, withBusy, APP_FONTS, reloadKeepingPage
 import { PAPER_OPTIONS } from "../print.js";
 import { VERSION } from "../version.js";
 import { waitForLiveVersion } from "../updates.js";
-import { viewWhatsAppSetup } from "../admin-whatsapp.js";
+import { viewWhatsAppSetup, viewWhatsAppTriggers } from "../admin-whatsapp.js";
 
 import {
   auth, db, initializeApp, deleteApp, getAuth, createUserWithEmailAndPassword, signOut,
@@ -30,7 +30,7 @@ import { REPORTS } from "../report-tables.js";
 const TAB_PAGE = {
   users: "admin-staff", locked: "admin-staff", settings: "admin-settings", versions: "admin-settings", health: "admin-settings", buttons: "admin-settings",
   emailtest: "admin-email", lists: "admin-lists", discounts: "admin-discounts", roles: "admin-roles", branding: "admin-branding",
-  reports: "admin-reports", backup: "admin-backup", reset: "admin-reset", integrations: "admin-integrations", whatsapp: "admin-integrations", audit: "admin-audit",
+  reports: "admin-reports", backup: "admin-backup", reset: "admin-reset", integrations: "admin-integrations", whatsapp: "admin-integrations", whatsappTriggers: "admin-integrations", audit: "admin-audit",
 };
 const TABS = [
   ["users", "Staff", "userPlus"],
@@ -48,6 +48,7 @@ const TABS = [
   ["reset", "Reset data", "shield"],
   ["integrations", "Integrations", "send"],
   ["whatsapp", "WhatsApp", "send"],
+  ["whatsappTriggers", "WhatsApp triggers", "send"],
   ["buttons", "Button style", "menu"],
   ["audit", "Activity log", "search"],
 ];
@@ -71,7 +72,7 @@ export async function render(el) {
     </div>
     <div id="adm-body"></div>`;
   const body = el.querySelector("#adm-body");
-  const views = { users: viewUsers, locked: viewLocked, settings: viewSettings, versions: viewVersions, health: viewHealth, emailtest: viewEmailTest, lists: viewLists, discounts: viewDiscounts, roles: viewRoles, branding: viewBranding, reports: viewScheduledReports, backup: viewBackup, integrations: viewIntegrations, whatsapp: viewWhatsAppSetup, audit: viewAudit, buttons: viewButtonStyle, reset: viewReset };
+  const views = { users: viewUsers, locked: viewLocked, settings: viewSettings, versions: viewVersions, health: viewHealth, emailtest: viewEmailTest, lists: viewLists, discounts: viewDiscounts, roles: viewRoles, branding: viewBranding, reports: viewScheduledReports, backup: viewBackup, integrations: viewIntegrations, whatsapp: viewWhatsAppSetup, whatsappTriggers: viewWhatsAppTriggers, audit: viewAudit, buttons: viewButtonStyle, reset: viewReset };
   const go = async (tab) => {
     el.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
     body.innerHTML = `<div class="skeleton"></div>`;
@@ -207,6 +208,7 @@ function openUserForm(u, reload) {
         <label class="span-2">Email<input name="email" type="email" inputmode="email" required autocomplete="off" /></label>
         <p class="span-2 muted small">A temporary password is generated and emailed to the staff member. They must choose their own password at first sign-in.</p>` : ""}
       <label>Role<select name="role">${roleOptions(u?.role || "cashier")}</select></label>
+      <label>WhatsApp number<input name="phone" type="tel" inputmode="tel" value="${esc(u?.phone || "")}" placeholder="For login codes on WhatsApp" /></label>
       <label class="check"><input type="checkbox" name="active" ${!u || u.active ? "checked" : ""} /> <span>Account active</span></label>
       <label class="check span-2"><input type="checkbox" name="requireOtp" ${u?.requireOtp ? "checked" : ""} /> <span>Ask for an email code at every sign-in</span></label>
       <div class="form-actions span-2">
@@ -222,6 +224,7 @@ function openUserForm(u, reload) {
       const role = String(f.get("role"));
       const active = f.get("active") === "on";
       const requireOtp = f.get("requireOtp") === "on";
+      const phone = String(f.get("phone") || "").trim();
       if (u && u.id === session.uid && (!active || role !== "admin")) {
         return toast("You cannot remove your own admin access", "error");
       }
@@ -232,9 +235,10 @@ function openUserForm(u, reload) {
           const extra = {};
           if (!active) extra.active = false;
           if (requireOtp) extra.requireOtp = true;
+          if (phone) extra.phone = phone;
           if (Object.keys(extra).length) await updateDoc(doc(db, "users", created.uid), extra);
         } else {
-          await updateDoc(doc(db, "users", u.id), { name, role, active, requireOtp, updatedAt: serverTimestamp() });
+          await updateDoc(doc(db, "users", u.id), { name, role, active, requireOtp, phone, updatedAt: serverTimestamp() });
           await audit("user.update", { id: u.id, role, active, requireOtp });
         }
         toast("Saved", "success");

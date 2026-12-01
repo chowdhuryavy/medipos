@@ -170,3 +170,124 @@ export async function handleWebhook(payload) {
     }
   }
 }
+
+
+/* ───────── Login codes, daily reminders and alerts, pictures ───────── */
+
+const dayOf = (d) => new Date(d.getTime() + 3 * 3600 * 1000).toISOString().slice(0, 10); // Qatar time (UTC+3)
+const millisOf = (v) => (v?.toMillis ? v.toMillis() : v?.toDate ? v.toDate().getTime() : Date.parse(v));
+
+/**
+ * Login and reset codes also go to WhatsApp, when WhatsApp is on and set up and the code type is ticked in Triggers.
+ * The code is sent with the approved authentication template and is never stored in the inbox.
+ * A failure is only logged, so the email still counts.
+ */
+export async function sendCodeOnWhatsApp(purpose, profile, code) {
+  try {
+    const { cfg, token } = await loadWaConfig();
+    if (!cfg.enabled || !cfg.active || !cfg.otp?.[purpose] || !cfg.otpTemplate) return false;
+    const phone = normalizePhone(profile?.phone, cfg.defaultCountryCode || "880");
+    if (phone.length < 8) return false;
+    await graph(cfg, token, "/messages", {
+      method: "POST",
+      body: JSON.stringify({
+        messaging_product: "whatsapp", to: phone, type: "template",
+        template: { name: cfg.otpTemplate, language: { code: cfg.languageCode || "en" }, components: [{ type: "body", parameters: [{ type: "text", text: String(code) }] }] },
+      }),
+    });
+    return true;
+  } catch (err) {
+    console.error("WhatsApp code not sent:", err.message);
+    return false;
+  }
+}
+
+/**
+ * Once a day (Vercel cron): due payment reminders to customers with an overdue balance, and the low stock and
+ * expiry alert to the staff numbers. Runs at most once per Qatar day.
+ */
+export async function runDailyWhatsApp(now = new Date()) {
+  const { cfg } = await loadWaConfig();
+  if (!cfg.enabled || !cfg.active) return { skipped: "WhatsApp is off" };
+  const t = cfg.triggers || {};
+  if (!t.reminders && !t.stockAlert) return { skipped: "no daily triggers are on" };
+  const day = dayOf(now);
+  const state = adminDb().doc("settings/waDaily");
+  if ((await state.get()).data()?.lastDay === day) return { skipped: "already ran today", day };
+  await state.set({ lastDay: day, lastRunAt: FieldValue.serverTimestamp() }, { merge: true });
+
+  const cc = cfg.defaultCountryCode || "880";
+  const out = { day, reminders: 0, stockAlerts: 0, failed: 0 };
+
+  if (t.reminders) {
+    const snap = await adminDb().collection("customers").get();
+    const due = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      .filter((c) => Number(c.balance) > 0 && normalizePhone(c.phone, cc).length >= 8)
+      .slice(0, 50);
+    for (const c of due) {
+      try {
+        await sendMessage({ to: c.phone, docKey: "reminder", data: { name: c.name || "", balance: Number(c.balance) }, recipient: "customers", kind: "auto", name: c.name || "" });
+        out.reminders++;
+      } catch {
+        out.failed++;
+      }
+    }
+  }
+
+  if (t.stockAlert) {
+    const phones = String(cfg.staffPhones || "").split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
+    const [prods, batches] = await Promise.all([adminDb().collection("products").get(), adminDb().collection("batches").get()]);
+    const low = prods.docs.map((d) => d.data())
+      .filter((p) => Number(p.reorderLevel) > 0 && Number(p.stock) <= Number(p.reorderLevel))
+      .map((p) => `${p.name}: ${Number(p.stock) || 0} left (reorder at ${p.reorderLevel})`);
+    const horizon = now.getTime() + 60 * 86400000;
+    const soon = batches.docs.map((d) => d.data())
+      .filter((b) => Number(b.remaining) > 0 && b.expiry && millisOf(b.expiry) <= horizon)
+      .map((b) => `${b.productName || "Item"}: batch ${b.batchNo || "-"} expires ${typeof b.expiry === "string" ? b.expiry : dayOf(new Date(millisOf(b.expiry)))}`);
+    const lines = [...low, ...soon].slice(0, 40);
+    if (lines.length) {
+      for (const to of phones) {
+        try {
+          await sendMessage({ to, docKey: "stockAlert", data: { lines }, recipient: "staff", kind: "auto" });
+          out.stockAlerts++;
+        } catch {
+          out.failed++;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/** Sends a picture (the thermal receipt) as a WhatsApp image. dataUrl is a PNG or JPEG of at most 1 MB. */
+export async function sendImage({ to, dataUrl, caption = "", kind = "auto", by = "", name = "" }) {
+  const { cfg, token } = await loadWaConfig();
+  if (!cfg.enabled || !cfg.active) throw httpError(409, "WhatsApp is switched off. An administrator can turn it on in Settings.");
+  const phone = normalizePhone(to, cfg.defaultCountryCode || "880");
+  if (!phone || phone.length < 8) throw httpError(400, "Enter a valid phone number.");
+  const m = /^data:(image\/png|image\/jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ""));
+  if (!m) throw httpError(400, "The picture could not be read.");
+  const bytes = Buffer.from(m[2], "base64");
+  if (bytes.length > 1024 * 1024) throw httpError(400, "The picture is too large.");
+  if (!cfg.phoneNumberId || !token) throw httpError(409, "WhatsApp is not set up yet.");
+
+  const form = new FormData();
+  form.append("messaging_product", "whatsapp");
+  form.append("type", m[1]);
+  form.append("file", new Blob([bytes], { type: m[1] }), "receipt.png");
+  const up = await fetch(`${GRAPH}/${encodeURIComponent(cfg.phoneNumberId)}/media`, {
+    method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form, signal: AbortSignal.timeout?.(30000),
+  });
+  const upData = await up.json().catch(() => ({}));
+  if (!up.ok || !upData.id) throw httpError(502, `WhatsApp refused the picture: ${upData?.error?.message || up.status}`);
+
+  const sent = await graph(cfg, token, "/messages", {
+    method: "POST",
+    body: JSON.stringify({ messaging_product: "whatsapp", to: phone, type: "image", image: { id: upData.id, caption } }),
+  });
+  const waId = sent.messages?.[0]?.id || "";
+  const db = adminDb();
+  await db.collection("whatsappMessages").add({ phone, direction: "out", body: caption || "[picture]", waId, status: "sent", docKey: "receipt", kind, by, name, at: FieldValue.serverTimestamp() });
+  await db.doc(`whatsappChats/${phone}`).set({ name, lastMessage: caption || "[picture]", lastAt: FieldValue.serverTimestamp(), lastDirection: "out" }, { merge: true });
+  return { ok: true, phone, waId };
+}

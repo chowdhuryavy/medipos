@@ -2,6 +2,7 @@
 // goods are received through Purchasing, which keeps stock and the journal correct.
 import { db, collection, doc, getDocs, query, orderBy, limit, runTransaction, updateDoc, serverTimestamp } from "../firebase.js";
 import { esc, money, toast, icon, canAct, session, todayISO, round2, confirmBox } from "../core.js";
+import { autoSendToParty } from "../whatsapp-auto.js";
 
 const STATUS = { draft: "Draft", sent: "Sent", received: "Received", cancelled: "Cancelled" };
 const BADGE = { draft: "", sent: "warn", received: "ok", cancelled: "danger" };
@@ -82,17 +83,19 @@ export async function viewPurchaseOrders(body) {
       const total = round2(lines.reduce((s, l) => s + l.total, 0));
       // The order number comes from a counter in a transaction, so two orders never share a number.
       const counter = doc(db, "counters", "purchaseOrders");
+      let number = "";
       await runTransaction(db, async (tx) => {
         const snap = await tx.get(counter);
         const next = (Number(snap.data()?.po) || 0) + 1;
         tx.set(counter, { po: next }, { merge: true });
-        const number = `PO-${String(next).padStart(6, "0")}`;
+        number = `PO-${String(next).padStart(6, "0")}`;
         tx.set(doc(collection(db, "purchaseOrders")), {
           number, supplierId: supplier.id, supplierName: supplier.name, date: f.date, expected: f.expected || "",
           notes: f.notes || "", lines, total, status: "draft",
           createdBy: session.name || "", createdByUid: session.uid || "", createdAt: serverTimestamp(),
         });
       });
+      autoSendToParty("lpo", { phone: supplier.phone, docKey: "lpo", recipient: "suppliers", name: supplier.name, data: { ref: number, date: f.date, items: lines.map((l) => ({ name: l.item, qty: l.qty, total: l.total })), total } });
       toast("Purchase order saved", "success");
       e.target.reset();
       linesBox.innerHTML = "";
