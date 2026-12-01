@@ -99,11 +99,11 @@ export const WRITE_AREAS = ["pos", "inventory", "purchasing", "partners", "accou
 // Administration is split into one screen per area, so each can be ticked in the matrix.
 export const ADMIN_PAGES = ["admin-staff", "admin-settings", "admin-lists", "admin-discounts", "admin-roles", "admin-branding", "admin-email", "admin-reports", "admin-backup", "admin-integrations", "admin-audit", "admin-reset"];
 export const DEFAULT_ROLES = {
-  admin:       { label: "Administrator", pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "purchasing", "partners", "accounting", "reports", "whatsapp", "admin", ...ADMIN_PAGES], write: [...WRITE_AREAS] },
-  pharmacist:  { label: "Pharmacist",    pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "purchasing", "partners", "reports"], write: ["pos", "inventory", "purchasing", "partners"] },
-  cashier:     { label: "Cashier",       pages: ["dashboard", "pos", "bills", "shift", "returns", "partners"], write: ["pos", "partners"] },
-  storekeeper: { label: "Storekeeper",   pages: ["inventory", "purchasing", "partners"], write: ["inventory", "purchasing"] },
-  accountant:  { label: "Accountant",    pages: ["dashboard", "accounting", "reports", "purchasing", "partners"], write: ["accounting"] },
+  admin:       { label: "Administrator", pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "purchasing", "partners", "accounting", "reports", "whatsapp", "phonebook", "admin", ...ADMIN_PAGES], write: [...WRITE_AREAS] },
+  pharmacist:  { label: "Pharmacist",    pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "purchasing", "partners", "reports", "whatsapp", "phonebook"], write: ["pos", "inventory", "purchasing", "partners"] },
+  cashier:     { label: "Cashier",       pages: ["dashboard", "pos", "bills", "shift", "returns", "partners", "phonebook"], write: ["pos", "partners"] },
+  storekeeper: { label: "Storekeeper",   pages: ["inventory", "purchasing", "partners", "phonebook"], write: ["inventory", "purchasing"] },
+  accountant:  { label: "Accountant",    pages: ["dashboard", "accounting", "reports", "purchasing", "partners", "phonebook"], write: ["accounting"] },
 };
 
 // Filled by loadSettings() from settings/roles in Firestore; edited by the admin.

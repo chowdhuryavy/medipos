@@ -142,3 +142,14 @@ tr.row-reversal > td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
 .wa-checks li.ok span { color: #15803d; }
 .wa-checks li.bad span { color: #b91c1c; }
 .wa-checks li small { grid-column: 2; color: var(--muted); }
+
+/* ── Phonebook ── */
+.pb-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.pb-who { display: flex; flex-direction: column; min-width: 0; }
+.pb-who small { color: var(--muted); }
+.pb-num { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+.pb-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.wa-btn { background: #25d366; color: #fff; border-color: #25d366; }
+.wa-btn:hover { background: #1ebe5b; color: #fff; }
+.wa-dot { display: inline-flex; margin-right: 4px; }
+.wa-dot .ico { width: 16px; height: 16px; }

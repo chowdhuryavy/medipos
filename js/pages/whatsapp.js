@@ -17,6 +17,11 @@ let current = { tab: "inbox", phone: "", name: "" };
 
 export async function render(el) {
   stopAll();
+  // Opened from the phonebook: #/whatsapp?chat=<phone>&name=<name> goes straight to that conversation.
+  const params = new URLSearchParams((location.hash.split("?")[1]) || "");
+  if (params.get("chat")) {
+    current = { tab: "inbox", phone: params.get("chat").replace(/\D/g, ""), name: params.get("name") || "" };
+  }
   el.innerHTML = `
     <div class="tabs" role="tablist">
       <button class="tab active" data-wtab="inbox" role="tab">${icon("send")}<span>Inbox</span></button>

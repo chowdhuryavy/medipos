@@ -52,7 +52,7 @@ const TABS = [
   ["audit", "Activity log", "search"],
 ];
 const PAGE_NAMES = {
-  dashboard: "Dashboard", pos: "Sell", shift: "Cash shift", prescriptions: "Prescriptions & doctors", whatsapp: "WhatsApp inbox and sending", inventory: "Inventory", import: "Import products", purchasing: "Purchasing", partners: "Customers & suppliers",
+  dashboard: "Dashboard", pos: "Sell", shift: "Cash shift", prescriptions: "Prescriptions & doctors", whatsapp: "WhatsApp inbox and sending", phonebook: "Phonebook (saved numbers)", inventory: "Inventory", import: "Import products", purchasing: "Purchasing", partners: "Customers & suppliers",
   accounting: "Accounting", reports: "Reports", returns: "Returns & voids", activity: "Staff activity", admin: "Administration",
   "admin-staff": "Admin · Staff and locked accounts", "admin-settings": "Admin · Shop & rules, app version, health and button style",
   "admin-lists": "Admin · Lists & payments", "admin-discounts": "Admin · Discounts", "admin-roles": "Admin · Role access",
@@ -1426,7 +1426,7 @@ async function viewIntegrations(body) {
 
 const ACCESS_ICON = {
   dashboard: "dashboard", pos: "cart", shift: "accounting", prescriptions: "reports", inventory: "inventory", import: "inventory", purchasing: "purchase",
-  partners: "partners", accounting: "accounting", reports: "reports", activity: "partners", admin: "admin",
+  partners: "partners", accounting: "accounting", reports: "reports", activity: "partners", admin: "admin", whatsapp: "send", phonebook: "partners",
   "admin-staff": "partners", "admin-settings": "admin", "admin-lists": "accounting", "admin-discounts": "accounting", "admin-roles": "shield",
   "admin-branding": "admin", "admin-email": "send", "admin-reports": "reports", "admin-backup": "download", "admin-integrations": "send",
   "admin-audit": "activity", "admin-reset": "shield",
@@ -1438,11 +1438,13 @@ const PAGE_DESC = {
   pos: "Sell, hold bills and take payment. Selling changes stock only, never prices",
   shift: "Open and close the cash shift with a counted cash figure",
   prescriptions: "Record prescriptions, controlled drugs, doctors and clinics",
+  whatsapp: "WhatsApp inbox, replies and broadcasts. Add lets the person reply and send. Setup stays with Administration",
+  phonebook: "Saved phone numbers of customers and suppliers, with call and WhatsApp buttons",
   inventory: "Products, prices, batches and stock adjustments",
   import: "Bulk product import from a CSV file",
   purchasing: "Supplier bills, stock in and supplier payments",
   partners: "Customer and supplier records",
-  accounting: "Vouchers, ledger, trial balance, income statement, expenses, and open periods",
+  accounting: "Vouchers, ledger, statements, expenses, periods, approvals, ageing, tax, bank reconciliation, customer ledger, supplier returns and owner summary. Voucher counter reset needs Reset transactions",
   reports: "Sales, stock and accounting reports, including revenue comparison, daily POS sales and menu engineering",
   returns: "Returns and voids",
   activity: "Staff activity log",

@@ -22,6 +22,28 @@ export async function tillStaff(req) {
   return { uid: decoded.uid, name: profile.name || decoded.email || "staff", profile };
 }
 
+/**
+ * Throws unless the staff member may do this action on this screen. Follows the same order as the database rules:
+ * the person’s own actions, else the role’s actions, else the older page and area lists.
+ */
+export async function staffActs(staff, page, act) {
+  if (staff.profile.role === "admin") return;
+  const roles = (await adminDb().doc("settings/roles").get()).data() || {};
+  const access = staff.profile.access || null;
+  const actions = access != null ? (access.actions ?? null) : (roles[staff.profile.role]?.actions ?? null);
+  let ok;
+  if (actions) {
+    ok = (actions[page] || []).includes(act);
+  } else if (act === "view" || act === "print") {
+    const pages = access?.pages ?? roles[staff.profile.role]?.pages ?? [];
+    ok = pages.includes(page);
+  } else {
+    const writes = access?.write ?? roles[staff.profile.role]?.write ?? [];
+    ok = writes.includes(page);
+  }
+  if (!ok) throw httpError(403, "Your role does not allow this.");
+}
+
 /** Throws unless the staff member may use this page, and may write to this area when one is given. */
 export async function staffCan(staff, page, writeArea) {
   if (staff.profile.role === "admin") return;

@@ -24,6 +24,7 @@ const PAGES = {
   activity: "Staff activity",
   prescriptions: "Prescriptions",
   whatsapp: "WhatsApp",
+  phonebook: "Phonebook",
   inventory: "Inventory",
   purchasing: "Purchasing",
   partners: "Customers",
@@ -37,7 +38,7 @@ const PAGE_TITLE = { ...PAGES, pos: "Point of Sale", partners: "Customers & Supp
 const PAGE_ICON = {
   dashboard: "dashboard", pos: "cart", bills: "cart", inventory: "inventory", purchasing: "purchase",
   partners: "partners", accounting: "accounting", reports: "reports", returns: "cart", admin: "admin",
-  shift: "accounting", import: "inventory", prescriptions: "reports", activity: "partners", whatsapp: "send",
+  shift: "accounting", import: "inventory", prescriptions: "reports", activity: "partners", whatsapp: "send", phonebook: "partners",
 };
 const MOBILE_MAX_TABS = 4;
 
@@ -546,7 +547,7 @@ function navItems() {
 // Sidebar sections: pages are grouped by what people do with them. Pages not listed here go under "More".
 const NAV_GROUPS = [
   ["Sell", ["dashboard", "pos", "bills", "shift", "prescriptions", "whatsapp"]],
-  ["Stock & parties", ["inventory", "import", "purchasing", "partners"]],
+  ["Stock & parties", ["inventory", "import", "purchasing", "partners", "phonebook"]],
   ["Money & reports", ["accounting", "reports"]],
 ];
 // Administration is not listed here, so it sits in "More" with Returns.

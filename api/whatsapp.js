@@ -1,5 +1,5 @@
 import { httpError, requireAdmin, HttpError } from "../server/http.js";
-import { tillStaff, staffCan } from "../server/till.js";
+import { tillStaff, staffActs } from "../server/till.js";
 import { loadWaConfig, handshake, sendMessage, broadcast, markRead, signatureOk, handleWebhook } from "../server/whatsapp.js";
 
 // One function for WhatsApp, to stay within the hosting plan's function limit:
@@ -18,9 +18,9 @@ async function rawBody(req) {
 // Staff may use the WhatsApp page; cashiers may send an automatic receipt after a sale.
 async function assertWhatsApp(staff, body) {
   if (body.action === "send" && body.kind === "auto") {
-    try { await staffCan(staff, "whatsapp"); return; } catch { await staffCan(staff, "pos"); return; }
+    try { await staffActs(staff, "whatsapp", "add"); return; } catch { await staffActs(staff, "pos", "add"); return; }
   }
-  await staffCan(staff, "whatsapp");
+  await staffActs(staff, "whatsapp", "add");
 }
 
 export default async function handler(req, res) {
