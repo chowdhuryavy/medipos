@@ -36,8 +36,8 @@ const PAGES = {
 };
 const PAGE_TITLE = { ...PAGES, pos: "Point of Sale", partners: "Customers & Suppliers", admin: "Administration" };
 const PAGE_ICON = {
-  dashboard: "dashboard", pos: "cart", bills: "cart", inventory: "inventory", purchasing: "purchase",
-  partners: "partners", accounting: "accounting", reports: "reports", returns: "cart", admin: "admin",
+  dashboard: "dashboard", pos: "cart", bills: "receipt", inventory: "inventory", purchasing: "purchase",
+  partners: "partners", accounting: "accounting", reports: "reports", returns: "refresh", admin: "admin",
   shift: "accounting", import: "inventory", prescriptions: "reports", activity: "partners", whatsapp: "whatsapp", phonebook: "partners",
 };
 // Each sidebar page has its own colour: a coloured tile behind its white icon.
@@ -633,8 +633,8 @@ function buildShell() {
         <main id="view" class="view"></main>
       </div>
       <nav class="tabbar" aria-label="Main">
-        ${tabs.map((p) => `<a class="tab-link" href="#/${p.key}" data-page="${p.key}">${icon(p.icon)}<span>${esc(PAGE_TITLE[p.key])}</span></a>`).join("")}
-        ${more ? `<button class="tab-link" id="more-btn" type="button">${icon("menu")}<span>More</span></button>` : ""}
+        ${tabs.map((p) => `<a class="tab-link" href="#/${p.key}" data-page="${p.key}"><span class="tab-ico" style="--ico:${PAGE_COLOR[p.key] || "#64748b"}">${icon(p.icon)}</span><span>${esc(PAGE_TITLE[p.key])}</span></a>`).join("")}
+        ${more ? `<button class="tab-link" id="more-btn" type="button"><span class="tab-ico" style="--ico:#64748b">${icon("menu")}</span><span>More</span></button>` : ""}
       </nav>
     </div>`;
 

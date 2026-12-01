@@ -3014,3 +3014,8 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 .sidebar .nav-link .nav-ico { background: var(--ico, #64748b); color: #fff; box-shadow: 0 6px 14px -8px var(--ico, #64748b); }
 .sidebar .nav-link:hover .nav-ico { background: var(--ico, #64748b); filter: brightness(1.1); }
 .sidebar .nav-link.active .nav-ico { background: var(--ico, #64748b); box-shadow: 0 0 0 2px #fff, 0 0 16px -2px var(--ico, #64748b); }
+
+/* Bottom bar: each page's icon sits on the same colour as its sidebar tile. */
+.tab-ico { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--ico, #64748b); color: #fff; box-shadow: 0 6px 14px -8px var(--ico, #64748b); transition: box-shadow .2s; }
+.tab-ico .ico { width: 18px; height: 18px; }
+.tab-link.active .tab-ico { box-shadow: 0 0 0 2px var(--surface), 0 0 14px -2px var(--ico, #64748b); }
