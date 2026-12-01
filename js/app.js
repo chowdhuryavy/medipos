@@ -210,7 +210,7 @@ function customerFigure(look) {
 }
 
 function loginSide() {
-  const shop = branding.shopName || branding.appName || APP_NAME;
+  const shop = branding.shopName || branding.appName || "Health Dose Pharmacy";
   const label = shop.length > 26 ? `${shop.slice(0, 25)}…` : shop;
   const nameSize = label.length > 20 ? 20 : 24;
   // The Bangla name, when set in Settings, sits on a second line of the sign.
@@ -250,7 +250,7 @@ function showLogin(message = "", tone = "error") {
       ${loginSide()}
       <div class="login-card">
         ${logoHtml(icon("pos"))}
-        <h1>${esc(branding.appName || APP_NAME)}${branding.shopNameBn ? `<span class="login-bn">${esc(String(branding.shopNameBn).trim())}</span>` : ""}</h1>
+        <h1>${esc(branding.appName || "Health Dose Pharmacy")}${branding.shopNameBn ? `<span class="login-bn">${esc(String(branding.shopNameBn).trim())}</span>` : ""}</h1>
         <p class="muted">Staff sign-in</p>
         ${message ? `<div class="alert ${tone === "ok" ? "ok" : ""}" role="alert">${esc(message)}</div>` : ""}
         <form id="login-form" novalidate class="login-form">

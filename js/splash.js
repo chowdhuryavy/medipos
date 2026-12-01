@@ -88,7 +88,7 @@ const HERO = {
 
 /** The loading screen: a medical scene for the chosen style, with the shop name below it. */
 export function splashHtml(message, style) {
-  const name = branding.shopName || APP_NAME;
+  const name = branding.shopName || "Health Dose Pharmacy";
   const msg = message || branding.loadingMessage || "Loading…";
   const s = normalizeStyle(style || branding.loadingStyle);
   const extra = s === "dots" ? `<div class="dots3" aria-hidden="true"><i></i><i></i><i></i></div>`
