@@ -86,27 +86,58 @@ const VIEWS = {
   customers: viewCustomerLedger, returns: viewSupplierReturns, owner: viewOwnerSummary, counter: viewVoucherCounter,
 };
 
+// Accounting tabs grouped by what people do: the same two-level pattern as Administration.
+const ACC_GROUPS = [
+  { key: "daily", label: "Daily work", icon: "dashboard", tabs: ["overview", "insights", "owner", "journal", "find", "search"] },
+  { key: "entries", label: "Entries & files", icon: "edit", tabs: ["templates", "recurring", "approvals", "attachments"] },
+  { key: "books", label: "Ledger & reports", icon: "reports", tabs: ["ledger", "statements", "tax", "chart", "tree", "ageing", "export"] },
+  { key: "analysis", label: "Analysis", icon: "chart", tabs: ["budget", "segments", "matrix", "variance"] },
+  { key: "monthend", label: "Month-end & audit", icon: "calendar", tabs: ["periods", "close", "counter", "bank", "audit", "history"] },
+  { key: "parties", label: "Purchases & customers", icon: "partners", tabs: ["expenses", "orders", "returns", "customers", "receipt", "expiry"] },
+];
+const TAB_LABEL = Object.fromEntries(TABS);
+
 export async function render(el) {
   el.innerHTML = `
     <p class="muted small" id="acc-period">Open for posting: loading…</p>
-    <div class="tabs" role="tablist">
-      ${TABS.map(([k, l], i) => `<button class="tab ${i === 0 ? "active" : ""}" data-tab="${k}" role="tab">${l}</button>`).join("")}
+    <div class="tabs" role="tablist" id="acc-groups">
+      ${ACC_GROUPS.map((g, i) => `<button class="tab ${i === 0 ? "active" : ""}" data-group="${g.key}" role="tab">${icon(g.icon)}<span>${esc(g.label)}</span></button>`).join("")}
     </div>
+    <div id="acc-sub"></div>
     <div id="acc-body"></div>`;
   const body = el.querySelector("#acc-body");
+  const subEl = el.querySelector("#acc-sub");
   const pageTitle = document.getElementById("page-title");
   const pageName = pageTitle?.textContent || "Accounting";
+  const groupOf = (tab) => ACC_GROUPS.find((g) => g.tabs.includes(tab))?.key;
+  const activeGroup = () => el.querySelector("#acc-groups .tab.active")?.dataset.group;
+
+  // Shows the sub-tabs of one group and marks it active.
+  const showGroup = (key) => {
+    const g = ACC_GROUPS.find((x) => x.key === key);
+    if (!g) return;
+    el.querySelectorAll("#acc-groups .tab").forEach((t) => t.classList.toggle("active", t.dataset.group === key));
+    subEl.innerHTML = `<div class="tabs tabs-sub" role="tablist">${g.tabs.map((k) => `<button class="tab" data-tab="${k}" role="tab">${esc(TAB_LABEL[k] || k)}</button>`).join("")}</div>`;
+  };
 
   const go = async (tab) => {
-    el.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
+    if (groupOf(tab) && groupOf(tab) !== activeGroup()) showGroup(groupOf(tab));
+    subEl.querySelectorAll("[data-tab]").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
     // The header shows the open tab under the page name, in smaller text.
-    const tabLabel = TABS.find(([k]) => k === tab)?.[1] || "";
+    const tabLabel = TAB_LABEL[tab] || "";
     if (pageTitle) pageTitle.innerHTML = `${esc(pageName)} <span class="topbar-tab">(${esc(tabLabel)})</span>`;
     body.innerHTML = `<div class="skeleton"></div>`;
     await VIEWS[tab](body, go);
   };
-  el.querySelector(".tabs").addEventListener("click", (e) => {
-    const b = e.target.closest(".tab");
+  el.querySelector("#acc-groups").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-group]");
+    if (!b) return;
+    const g = ACC_GROUPS.find((x) => x.key === b.dataset.group);
+    showGroup(g.key);
+    go(g.tabs[0]);
+  });
+  subEl.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-tab]");
     if (b) go(b.dataset.tab);
   });
   // A row in a report (trial balance, income statement) opens the ledger on that account.
@@ -121,6 +152,7 @@ export async function render(el) {
   openRange()
     .then((range) => { const p = el.querySelector("#acc-period"); if (p) p.textContent = `Open for posting: ${openRangeText(range)}`; })
     .catch(() => { const p = el.querySelector("#acc-period"); if (p) p.textContent = "Open for posting: unavailable. Publish the latest firestore.rules."; });
+  showGroup(ACC_GROUPS[0].key);
   go("overview");
 }
 
