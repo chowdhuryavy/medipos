@@ -222,7 +222,7 @@ function loginSide() {
   return `
   <aside class="login-side" aria-hidden="true">
     <div class="shop3d">
-      <video class="scene-video" src="img/pharmacy-loop.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
+      <video class="scene-video" src="img/pharmacy-loop.mp4" autoplay muted loop playsinline preload="metadata" aria-hidden="true"></video>
       <div class="shop3d-sign">
         <svg viewBox="0 0 1482 833" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <rect x="470" y="12" width="540" height="${signH}" rx="14" fill="#0b4f4a" fill-opacity=".92"/>
@@ -869,7 +869,8 @@ async function handleAuthChange(user) {
     if (location.hash) history.replaceState(null, "", location.pathname + location.search);
   }
   // Wait for the saved loading style and shop name before the first loader is drawn, so only the one chosen in Branding is ever shown.
-  await brandingReady;
+  // The sign-in page waits at most 1.5 seconds for the shop's name and style, so a slow connection does not hold it back.
+  await (user ? brandingReady : Promise.race([brandingReady, new Promise((resolve) => setTimeout(resolve, 1500))]));
   showSplash(root, "Checking your session…");
   if (!user) {
     showLogin(pendingMessage);
