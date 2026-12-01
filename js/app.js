@@ -1,6 +1,6 @@
 import { effectivePages, onSubmit, onAction, withBusy, reloadKeepingPage, takeReturnPage } from "./core.js";
 import { initLang, getLang, setLang } from "./i18n.js";
-import { auth, db, onAuthStateChanged, signInWithEmailAndPassword, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider, doc, getDoc, setDoc, updateDoc, serverTimestamp } from "./firebase.js";
+import { auth, db, onAuthStateChanged, signInWithEmailAndPassword, signOut, updatePassword, startSessionLog, logActivity, reauthenticateWithCredential, EmailAuthProvider, doc, getDoc, setDoc, updateDoc, serverTimestamp } from "./firebase.js";
 import { loadBranding, branding, logoHtml, shopLabel } from "./branding.js";
 import { passwordFields } from "./password-ui.js";
 import { post } from "./api.js";
@@ -52,6 +52,7 @@ const root = document.getElementById("app");
 initLang(root);
 let pendingMessage = "";
 let routeToken = 0;
+let lastLoggedPage = "";
 let clockTimer = null;
 
 const isConfigured = () => !String(firebaseConfig.apiKey).startsWith("YOUR_");
@@ -295,6 +296,7 @@ function showLogin(message = "", tone = "error") {
     btn.querySelector("span").textContent = "Signing in…";
     try {
       await signInWithEmailAndPassword(auth, email, password);
+      startSessionLog("login");
     } catch (err) {
       const wrong = ["auth/invalid-credential", "auth/wrong-password", "auth/user-not-found"].includes(err?.code);
       showLogin(wrong ? await countWrongPassword(email) : friendlyError(err));
@@ -698,6 +700,11 @@ async function route() {
   const el = document.getElementById("view");
   if (!el) return;
   const token = ++routeToken;
+  startSessionLog("resume");
+  if (page !== lastLoggedPage) {
+    lastLoggedPage = page;
+    logActivity("page.open", { page: PAGE_TITLE[page] });
+  }
 
   document.querySelectorAll("[data-page]").forEach((a) => a.classList.toggle("active", a.dataset.page === page));
   document.getElementById("page-title").textContent = PAGE_TITLE[page];

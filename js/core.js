@@ -1,5 +1,5 @@
 import { DEFAULT_EMAIL_FOOTER, DEFAULT_OTP_MINUTES } from "./email-defaults.js";
-import { db, doc, getDoc, setDoc, addDoc, collection, serverTimestamp } from "./firebase.js";
+import { db, doc, getDoc, setDoc, addDoc, collection, serverTimestamp, sessionId } from "./firebase.js";
 
 /* ───────────────────────── admin-editable settings ─────────────────────────
    Defaults live here. The admin overrides them in Firestore
@@ -594,7 +594,7 @@ export function buildJournal({ date = todayISO(), memo, ref = "", lines }) {
 
 export async function audit(action, details = {}) {
   try {
-    await addDoc(collection(db, "audit"), { action, details, by: session.name, byUid: session.uid, at: serverTimestamp() });
+    await addDoc(collection(db, "audit"), { action, details, sid: sessionId(), by: session.name, byUid: session.uid, at: serverTimestamp() });
   } catch (err) {
     console.warn("Audit write failed", err);
   }

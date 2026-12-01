@@ -31,8 +31,14 @@ export const db = (() => {
  * computer cannot see it. If some changes have not reached the server yet, it asks first, because removing the copy
  * would lose them. Other sign-outs (for example the secondary admin account) are passed straight through.
  */
-export async function signOut(instance = auth) {
+export async function signOut(instance = auth, reason = "manual") {
   if (instance !== auth) return signOutAuth(instance);
+  // Logged first; the pending-writes wait below lets this entry reach the server before local data is removed.
+  if (sessionId()) {
+    const started = Number(sessionStorage.getItem(SESSION_START_KEY)) || Date.now();
+    logActivity("session.logout", { reason, minutes: Math.round((Date.now() - started) / 60000) });
+    try { sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(SESSION_START_KEY); } catch { /* storage unavailable */ }
+  }
   let synced = false;
   try {
     await Promise.race([
@@ -70,3 +76,50 @@ export {
   query, where, orderBy, limit, runTransaction, serverTimestamp, increment,
   onSnapshot, writeBatch, arrayUnion, deleteField,
 };
+
+/* ───────── Activity: every session from sign-in to sign-out ───────── */
+
+const SESSION_KEY = "mediposSession";
+const SESSION_START_KEY = "mediposSessionStart";
+
+/** The id of this tab's session. A new tab starts a new session; a reload keeps it. */
+export function sessionId() {
+  try { return sessionStorage.getItem(SESSION_KEY) || ""; } catch { return ""; }
+}
+
+/** Device details written at sign-in, so the activity log shows where a session was used. */
+export function deviceInfo() {
+  return {
+    browser: navigator.userAgent || "",
+    platform: navigator.platform || "",
+    language: navigator.language || "",
+    screen: `${screen.width}x${screen.height}`,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+  };
+}
+
+/** Writes one entry to the activity log for the signed-in person, tagged with the session. Never throws. */
+export async function logActivity(action, details = {}) {
+  try {
+    const u = auth.currentUser;
+    if (!u) return;
+    await addDoc(collection(db, "audit"), {
+      action, details, sid: sessionId(), page: location.hash.replace(/^#\/?/, "").split("?")[0] || "",
+      by: u.displayName || u.email || "", byUid: u.uid, at: serverTimestamp(),
+    });
+  } catch (err) {
+    console.warn("Activity not recorded", err);
+  }
+}
+
+/** Starts this tab's session: "login" after a sign-in, "resume" when the tab opens while still signed in. */
+export function startSessionLog(how = "login") {
+  if (sessionId() || !auth.currentUser) return;
+  try {
+    sessionStorage.setItem(SESSION_KEY, crypto.randomUUID());
+    sessionStorage.setItem(SESSION_START_KEY, String(Date.now()));
+  } catch {
+    return;
+  }
+  logActivity(how === "login" ? "session.login" : "session.resume", deviceInfo());
+}

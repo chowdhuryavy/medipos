@@ -1936,54 +1936,99 @@ async function viewBackup(body) {
 }
 
 async function viewAudit(body) {
-  const snap = await getDocs(query(collection(db, "audit"), orderBy("at", "desc"), limit(200)));
+  const snap = await getDocs(query(collection(db, "audit"), orderBy("at", "desc"), limit(500)));
+  const SESSION_LABELS = { "session.login": "Signed in", "session.resume": "Session resumed", "session.logout": "Signed out", "page.open": "Opened screen" };
   const entries = snap.docs.map((d) => {
     const a = d.data();
     const when = a.at?.toDate ? a.at.toDate() : a.at ? new Date(a.at) : new Date();
     const action = String(a.action || "");
+    const raw = a.details || {};
+    const device = (action === "session.login" || action === "session.resume") && raw.browser
+      ? `${shortBrowser(raw.browser)} on ${raw.platform || "unknown device"}` : "";
     return {
       when,
-      area: AUDIT_AREAS[action.split(".")[0]] || "Other",
-      label: AUDIT_LABELS[action] || humanize(action),
+      sid: String(a.sid || ""),
+      action,
+      raw,
+      device,
+      area: action.startsWith("session.") ? "Sessions" : action.startsWith("page.") ? "Screens" : (AUDIT_AREAS[action.split(".")[0]] || "Other"),
+      label: SESSION_LABELS[action] || AUDIT_LABELS[action] || humanize(action),
       who: a.by || "Unknown user",
-      details: Object.entries(a.details || {}).map(([k, v]) => detailText(k, v)).filter(Boolean),
+      details: device ? [device] : action.startsWith("session.") || action.startsWith("page.")
+        ? [] : Object.entries(raw).map(([k, v]) => detailText(k, v)).filter(Boolean),
     };
   });
   const areas = [...new Set(entries.map((e) => e.area))].sort();
-  const groups = [];
-  for (const e of entries) {
-    const key = dayKey(e.when);
-    let g = groups.find((x) => x.key === key);
-    if (!g) groups.push((g = { key, name: dayName(e.when), rows: [] }));
-    g.rows.push(e);
-  }
   const time = (d) => d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const stamp = (d) => `${d.toLocaleDateString(undefined, { day: "numeric", month: "short" })} ${time(d)}`;
+  const row = (e) => `
+    <div class="al-row" data-area="${esc(e.area)}" data-text="${esc(`${e.label} ${e.who} ${e.details.join(" ")} ${e.area}`.toLowerCase())}">
+      <div class="al-main">
+        <strong>${esc(e.label)}</strong>
+        <span class="muted small">${esc(e.who)} · ${esc(time(e.when))}</span>
+        ${e.details.length ? `<span class="al-details">${e.details.map((t) => esc(t)).join(" · ")}</span>` : ""}
+      </div>
+      <span class="badge">${esc(e.area)}</span>
+    </div>`;
+  const dayHtml = () => {
+    const groups = [];
+    for (const e of entries) {
+      const key = dayKey(e.when);
+      let g = groups.find((x) => x.key === key);
+      if (!g) groups.push((g = { key, name: dayName(e.when), rows: [] }));
+      g.rows.push(e);
+    }
+    return groups.map((g) => `
+      <div class="al-group">
+        <h4 class="al-day">${esc(g.name)}</h4>
+        ${g.rows.map(row).join("")}
+      </div>`).join("");
+  };
+  const sessionHtml = () => {
+    const bySid = new Map();
+    for (const e of entries) {
+      if (!bySid.has(e.sid)) bySid.set(e.sid, []);
+      bySid.get(e.sid).push(e);
+    }
+    const sessions = [...bySid.entries()].map(([sid, list]) => {
+      const chrono = [...list].sort((a, b) => a.when - b.when);
+      return { sid, chrono, last: chrono[chrono.length - 1].when };
+    }).sort((a, b) => b.last - a.last);
+    return sessions.map((s, i) => {
+      const login = s.chrono.find((e) => e.action === "session.login" || e.action === "session.resume");
+      const logout = s.chrono.find((e) => e.action === "session.logout");
+      const first = s.chrono[0];
+      if (!s.sid) {
+        return `<details class="al-group al-session"${i === 0 ? " open" : ""}><summary><strong>Earlier activity</strong> <span class="muted small">(before sessions were recorded, ${s.chrono.length} entries)</span></summary>${s.chrono.map(row).join("")}</details>`;
+      }
+      const start = (login || first).when;
+      const span = logout ? `${stamp(start)} – ${stamp(logout.when)}` : `${stamp(start)} – ${stamp(s.last)} (no sign-out recorded)`;
+      const mins = logout?.raw?.minutes != null ? ` · ${logout.raw.minutes} min` : "";
+      const device = login?.device ? ` · ${login.device}` : "";
+      return `<details class="al-group al-session"${i === 0 ? " open" : ""}>
+        <summary><strong>${esc((login || first).who)}</strong> · ${esc(span)}${esc(mins)}${esc(device)} <span class="muted small">(${s.chrono.length} entries)</span></summary>
+        ${s.chrono.map(row).join("")}
+      </details>`;
+    }).join("");
+  };
+
   body.innerHTML = `
     <section class="card">
       <h3>Activity log</h3>
-      <p class="muted small">Every change made in the admin screens, newest first. Showing the latest ${entries.length} entries.</p>
+      <p class="muted small">Every sign-in and sign-out, every screen opened, and every change made, newest first. Showing the latest ${entries.length} entries.</p>
+      <div class="tabs" role="tablist">
+        <button class="tab active" type="button" data-mode="day"><span>By day</span></button>
+        <button class="tab" type="button" data-mode="session"><span>By session</span></button>
+      </div>
       <div class="al-tools">
         <input type="search" id="al-q" placeholder="Search by person, change or detail" aria-label="Search activity" />
         <select id="al-area" aria-label="Filter by area"><option value="">All areas</option>${areas.map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join("")}</select>
       </div>
-      <div id="al-list">
-        ${groups.map((g) => `
-          <div class="al-group">
-            <h4 class="al-day">${esc(g.name)}</h4>
-            ${g.rows.map((e) => `
-              <div class="al-row" data-area="${esc(e.area)}" data-text="${esc(`${e.label} ${e.who} ${e.details.join(" ")} ${e.area}`.toLowerCase())}">
-                <div class="al-main">
-                  <strong>${esc(e.label)}</strong>
-                  <span class="muted small">${esc(e.who)} · ${esc(time(e.when))}</span>
-                  ${e.details.length ? `<span class="al-details">${e.details.map((t) => esc(t)).join(" · ")}</span>` : ""}
-                </div>
-                <span class="badge">${esc(e.area)}</span>
-              </div>`).join("")}
-          </div>`).join("") || `<p class="muted center">No activity yet</p>`}
-      </div>
+      <div id="al-list"></div>
       <p class="muted small center" id="al-empty" hidden>No activity matches your search.</p>
     </section>`;
 
+  let mode = "day";
   const q = body.querySelector("#al-q"), area = body.querySelector("#al-area");
   const apply = () => {
     const term = q.value.trim().toLowerCase(), pick = area.value;
@@ -2000,9 +2045,21 @@ async function viewAudit(body) {
     });
     body.querySelector("#al-empty").hidden = shown > 0 || !entries.length;
   };
+  const render = () => {
+    body.querySelector("#al-list").innerHTML = (mode === "day" ? dayHtml() : sessionHtml()) || `<p class="muted center">No activity yet</p>`;
+    apply();
+  };
   q.addEventListener("input", apply);
   area.addEventListener("change", apply);
+  body.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
+    body.querySelectorAll("[data-mode]").forEach((x) => x.classList.toggle("active", x === b));
+    mode = b.dataset.mode;
+    render();
+  }));
+  render();
 }
+
+const shortBrowser = (ua = "") => (/Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Browser");
 
 /* ───────── Branding & email ───────── */
 

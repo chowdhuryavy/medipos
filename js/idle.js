@@ -26,6 +26,6 @@ export function startIdleLogout(onSignedOut) {
     if (Date.now() - last < limit) return;
     stopIdleLogout();
     onSignedOut(`You were signed out after ${minutes} minute${minutes === 1 ? "" : "s"} without activity.`);
-    signOut(auth);
+    signOut(auth, "idle");
   }, 15_000);
 }
