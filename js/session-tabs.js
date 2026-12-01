@@ -21,5 +21,5 @@ let restoringSession = true;
 onAuthStateChanged(auth, (user) => {
   if (!restoringSession) return;
   restoringSession = false;
-  if (user && browserWasClosed) signOut(auth);
+  if (user && browserWasClosed) signOut(auth, "closed");
 });

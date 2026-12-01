@@ -53,10 +53,17 @@ export async function signOut(instance = auth, reason = "manual") {
   } finally {
     savePill?.classList.remove("show");
   }
-  if (!synced && !window.confirm("Some changes on this device have not reached the server yet. Signing out now will delete them. Sign out anyway?")) {
+  // Only a person's own sign-out asks, and only that path removes the local copy. An automatic sign-out (the browser was closed, or the idle timer) never asks,
+  // so the unsent changes stay on the device and are sent the next time they can be.
+  const automatic = reason !== "manual";
+  if (!synced && !automatic && !window.confirm("Some changes on this device have not reached the server yet. Signing out now will delete them. Sign out anyway?")) {
     return;
   }
   await signOutAuth(auth);
+  if (!synced && automatic) {
+    location.reload();
+    return;
+  }
   try {
     await terminate(db);
     await clearIndexedDbPersistence(db);
