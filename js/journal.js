@@ -202,7 +202,7 @@ export function voucherHtml(v, { shop, address = "", phone = "", tax = "", logo 
     <footer class="jv-foot">${esc(shop || shopLabel())} · Printed ${esc(printedAt)}</footer>
   </div>
   <style>
-    .jv{font-family:Arial,Helvetica,sans-serif;color:#1f2937;font-size:12px}
+    .jv{font-family:Arial,Helvetica,sans-serif;color:#1f2937;font-size:12px;background:#fff;color-scheme:light;padding:20px;border-radius:12px}
     .jv-band{height:8px;background:var(--jv);border-radius:4px 4px 0 0}
     .jv-head{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;padding:16px 0 14px;border-bottom:1px solid #e5e7eb}
     .jv-logo{display:block;max-height:52px;max-width:170px;object-fit:contain;margin:0 0 8px}

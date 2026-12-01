@@ -16,6 +16,7 @@ import {
 const TABS = [
   ["overview", "Overview"],
   ["journal", "Vouchers"],
+  ["find", "Find voucher"],
   ["ledger", "General ledger"],
   ["trial", "Trial balance"],
   ["income", "Income statement"],
@@ -25,7 +26,7 @@ const TABS = [
   ["statements", "Statements"],
 ];
 
-const VIEWS = { overview: viewOverview, journal: viewJournal, ledger: viewLedger, trial: viewTrialBalance, income: viewIncomeStatement, chart: viewChart, periods: viewPeriods, expenses: viewExpenses, statements: viewStatements };
+const VIEWS = { overview: viewOverview, journal: viewJournal, find: viewFind, ledger: viewLedger, trial: viewTrialBalance, income: viewIncomeStatement, chart: viewChart, periods: viewPeriods, expenses: viewExpenses, statements: viewStatements };
 
 export async function render(el) {
   el.innerHTML = `
@@ -35,9 +36,14 @@ export async function render(el) {
     </div>
     <div id="acc-body"></div>`;
   const body = el.querySelector("#acc-body");
+  const pageTitle = document.getElementById("page-title");
+  const pageName = pageTitle?.textContent || "Accounting";
 
   const go = async (tab) => {
     el.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
+    // The header shows the open tab under the page name, in smaller text.
+    const tabLabel = TABS.find(([k]) => k === tab)?.[1] || "";
+    if (pageTitle) pageTitle.innerHTML = `${esc(pageName)} <span class="topbar-tab">(${esc(tabLabel)})</span>`;
     body.innerHTML = `<div class="skeleton"></div>`;
     await VIEWS[tab](body, go);
   };
@@ -574,6 +580,97 @@ function openManualEntry(accounts, reload) {
       }
     });
   });
+}
+
+/* ───────── Find a voucher ───────── */
+
+// Its own tab: finds one voucher by its number, reference, narration, account, amount, type, status or date.
+// Typing just a number finds it by number, so "6" finds JV-000006.
+async function viewFind(body) {
+  const accounts = await loadAccounts();
+  const name = (code) => accounts.find((a) => a.code === code)?.name || code;
+  const accountOpts = accounts.filter(isPostable).map((a) => `<option value="${esc(a.code)}">${esc(a.code)} · ${esc(a.name)}</option>`).join("");
+  body.innerHTML = `
+    <section class="card">
+      <div class="toolbar wrap"><h3>Find a voucher</h3></div>
+      <form id="f-form" class="form-grid">
+        <label>JV number<input name="jv" placeholder="e.g. 6 or JV-000006" autocomplete="off" /></label>
+        <label>Reference<input name="ref" placeholder="e.g. INV-000003" autocomplete="off" /></label>
+        <label class="span-2">Narration contains<input name="memo" autocomplete="off" /></label>
+        <label>Account<select name="account"><option value="">Any account</option>${accountOpts}</select></label>
+        <label>Amount<input name="amount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Any" /></label>
+        <label>From<input name="from" type="date" /></label>
+        <label>To<input name="to" type="date" value="${todayISO()}" /></label>
+        <label>Type<select name="type">
+          <option value="">Any type</option><option value="sale">Sales</option><option value="purchase">Purchase</option><option value="payment">Payment</option>
+          <option value="receipt">Receipt</option><option value="expense">Expense</option><option value="float">Float top-up</option>
+          <option value="stock">Stock movement</option><option value="manual">Manual entry</option><option value="reversal">Reversal</option>
+        </select></label>
+        <label>Status<select name="status"><option value="">Any status</option><option value="posted">Posted</option><option value="reversed">Reversed</option></select></label>
+        <div class="form-actions span-2">
+          <button class="btn ghost" type="reset" id="f-reset">Reset</button>
+          <button class="btn primary" type="submit">${icon("search")}<span>Search</span></button>
+        </div>
+      </form>
+      <p class="muted small" id="f-info"></p>
+      <div class="table-wrap" id="f-table"></div>
+    </section>`;
+
+  let byId = new Map();
+  const run = async () => {
+    const f = Object.fromEntries(new FormData(body.querySelector("#f-form")));
+    const to = f.to || todayISO();
+    body.querySelector("#f-table").innerHTML = `<div class="skeleton"></div>`;
+    const snap = f.from
+      ? await getDocs(query(collection(db, "journal"), where("date", ">=", f.from), where("date", "<=", to), orderBy("date", "desc"), limit(500)))
+      : await getDocs(query(collection(db, "journal"), where("date", "<=", to), orderBy("date", "desc"), limit(500)));
+    const all = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    byId = new Map(all.map((e) => [e.id, e]));
+
+    const jv = String(f.jv || "").trim().toLowerCase();
+    const jvNum = /^\d+$/.test(jv) ? Number(jv) : null;
+    const ref = String(f.ref || "").trim().toLowerCase();
+    const memo = String(f.memo || "").trim().toLowerCase();
+    const amount = f.amount !== "" && f.amount != null ? Number(f.amount) : null;
+    const amountMatch = (e) => (e.lines || []).some((l) => Math.abs((Number(l.debit) || 0) - amount) < 0.005 || Math.abs((Number(l.credit) || 0) - amount) < 0.005)
+      || Math.abs((Number(e.debit) || 0) - amount) < 0.005;
+
+    const found = all
+      .filter((e) => !jv || (jvNum !== null
+        ? Number(String(e.jvNo || "").replace(/\D/g, "")) === jvNum
+        : String(e.jvNo || "").toLowerCase().includes(jv)))
+      .filter((e) => !ref || String(e.ref || "").toLowerCase().includes(ref))
+      .filter((e) => !memo || String(e.memo || "").toLowerCase().includes(memo))
+      .filter((e) => !f.account || (e.lines || []).some((l) => l.account === f.account))
+      .filter((e) => amount === null || amountMatch(e))
+      .filter((e) => !f.type || e.type === f.type)
+      .filter((e) => !f.status || e.status === f.status)
+      .sort((a, b) => (Number(String(b.jvNo || "").replace(/\D/g, "")) - Number(String(a.jvNo || "").replace(/\D/g, ""))) || String(b.date).localeCompare(String(a.date)));
+
+    body.querySelector("#f-info").textContent = `${found.length} voucher${found.length === 1 ? "" : "s"} found${found.length >= 500 ? " (only the first 500 are searched; add a From date to narrow it)" : ""}.`;
+    body.querySelector("#f-table").innerHTML = `
+      <table class="stack-mobile">
+        <thead><tr><th>JV no.</th><th>Date</th><th>Narration</th><th>Ref</th><th class="r">Amount</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          ${found.slice(0, 300).map((e) => `
+            <tr>
+              <td data-label="JV no."><strong>${esc(e.jvNo || "—")}</strong></td>
+              <td data-label="Date">${esc(e.date)}</td><td data-label="Narration">${esc(e.memo)}</td><td data-label="Ref">${esc(e.ref || "")}</td>
+              <td data-label="Amount" class="r">${money(e.debit)}</td>
+              <td data-label="Status">${e.status === "reversed" ? `<span class="badge danger">Reversed</span>` : `<span class="badge ok">Posted</span>`}</td>
+              <td class="actions"><button class="btn ghost sm" data-open="${esc(e.id)}" type="button">Open</button></td>
+            </tr>`).join("") || `<tr><td colspan="7" class="muted center">No vouchers match.</td></tr>`}
+        </tbody>
+      </table>`;
+  };
+
+  body.querySelector("#f-form").addEventListener("submit", (e) => { e.preventDefault(); run(); });
+  body.querySelector("#f-reset").addEventListener("click", () => setTimeout(run, 0));
+  body.querySelector("#f-table").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-open]");
+    if (b) openVoucher(byId.get(b.dataset.open), name, run);
+  });
+  run();
 }
 
 /* ───────── Periods ───────── */

@@ -41,3 +41,6 @@ html[data-theme="light"] { --ac-glint: #d97706; }
   0%, 100% { transform: translateY(0); box-shadow: 0 0 0 0 rgba(94, 234, 212, .45); }
   50% { transform: translateY(-2px); box-shadow: 0 0 0 6px rgba(94, 234, 212, 0); }
 }
+
+/* The open tab name shown in the header, smaller than the page name. */
+.topbar-tab { font-size: .85em; font-weight: 500; opacity: .75; }
