@@ -18,19 +18,12 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://pharmacy.perfection.my/" />
   <meta property="og:site_name" content="Health Dose Pharmacy" />
-  <!-- Works even if the stylesheet is slow: the loading screen gets its colours and centring from here. -->
-  <style>
-    html, body { margin: 0; min-height: 100%; background: #0f766e; }
-    .boot-screen { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center;
-      background: linear-gradient(135deg, #0b4f4a, #0f766e 55%, #115e59); color: #fff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 18px; }
-  </style>
   <script src="js/tab-title.js"></script>
   <link rel="stylesheet" href="css/styles.css" />
   <link rel="stylesheet" href="css/design-shared.css" />
 </head>
 <body data-state="boot">
-  <!-- Shows at once, before any script has downloaded, so the page is never blank. -->
-  <div id="app"><section class="splash boot-screen" role="status" aria-live="polite"><p id="splash-msg">Loading…</p></section></div>
+  <div id="app"></div>
   <div id="modal-root"></div>
   <div id="toast-root" aria-live="polite"></div>
   <script type="module" src="js/boot.js"></script>
