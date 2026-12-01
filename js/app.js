@@ -748,8 +748,9 @@ document.addEventListener("pointerover", (e) => {
 // there is no saved style yet, so the default loader shows until the shop's own style arrives.
 showSplash(root, "Loading…");
 // Branding must never hold up the sign-in page: wait at most 4 seconds for it.
+const brandingFetch = loadBranding();
 const brandingReady = Promise.race([
-  loadBranding(),
+  brandingFetch,
   new Promise((resolve) => setTimeout(resolve, 4000)),
 ]);
 
@@ -875,6 +876,12 @@ async function handleAuthChange(user) {
   if (!user) {
     showLogin(pendingMessage);
     pendingMessage = "";
+    // The shop name and logo come from the database; on a cold start they can arrive after the sign-in page.
+    // Redraw the page once they arrive, unless the person has already started typing.
+    brandingFetch.then(() => {
+      const typed = [...root.querySelectorAll(".login-screen input")].some((input) => input.value);
+      if (!user && root.querySelector(".login-screen") && !typed) showLogin(pendingMessage);
+    });
     return;
   }
   try {
