@@ -16,6 +16,10 @@ const beat = () => localStorage.setItem(BEAT_KEY, String(Date.now()));
 beat();
 setInterval(beat, BEAT_EVERY_MS);
 
+// Only a session that was already saved when the page opened is checked. A person signing in now is not.
+let restoringSession = true;
 onAuthStateChanged(auth, (user) => {
+  if (!restoringSession) return;
+  restoringSession = false;
   if (user && browserWasClosed) signOut(auth);
 });
