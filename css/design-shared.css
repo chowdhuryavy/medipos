@@ -207,3 +207,8 @@ tr.row-reversal > td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
 .wa-pill.sent { background: #e0f2fe; color: #075985; }
 .wa-pill.delivered, .wa-pill.read { background: #dcfce7; color: #166534; }
 .wa-pill.failed { background: #fee2e2; color: #991b1b; }
+
+/* WhatsApp logo button (phonebook): the original green logo, no label. */
+.wa-logo-btn { width: 40px; height: 40px; border-radius: 50%; display: inline-grid; place-items: center; background: rgba(37, 211, 102, .12); color: #25d366; text-decoration: none; transition: transform .15s, background .2s; }
+.wa-logo-btn:hover { background: rgba(37, 211, 102, .22); transform: scale(1.06); }
+.wa-logo-btn .ico { width: 24px; height: 24px; }

@@ -1,6 +1,6 @@
 import { reserveJv, writeVoucher, postWithVoucher } from "../journal.js";
 import { autoSendReceipt } from "../whatsapp-auto.js";
-import { db, collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, query, where, orderBy, limit, runTransaction, serverTimestamp, increment } from "../firebase.js";
+import { db, collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, query, where, orderBy, limit, runTransaction, serverTimestamp, increment, quietWrites } from "../firebase.js";
 import { post } from "../api.js";
 import { billTab } from "./bills.js";
 import { onAction, onSubmit, isPostable, fieldError } from "../core.js";
@@ -414,8 +414,31 @@ export async function render(el) {
 
   // Discounts: the administrator's presets plus open % and open amount typed by the cashier.
   const discountText = (d) => !d ? "" : d.mode === "pct" ? `${d.value}%` : money(d.value);
-  // The optional reference typed with a discount (staff card, doctor's slip, approval number). It is kept with the discount and shown on the check.
-  const refOf = (root) => root?.querySelector("[data-disc-ref]")?.value.trim() || "";
+  // Every discount asks for its reason or reference in a small pop-up before it is applied. It is kept with the discount and shown on the check.
+  function askDiscountReason(disc, onDone, onCancel) {
+    openModal("Discount reason", `
+      <form id="dr-form" class="item-adjust">
+        <p class="muted small"><strong>${esc(disc.name || "Discount")}</strong> · ${esc(discountText(disc))}. Write why it is given, so it is shown on the check and in the reports.</p>
+        <label>Reason or reference
+          <input id="dr-ref" type="text" maxlength="80" required placeholder="e.g. staff card, doctor's slip, approval no." />
+        </label>
+        <div class="form-actions">
+          <button type="button" class="btn ghost" data-dr-cancel>Cancel</button>
+          <button type="submit" class="btn primary">Apply discount</button>
+        </div>
+      </form>`, (body, close) => {
+        const input = body.querySelector("#dr-ref");
+        body.querySelector("[data-dr-cancel]").addEventListener("click", () => { close(); if (onCancel) onCancel(); });
+        body.querySelector("#dr-form").addEventListener("submit", (e) => {
+          e.preventDefault();
+          const reference = input.value.trim();
+          if (reference.length < 3) return toast("Write the reason or reference (at least 3 characters).", "error");
+          close();
+          onDone({ ...disc, reference });
+        });
+        setTimeout(() => input.focus(), 30);
+      }, { dialog: true, stack: true });
+  }
   function discountControls(scope, current) {
     const list = presets.filter((d) => d.scope === scope);
     const applied = current
@@ -423,7 +446,6 @@ export async function render(el) {
       : `<span class="disc-now muted">No discount applied</span>`;
     return `
       <div class="disc-box">
-        <label class="disc-ref-field"><span class="field-label">Reference (optional)</span><input type="text" data-disc-ref maxlength="60" value="${esc(current?.reference || "")}" placeholder="e.g. staff card, doctor's slip, approval no." /></label>
         <div class="disc-section">
           <span class="field-label">Saved discounts</span>
           <div class="disc-presets">${list.length ? list.map((d) => `<button type="button" class="chip ${current?.presetId === d.id ? "active" : ""}" data-preset="${esc(d.id)}">${esc(d.name)} · ${esc(discountText(d))}</button>`).join("")
@@ -443,15 +465,12 @@ export async function render(el) {
       </div>`;
   }
   // Open % and open amount ask for the value in a small dialog, and only when the button is pressed.
-  function openCustomDiscount(kind, onSet, afterwards, refPrefill = "") {
+  function openCustomDiscount(kind, onSet, afterwards) {
     const isPct = kind === "pct";
     openModal(isPct ? "Open % discount" : "Open amount discount", `
       <form id="od-form" class="item-adjust">
         <label>${isPct ? "Percentage off" : "Amount off"}
           <input id="od-val" type="number" inputmode="decimal" min="0" ${isPct ? 'max="100" step="0.5"' : 'step="0.01"'} placeholder="${isPct ? "e.g. 10" : "e.g. 50"}" required />
-        </label>
-        <label>Reference (optional)
-          <input id="od-ref" type="text" maxlength="60" value="${esc(refPrefill)}" placeholder="e.g. staff card, doctor's slip, approval no." />
         </label>
         <p class="muted small">${isPct ? "Taken off the price as a percentage, from 0 to 100." : "Taken off the price as a fixed amount."}</p>
         <div class="form-actions">
@@ -467,8 +486,9 @@ export async function render(el) {
           const v = Number(input.value);
           if (isPct && !(v > 0 && v <= 100)) return toast("Enter a percentage between 0 and 100", "error");
           if (!isPct && !(v > 0)) return toast("Enter an amount above 0", "error");
-          onSet({ name: isPct ? "Open %" : "Open amount", mode: isPct ? "pct" : "amt", value: isPct ? v : round2(v), reference: body.querySelector("#od-ref").value.trim() });
-          done();
+          const disc = { name: isPct ? "Open %" : "Open amount", mode: isPct ? "pct" : "amt", value: isPct ? v : round2(v) };
+          close();
+          askDiscountReason(disc, (final) => { onSet(final); if (afterwards) afterwards(); }, () => { if (afterwards) afterwards(); });
         });
         setTimeout(() => input.focus(), 30);
       }, { dialog: true });
@@ -476,10 +496,10 @@ export async function render(el) {
   function bindDiscountControls(root, onSet, afterwards) {
     root.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => {
       const d = presets.find((x) => x.id === b.dataset.preset);
-      if (d) onSet({ presetId: d.id, name: d.name, mode: d.mode, value: Number(d.value), reference: refOf(root) });
+      if (d) askDiscountReason({ presetId: d.id, name: d.name, mode: d.mode, value: Number(d.value) }, (final) => onSet(final));
     }));
     root.querySelector("[data-disc-clear]").addEventListener("click", () => onSet(null));
-    root.querySelectorAll("[data-open-kind]").forEach((b) => b.addEventListener("click", () => openCustomDiscount(b.dataset.openKind, onSet, afterwards, refOf(root))));
+    root.querySelectorAll("[data-open-kind]").forEach((b) => b.addEventListener("click", () => openCustomDiscount(b.dataset.openKind, onSet, afterwards)));
   }
   // Item discounts: one row per product on the bill; each opens its own discount dialog.
   function paintItemDiscounts() {
@@ -644,7 +664,7 @@ export async function render(el) {
   });
   async function saveOpenBill() {
     const data = { ...billRecord(), status: "open", byName: session.name, byUid: session.uid, updatedAt: serverTimestamp() };
-    if (st.openId) await updateDoc(doc(db, "openBills", st.openId), data);
+    if (st.openId) await quietWrites.updateDoc(doc(db, "openBills", st.openId), data);
     else {
       const ref = await addDoc(collection(db, "openBills"), { ...data, createdAt: serverTimestamp() });
       st.openId = ref.id;
@@ -719,7 +739,7 @@ export async function render(el) {
         source, ref: st.openId || "", reason, lines: lineSummary([...st.cart.values()]), total,
         byName: session.name, byUid: session.uid, createdAt: serverTimestamp(),
       });
-      if (st.openId) await deleteDoc(doc(db, "openBills", st.openId)).catch(() => {});
+      if (st.openId) await quietWrites.deleteDoc(doc(db, "openBills", st.openId)).catch(() => {});
       await audit("bill.void", { source, total, reason });
       st.openId = null;
       clearBill();
@@ -935,18 +955,21 @@ export async function render(el) {
     if (scope === "item" && !line) return drawItemPicker(body, close);
     const current = scope === "item" ? line.disc : st.billDisc;
     const list = presets.filter((d) => d.scope === scope);
-    const apply = (disc) => {
-      if (disc) disc = { ...disc, reference: body.querySelector("#dl-ref")?.value.trim() || "" };
+    const setDisc = (disc) => {
       if (scope === "bill") st.billDisc = disc;
       else line.disc = disc;
-      close();
       paintBill();
       paintGrid();
+    };
+    // Clearing asks nothing; applying a discount asks for its reason first.
+    const apply = (disc) => {
+      close();
+      if (!disc) return setDisc(null);
+      askDiscountReason(disc, (final) => setDisc(final));
     };
     body.innerHTML = `
       <div class="dl-wrap">
         ${scope === "item" ? `<div class="dl-item"><span class="bl-thumb">${byId[line.id]?.imageUrl ? `<img src="${esc(byId[line.id].imageUrl)}" alt="" />` : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3.5 20.5 13.5a3.5 3.5 0 0 1-5 5L5.5 8.5a3.5 3.5 0 0 1 5-5z"/><path d="m8 8 8 8"/></svg>`}</span><div><strong>${esc(line.name)}</strong><small>${line.qty} × ${money(line.price)} = ${money(line.price * line.qty)}${line.disc ? ` · now ${esc(line.disc.name || "Discount")} ${esc(discountText(line.disc))}` : ""}</small></div></div>` : `<p class="muted small">Applies to the whole check.</p>`}
-        <label class="disc-ref-field">Reference (optional)<input id="dl-ref" type="text" maxlength="60" value="${esc(current?.reference || "")}" placeholder="e.g. staff card, doctor's slip, approval no." /></label>
         <div class="disc-list">${list.length
           ? list.map((d) => `<button type="button" class="disc-row ${current?.presetId === d.id ? "active" : ""}" data-preset="${esc(d.id)}"><strong>${esc(d.name)}</strong><span>${esc(discountText(d))}</span></button>`).join("")
           : `<p class="muted small">No ${scope === "item" ? "item" : "check"} discounts yet. The administrator creates them.</p>`}</div>
@@ -1167,7 +1190,7 @@ export async function render(el) {
       await audit("sale", { invoiceNo: sale.invoiceNo, total: sale.total, payment: method.key, services: sale.serviceCount });
       for (const l of lines) if (!isService(l)) byId[l.id].stock = (Number(byId[l.id].stock) || 0) - l.pieces;
       Object.assign(floats, sale.floatBalances || {});
-      if (st.openId) { await deleteDoc(doc(db, "openBills", st.openId)).catch(() => {}); st.openId = null; }
+      if (st.openId) { await quietWrites.deleteDoc(doc(db, "openBills", st.openId)).catch(() => {}); st.openId = null; }
       // Automatic WhatsApp receipt (only when WhatsApp is active and the receipt is set to Automatic). Never blocks the sale.
       autoSendReceipt({
         invoiceNo: sale.invoiceNo, date: todayISO(), total: sale.total, items: sale.lines,

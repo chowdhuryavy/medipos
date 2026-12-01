@@ -5,8 +5,8 @@ import {
   reauthenticateWithCredential, EmailAuthProvider, setPersistence, browserLocalPersistence, browserSessionPersistence,
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
 import {
-  getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
-  query, where, orderBy, limit, runTransaction, serverTimestamp, increment,
+  getFirestore, collection, doc, getDoc, getDocs, setDoc as fsSetDoc, addDoc as fsAddDoc, updateDoc as fsUpdateDoc, deleteDoc as fsDeleteDoc,
+  query, where, orderBy, limit, runTransaction as fsRunTransaction, serverTimestamp, increment,
   onSnapshot, writeBatch, arrayUnion, deleteField,
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   waitForPendingWrites, terminate, clearIndexedDbPersistence,
@@ -39,15 +39,19 @@ export async function signOut(instance = auth, reason = "manual") {
     logActivity("session.logout", { reason, minutes: Math.round((Date.now() - started) / 60000) });
     try { sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(SESSION_START_KEY); } catch { /* storage unavailable */ }
   }
+  // The sign-out log entry above is itself a pending write, so give a slow connection time to confirm it.
   let synced = false;
+  showSaving();
   try {
     await Promise.race([
       waitForPendingWrites(db),
-      new Promise((_, reject) => setTimeout(() => reject(new Error("pending")), 4000)),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("pending")), 12000)),
     ]);
     synced = true;
   } catch {
     synced = false;
+  } finally {
+    savePill?.classList.remove("show");
   }
   if (!synced && !window.confirm("Some changes on this device have not reached the server yet. Signing out now will delete them. Sign out anyway?")) {
     return;
@@ -72,10 +76,43 @@ export {
   onAuthStateChanged, signInWithEmailAndPassword,
   createUserWithEmailAndPassword, sendPasswordResetEmail, updatePassword,
   reauthenticateWithCredential, EmailAuthProvider, setPersistence, browserLocalPersistence, browserSessionPersistence,
-  collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
-  query, where, orderBy, limit, runTransaction, serverTimestamp, increment,
+  collection, doc, getDoc, getDocs,
+  query, where, orderBy, limit, serverTimestamp, increment,
   onSnapshot, writeBatch, arrayUnion, deleteField,
 };
+
+/* ───────── Saving feedback: every explicit write shows "Saving…", then the screen refreshes ───────── */
+let writesPending = 0;
+let savePill = null;
+function showSaving() {
+  if (!savePill) {
+    savePill = document.createElement("div");
+    savePill.id = "save-pill";
+    savePill.setAttribute("role", "status");
+    savePill.innerHTML = '<span class="save-spin" aria-hidden="true"></span><span>Saving…</span>';
+    document.body.appendChild(savePill);
+  }
+  savePill.classList.add("show");
+}
+function writeDone() {
+  writesPending = Math.max(0, writesPending - 1);
+  if (writesPending === 0) {
+    savePill?.classList.remove("show");
+    window.dispatchEvent(new Event("medipos:changed"));
+  }
+}
+function tracked(promise) {
+  writesPending++;
+  showSaving();
+  return promise.then((r) => { writeDone(); return r; }, (e) => { writeDone(); throw e; });
+}
+export const setDoc = (...args) => tracked(fsSetDoc(...args));
+export const addDoc = (...args) => tracked(fsAddDoc(...args));
+export const updateDoc = (...args) => tracked(fsUpdateDoc(...args));
+export const deleteDoc = (...args) => tracked(fsDeleteDoc(...args));
+export const runTransaction = (...args) => tracked(fsRunTransaction(...args));
+// Writes that happen on every keystroke or cart change (the Sell draft). They do not show the pill or refresh the screen.
+export const quietWrites = { setDoc: fsSetDoc, addDoc: fsAddDoc, updateDoc: fsUpdateDoc, deleteDoc: fsDeleteDoc };
 
 /* ───────── Activity: every session from sign-in to sign-out ───────── */
 
@@ -103,7 +140,7 @@ export async function logActivity(action, details = {}) {
   try {
     const u = auth.currentUser;
     if (!u) return;
-    await addDoc(collection(db, "audit"), {
+    await fsAddDoc(collection(db, "audit"), {
       action, details, sid: sessionId(), page: location.hash.replace(/^#\/?/, "").split("?")[0] || "",
       by: u.displayName || u.email || "", byUid: u.uid, at: serverTimestamp(),
     });

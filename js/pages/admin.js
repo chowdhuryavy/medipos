@@ -1,4 +1,4 @@
-import { onSubmit, onAction, onDelegated, withBusy, APP_FONTS, reloadKeepingPage, fieldError } from "../core.js";
+import { onSubmit, onAction, onDelegated, withBusy, reloadKeepingPage, fieldError } from "../core.js";
 import { PAPER_OPTIONS } from "../print.js";
 import { VERSION } from "../version.js";
 import { waitForLiveVersion } from "../updates.js";
@@ -66,9 +66,9 @@ const PAGE_NAMES = {
 const GROUPS = [
   { key: "staff", label: "Staff & access", icon: "userPlus", tabs: ["users", "locked", "roles"] },
   { key: "shop", label: "Shop setup", icon: "building", tabs: ["settings", "lists", "discounts", "branding", "buttons"] },
-  { key: "mail", label: "Email & reports", icon: "send", tabs: ["emailtest", "reports", "backup", "integrations"] },
+  { key: "mail", label: "Email & reports", icon: "mail", tabs: ["emailtest", "reports", "backup", "integrations"] },
   { key: "system", label: "System", icon: "shield", tabs: ["versions", "health", "audit", "reset"] },
-  { key: "whatsapp", label: "WhatsApp", icon: "send", tabs: ["whatsapp"] },
+  { key: "whatsapp", label: "WhatsApp", icon: "whatsapp", tabs: ["whatsapp"] },
 ];
 const TAB_INFO = Object.fromEntries(TABS.map(([k, l, ic]) => [k, { label: l, icon: ic }]));
 const tabShown = (k) => session.role === "admin" || canAct(TAB_PAGE[k], "view");
@@ -315,9 +315,6 @@ const FIELDS = [
     ["posTab2Label", "Second button name", "text"],
     ["posTab2Categories", "Product categories for the second button (comma separated). Empty = all other categories", "text"],
   ]],
-  ["Appearance", [
-    ["appFont", "App font", "font"],
-  ]],
   ["Printing", [
     ["defaultReceiptPaper", "Default paper when a check is closed (choose \"Ask each time\" to pick every time)", "paper"],
   ]],
@@ -500,9 +497,6 @@ async function viewSettings(body) {
             : type === "paper"
               ? `<label class="span-2">${esc(label)}
                 <select name="${k}">${PAPER_OPTIONS.map(([key, l]) => `<option value="${key}" ${(settings[k] || "ask") === key ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`
-            : type === "font"
-              ? `<label class="span-2">${esc(label)}
-                <select name="${k}">${Object.entries(APP_FONTS).map(([key, f]) => `<option value="${key}" ${settings[k] === key ? "selected" : ""}>${esc(f.label)}</option>`).join("")}</select></label>`
             : `<label class="${k === "receiptFooter" || k === "shopAddress" ? "span-2" : ""}">${esc(label)}
                 <input name="${k}" type="${type}" ${type === "number" ? 'inputmode="decimal" step="any"' : ""} value="${esc(settings[k] ?? "")}" /></label>`).join("")}
         </div>

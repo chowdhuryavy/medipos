@@ -691,7 +691,7 @@ const QUICK_ACTIONS = {
   "partners:customer": "#pt-new",
 };
 
-async function route() {
+async function route(opts = {}) {
   const allowed = screenPages();
   const [hashKey, hashQuery = ""] = location.hash.replace(/^#\/?/, "").split("?");
   const key = hashKey || allowed[0];
@@ -720,7 +720,7 @@ async function route() {
   }
 
   // The first page after sign-in is already covered by the start-up loader, so it does not get a second one.
-  const loader = firstRoute ? null : showRouteLoader(`Opening ${PAGE_TITLE[page]}…`);
+  const loader = firstRoute || opts.quiet ? null : showRouteLoader(`Opening ${PAGE_TITLE[page]}…`);
   firstRoute = false;
   el.innerHTML = `<div class="skeleton-grid"><div class="skeleton"></div><div class="skeleton"></div></div>`;
   try {
@@ -728,6 +728,12 @@ async function route() {
     if (token !== routeToken) return;
     el.innerHTML = "";
     await withTimeout(mod.render(el), 25000);
+    // After a save or delete, the same tab that was open is shown again.
+    if (restoreTabs && restoreTabs.page === page) {
+      const keep = restoreTabs.selectors;
+      restoreTabs = null;
+      keep.forEach((sel) => el.querySelector(sel)?.click());
+    }
     if (quickAction) history.replaceState(null, "", `#/${page}`);
     el.querySelector(QUICK_ACTIONS[`${page}:${quickAction}`] || "__none__")?.click();
     el.classList.remove("enter");
@@ -748,6 +754,28 @@ async function route() {
   }
 }
 
+// Set just before a refresh: which tab buttons were open, so they can be shown again.
+let restoreTabs = null;
+let refreshTimer = null;
+// Sell and WhatsApp are left alone: a redraw would wipe the open cart or chat (both update live anyway).
+const NO_LIVE_REFRESH = new Set(["pos", "whatsapp"]);
+const TAB_ATTRS = ["data-group", "data-tab", "data-pb", "data-wtab", "data-mode"];
+function refreshCurrentScreen() {
+  const key = location.hash.replace(/^#\/?/, "").split("?")[0] || screenPages()[0];
+  const page = PAGES[key] ? key : screenPages()[0];
+  const view = document.getElementById("view");
+  if (!view || NO_LIVE_REFRESH.has(page)) return;
+  const selectors = [...view.querySelectorAll(".tab.active")].map((b) => {
+    const attr = TAB_ATTRS.find((a) => b.hasAttribute(a));
+    return attr ? `[${attr}="${CSS.escape(b.getAttribute(attr))}"]` : "";
+  }).filter(Boolean);
+  restoreTabs = { page, selectors };
+  route({ quiet: true });
+}
+window.addEventListener("medipos:changed", () => {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(refreshCurrentScreen, 300);
+});
 window.addEventListener("hashchange", route);
 startUpdateWatch();
 

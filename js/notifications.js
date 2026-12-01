@@ -152,8 +152,12 @@ export function toggleNotifications() {
     const btn = e.currentTarget;
     btn.disabled = true;
     try {
-      await markRead(visible().filter(isUnread).map((x) => x.id));
-      localStorage.setItem(clearedKey(), String(Date.now()));
+      const shown = visible();
+      await markRead(shown.filter(isUnread).map((x) => x.id));
+      // Hide up to the newest notification shown, not the phone's clock: the times come from the server, so a phone clock
+      // that is slightly behind would leave the latest ones visible after Clear.
+      const newest = Math.max(0, ...shown.map((x) => ms(x.createdAt)));
+      if (newest) localStorage.setItem(clearedKey(), String(newest));
       items = items.filter((x) => ms(x.createdAt) > clearedAt());
       paintBadge();
       paintPanel();

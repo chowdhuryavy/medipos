@@ -1381,7 +1381,7 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--da
 
 /* App font: set from Settings → Appearance. Print and receipt styles keep their own fonts. */
 :root { --app-font: "Times New Roman", Times, serif; }
-body, button, input, select, textarea { font-family: var(--app-font); }
+body, button, input, select, textarea { font-family: var(--app-font, "Times New Roman", Times, serif); }
 
 /* Administration tabs: icon beside the name. */
 .tab { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
@@ -3023,3 +3023,9 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 .tab-ico { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--ico, #64748b); color: #fff; box-shadow: 0 6px 14px -8px var(--ico, #64748b); transition: box-shadow .2s; }
 .tab-ico .ico { width: 18px; height: 18px; }
 .tab-link.active .tab-ico { box-shadow: 0 0 0 2px var(--surface), 0 0 14px -2px var(--ico, #64748b); }
+
+/* "Saving…" pill: shown while a change is written to the database. */
+#save-pill { position: fixed; right: 16px; bottom: 16px; z-index: 300; display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: #0f172a; color: #fff; font-size: 13px; font-weight: 600; box-shadow: 0 10px 30px -10px rgba(0, 0, 0, .5); opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .2s, transform .2s; }
+#save-pill.show { opacity: 1; transform: none; }
+@media (max-width: 760px) { #save-pill { bottom: calc(var(--tabbar-h) + 12px); } }
+.save-spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .35); border-top-color: #fff; animation: spin .7s linear infinite; }

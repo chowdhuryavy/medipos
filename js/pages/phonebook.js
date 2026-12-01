@@ -1,7 +1,7 @@
 // Phonebook: every saved number (customers and suppliers) in one list, with Call and WhatsApp buttons.
 // The Add number tab saves a new customer or supplier with its name, phone, email and address.
 import { db, collection, doc, getDocs, addDoc, updateDoc, deleteDoc, query, limit, serverTimestamp } from "../firebase.js";
-import { esc, icon, whatsapp, canAct, onSubmit, onDelegated, fieldError, openModal, confirmBox, toast, audit } from "../core.js";
+import { esc, icon, whatsapp, canAct, onSubmit, onDelegated, fieldError, openModal, confirmBox, withBusy, toast, audit } from "../core.js";
 import { normalizePhone } from "../whatsapp-docs.js";
 
 async function loadNumbers() {
@@ -27,16 +27,18 @@ export async function render(el) {
   const body = el.querySelector("#pb-body");
   const state = { kind: "all", everyone: [] };
   const reload = async () => { state.everyone = await loadNumbers(); };
+  // Reloads the numbers and redraws the list, so an edit or delete shows at once.
+  const refreshAll = async () => { await reload(); showList(body, state, refreshAll); };
 
   el.querySelectorAll("[data-pb]").forEach((b) => b.addEventListener("click", () => {
     el.querySelectorAll("[data-pb]").forEach((x) => x.classList.toggle("active", x === b));
     if (b.dataset.pb === "add") return showForm(body, reload);
     state.kind = b.dataset.pb;
-    showList(body, state, reload);
+    showList(body, state, refreshAll);
   }));
 
   await reload();
-  showList(body, state, reload);
+  showList(body, state, refreshAll);
 }
 
 function showList(body, state, refresh) {
@@ -66,8 +68,7 @@ function showList(body, state, refresh) {
         </div>
         <div class="pb-actions">
           <a class="btn ghost sm" href="tel:${esc(tel)}"><span>Call</span></a>
-          ${canChat && phone ? `<a class="btn wa-btn sm" href="#/whatsapp?chat=${esc(phone)}&name=${encodeURIComponent(p.name || "")}">
-            <span class="wa-dot" aria-hidden="true">${icon("send")}</span><span>WhatsApp</span></a>` : ""}
+          ${canChat && phone ? `<a class="wa-logo-btn" href="#/whatsapp?chat=${esc(phone)}&name=${encodeURIComponent(p.name || "")}" aria-label="Open WhatsApp chat" title="WhatsApp">${icon("whatsapp")}</a>` : ""}
           ${canEditKind(p.kind) ? `<button class="icon-btn sm" data-edit="${esc(p.id)}" data-kind="${esc(p.kind)}" aria-label="Edit">${icon("edit")}</button>` : ""}
           ${canDeleteKind() ? `<button class="icon-btn sm hover-danger" data-del="${esc(p.id)}" data-kind="${esc(p.kind)}" aria-label="Delete">${icon("trash")}</button>` : ""}
         </div>
@@ -83,11 +84,16 @@ function showList(body, state, refresh) {
     const p = state.everyone.find((x) => x.id === b.dataset.edit || x.id === b.dataset.del);
     if (!p) return;
     if (b.dataset.edit) return openEdit(p, refresh);
-    if (await confirmBox(`Delete "${p.name || "this number"}"? Past records remain in the books.`)) {
-      await deleteDoc(doc(db, p.kind, p.id));
-      await audit("phonebook.delete", { type: p.kind, name: p.name || "" });
-      toast("Deleted", "success");
-      refresh();
+    if (!(await confirmBox(`Delete "${p.name || "this number"}"? Past records remain in the books.`))) return;
+    try {
+      await withBusy(b, async () => {
+        await deleteDoc(doc(db, p.kind, p.id));
+        await audit("phonebook.delete", { type: p.kind, name: p.name || "" });
+      });
+      toast(`Deleted ${p.name || "the number"}`, "success");
+      await refresh();
+    } catch (err) {
+      toast(err.message, "error");
     }
   });
 }
@@ -123,9 +129,9 @@ function openEdit(p, refresh) {
         updatedAt: serverTimestamp(),
       });
       await audit("phonebook.edit", { type: p.kind, id: p.id, name });
-      toast("Saved", "success");
+      toast(`Saved ${name}`, "success");
       close();
-      refresh();
+      await refresh();
     });
   });
 }
