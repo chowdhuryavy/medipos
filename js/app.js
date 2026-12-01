@@ -391,7 +391,7 @@ function openForgotPassword(prefillEmail = "") {
           busy(false, "Reset password");
         } else {
           if (!/^\d{6}$/.test(form.code.value.trim())) throw new Error("Enter the 6-digit code.");
-          if (!pw.valid()) throw new Error("Check the new password rules and make sure both passwords match.");
+          if (!pw.valid()) throw new Error(pw.problem());
           busy(true, "Updating…");
           await post("/api/otp/reset", { email: form.email.value.trim(), code: form.code.value.trim(), password: pw.value() });
           close();
@@ -440,7 +440,7 @@ function showForcePasswordChange(user) {
   document.getElementById("fc-out").addEventListener("click", () => signOut(auth));
   onSubmit(document.getElementById("fc-form"), async (e) => {
     e.preventDefault();
-    if (!fields.valid()) return toast("Check the password rules and make sure both passwords match.", "error");
+    if (!fields.valid()) return toast(fields.problem(), "error");
     btn.disabled = true;
     try {
       await updatePassword(user, fields.value());
@@ -523,7 +523,7 @@ function openChangePassword() {
     onSubmit(body.querySelector("#cp-form"), async (e) => {
       const current = String(new FormData(e.target).get("current") || "");
       if (!current) throw new Error("Enter your current password.");
-      if (!fields.valid()) throw new Error("Check the password rules and make sure both new passwords match.");
+      if (!fields.valid()) throw new Error(fields.problem());
       const user = auth.currentUser;
       if (!user?.email) throw new Error("Please sign in again to change your password.");
       try {
