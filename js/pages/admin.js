@@ -1854,6 +1854,8 @@ async function viewScheduledReports(body) {
 }
 
 const AUDIT_LABELS = {
+  "user.create": "Created a staff account",
+  "user.unlock": "Unlocked a staff account",
   "user.update": "Changed a user's role or status",
   "user.access": "Changed a user's access",
   "settings.update": "Changed shop settings",
@@ -1865,8 +1867,15 @@ const AUDIT_LABELS = {
   "branding.update": "Changed the app name or colour",
   "emails.update": "Edited an email template",
   "app.rollback": "Rolled back the app version",
+  "backup.update": "Changed the daily backup",
+  "whatsapp.status": "Turned WhatsApp on or off",
+  "whatsapp.connection": "Changed the WhatsApp connection",
+  "whatsapp.verifyToken": "Changed the WhatsApp verify token",
+  "whatsapp.triggers": "Changed WhatsApp automations",
+  "whatsapp.documents": "Changed WhatsApp documents",
+  "data.reset": "Cleared shop data",
 };
-const AUDIT_AREAS = { user: "Users & access", settings: "Shop settings", roles: "Roles & access", integrations: "Integrations", reports: "Reports", branding: "Branding & email", emails: "Branding & email", app: "App version" };
+const AUDIT_AREAS = { data: "Data reset", backup: "Backup", whatsapp: "WhatsApp", user: "Users & access", settings: "Shop settings", roles: "Roles & access", integrations: "Integrations", reports: "Reports", branding: "Branding & email", emails: "Branding & email", app: "App version" };
 const AUDIT_DETAIL = { role: "Role", active: "Active", requireOtp: "Sign-in code", keys: "Changed", roles: "Roles", count: "Items", provider: "Provider", from: "Sender", template: "Email", changed: "Logo changed", appName: "App name", brandColor: "Brand colour", sheets: "Google Sheets", custom: "Custom access" };
 const humanize = (s) => {
   const t = String(s || "").replace(/[._]+/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").trim();
@@ -1958,13 +1967,20 @@ async function viewBackup(body) {
 }
 
 async function viewAudit(body) {
-  const snap = await getDocs(query(collection(db, "audit"), orderBy("at", "desc"), limit(500)));
+  const [snap, people] = await Promise.all([
+    getDocs(query(collection(db, "audit"), orderBy("at", "desc"), limit(500))),
+    getDocs(collection(db, "users")).catch(() => null),
+  ]);
+  // Older entries stored the signed-in user's ID, so names are looked up from the staff list.
+  const nameOf = new Map((people?.docs || []).map((d) => [d.id, d.data().name || d.data().email || ""]));
+  const looksLikeId = (s) => /^[A-Za-z0-9]{20,}$/.test(String(s || ""));
   const SESSION_LABELS = { "session.login": "Signed in", "session.resume": "Session resumed", "session.logout": "Signed out", "page.open": "Opened screen" };
   const entries = snap.docs.map((d) => {
     const a = d.data();
     const when = a.at?.toDate ? a.at.toDate() : a.at ? new Date(a.at) : new Date();
     const action = String(a.action || "");
     const raw = a.details || {};
+    const pageName = action === "page.open" && raw.page ? String(raw.page) : "";
     const device = (action === "session.login" || action === "session.resume") && raw.browser
       ? `${shortBrowser(raw.browser)} on ${raw.platform || "unknown device"}` : "";
     return {
@@ -1974,8 +1990,8 @@ async function viewAudit(body) {
       raw,
       device,
       area: action.startsWith("session.") ? "Sessions" : action.startsWith("page.") ? "Screens" : (AUDIT_AREAS[action.split(".")[0]] || "Other"),
-      label: SESSION_LABELS[action] || AUDIT_LABELS[action] || humanize(action),
-      who: a.by || "Unknown user",
+      label: pageName ? `Opened ${pageName}` : SESSION_LABELS[action] || AUDIT_LABELS[action] || humanize(action),
+      who: nameOf.get(a.byUid) || nameOf.get(a.by) || (a.by && !looksLikeId(a.by) ? a.by : "Unknown user"),
       details: device ? [device] : action.startsWith("session.") || action.startsWith("page.")
         ? [] : Object.entries(raw).map(([k, v]) => detailText(k, v)).filter(Boolean),
     };

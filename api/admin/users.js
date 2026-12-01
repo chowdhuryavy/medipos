@@ -47,7 +47,7 @@ async function createUser(admin, body) {
   await adminDb().doc(`users/${created.uid}`).set({
     name, email, role, active: true, mustChangePassword: true, createdAt: FieldValue.serverTimestamp(),
   });
-  await adminDb().collection("audit").add({ action: "user.create", by: admin.uid, details: { email, role }, at: FieldValue.serverTimestamp() });
+  await adminDb().collection("audit").add({ action: "user.create", by: admin.name, byUid: admin.uid, details: { name, email, role }, at: FieldValue.serverTimestamp() });
   return { ok: true, uid: created.uid };
 }
 

@@ -36,13 +36,10 @@ export async function loadEmailConfig() {
   };
 }
 
-// The button in the new staff account email opens the shop's own web address.
-const WELCOME_BUTTON_URL = "https://pharmacy.perfection.my/";
-
 /** Builds the subject, HTML and plain-text version of one email. Values are escaped in the HTML. */
 export function renderEmail(key, cfg, values) {
   const t = cfg.templates[key];
-  const buttonUrl = key === "welcome" ? WELCOME_BUTTON_URL : APP_URL;
+  const buttonUrl = APP_URL;
   const pal = brandPalette(cfg.brandColor);
   const vars = { appName: cfg.appName, shopName: cfg.shopName, loginUrl: APP_URL, minutes: cfg.otpExpiryMinutes, ...values };
   vars.minutes = spellNumber(vars.minutes);
@@ -56,7 +53,7 @@ export function renderEmail(key, cfg, values) {
 
   // Passwords get a highlighted card. Markers survive escaping, then become HTML.
   const marked = fill(t.body, Object.fromEntries(Object.entries(vars).map(([k, v]) =>
-    [k, boxed && k === "password" && v ? `\u0001${k}\u0002${v}\u0003` : v])));
+    [k, boxed && k === "password" && v ? `\n\u0001${k}\u0002${v}\u0003` : v])));
   const paragraphs = esc(marked)
     .split(/\n{2,}/)
     .map((para) => `<p style="margin:0 0 16px;color:#334155;font-size:15px;line-height:1.65">${para

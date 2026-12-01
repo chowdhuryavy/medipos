@@ -34,7 +34,7 @@ export const DEFAULT_TEMPLATES = {
     subject: "Welcome to {{appName}}: your account is ready",
     eyebrow: "Welcome",
     heading: "Your account is ready",
-    body: "Hello {{name}},\n\nYour {{appName}} account for {{shopName}} is ready.\n\nEmail: {{email}}\nTemporary password: {{password}}\n\nYou must change this password the first time you sign in.",
+    body: "Hello {{name}},\n\nYour account for {{shopName}} is ready.\n\nEmail: {{email}}\nTemporary password:\n{{password}}\n\nYou must change this password the first time you sign in.",
     button: "Sign in to {{appName}}",
   },
   reset: {
@@ -43,7 +43,7 @@ export const DEFAULT_TEMPLATES = {
     subject: "Your {{appName}} password was reset",
     eyebrow: "Account update",
     heading: "Your password was reset",
-    body: "Hello {{name}},\n\nAn administrator reset your password.\n\nEmail: {{email}}\nTemporary password: {{password}}\n\nYou must change this password when you sign in.",
+    body: "Hello {{name}},\n\nAn administrator reset your password.\n\nEmail: {{email}}\nTemporary password:\n{{password}}\n\nYou must change this password when you sign in.",
     button: "Sign in to {{appName}}",
   },
 };
