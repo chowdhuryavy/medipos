@@ -1,4 +1,5 @@
 import { reserveJv, writeVoucher, postWithVoucher } from "../journal.js";
+import { autoSendReceipt } from "../whatsapp-auto.js";
 import { db, collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, query, where, orderBy, limit, runTransaction, serverTimestamp, increment } from "../firebase.js";
 import { post } from "../api.js";
 import { billTab } from "./bills.js";
@@ -1167,6 +1168,11 @@ export async function render(el) {
       for (const l of lines) if (!isService(l)) byId[l.id].stock = (Number(byId[l.id].stock) || 0) - l.pieces;
       Object.assign(floats, sale.floatBalances || {});
       if (st.openId) { await deleteDoc(doc(db, "openBills", st.openId)).catch(() => {}); st.openId = null; }
+      // Automatic WhatsApp receipt (only when WhatsApp is active and the receipt is set to Automatic). Never blocks the sale.
+      autoSendReceipt({
+        invoiceNo: sale.invoiceNo, date: todayISO(), total: sale.total, items: sale.lines,
+        customerId: customer?.id || null, paymentLabel: payRows.map((p) => p.method?.label).filter(Boolean).join(" + "),
+      });
       afterSale(lines, sale);
       clearBill();
       paintGrid();

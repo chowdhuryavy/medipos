@@ -1,17 +1,16 @@
 import { isPostable, ACCOUNT_STATUSES, statusLabel } from "../core.js";
-import { reserveJv, writeVoucher, reverseVoucher, numberExistingVouchers, voucherHtml, postWithVoucher, showVoucher, isPastDay } from "../journal.js";
+import { reserveJv, writeVoucher, reverseVoucher, numberExistingVouchers, voucherHtml, postWithVoucher, showVoucher } from "../journal.js";
 import { billInputHtml, readBillFrom, billRecord, viewBills } from "../bills.js";
 import { branding, shopNameFull } from "../branding.js";
 import { manageExpenseCategories, expenseCategories } from "../expense-categories.js";
 import { periodOf, closedDateCheck, assertPeriodsOpen, setOpenRange, openRange, openRangeText, isOpenMonth } from "../periods.js";
 import { onSubmit, onAction, downloadCSV, canAct, fieldError, kpiTone } from "../core.js";
-import { printHtml, printReceipt, receiptBlock, previewReceipt } from "../print.js";
-import { SERVICE_TYPES, serviceProviders, floatKey } from "../services.js";
-import { db, collection, doc, getDoc, getDocs, query, where, orderBy, limit, addDoc, setDoc, updateDoc, deleteDoc, runTransaction, serverTimestamp } from "../firebase.js";
+import { printHtml, printReceipt, receiptBlock, previewReceipt, saleForPrint } from "../print.js";
+import { floatKey } from "../services.js";
+import { db, collection, doc, getDoc, getDocs, query, where, orderBy, limit, setDoc, updateDoc, deleteDoc, runTransaction, serverTimestamp } from "../firebase.js";
 import {
   session, money, esc, icon, toast, openModal, confirmBox, alertBox, canWrite, todayISO, monthStartISO, round2,
-  buildJournal, audit, ACCOUNTS, ensureChartOfAccounts, settings, paymentMethod,
-} from "../core.js";
+  buildJournal, audit, ACCOUNTS, ensureChartOfAccounts, settings, } from "../core.js";
 
 // Each tab that was added later lives in its own file under js/accounting/.
 import { viewInsights } from "../accounting/insights.js";
@@ -39,7 +38,7 @@ import { viewSupplierReturns } from "../accounting/supplier-returns.js";
 import { viewOwnerSummary } from "../accounting/owner-summary.js";
 import { viewVoucherCounter } from "../accounting/voucher-counter.js";
 import { installShortcuts } from "../accounting/shortcuts.js";
-import { setDrill, takeDrill } from "../accounting/shared.js";
+import { setDrill, takeDrill, loadAccounts } from "../accounting/shared.js";
 
 const TABS = [
   ["overview", "Overview"],
@@ -49,8 +48,6 @@ const TABS = [
   ["search", "Search"],
   ["segments", "Segments"],
   ["ledger", "General ledger"],
-  ["trial", "Trial balance"],
-  ["income", "Income statement"],
   ["matrix", "Segment matrix"],
   ["budget", "Budget"],
   ["chart", "Chart of accounts"],
@@ -81,7 +78,7 @@ const TABS = [
 
 const VIEWS = {
   overview: viewOverview, insights: viewInsights, journal: viewJournal, find: viewFind, search: viewSearch, segments: viewSegments,
-  ledger: viewLedger, trial: viewTrialBalance, income: viewIncomeStatement, matrix: viewSegmentMatrix, budget: viewBudget,
+  ledger: viewLedger, matrix: viewSegmentMatrix, budget: viewBudget,
   chart: viewChart, periods: viewPeriods, close: viewPeriodClose, audit: viewAuditTrail, expenses: viewExpenses, statements: viewStatements,
   bank: viewBankRec, recurring: viewRecurring, approvals: viewApprovals, ageing: viewAgeing, tax: viewTaxSummary,
   attachments: viewAttachments, tree: viewAccountTree, export: viewExport, receipt: viewReceiptShare, orders: viewPurchaseOrders,
@@ -125,11 +122,6 @@ export async function render(el) {
     .then((range) => { const p = el.querySelector("#acc-period"); if (p) p.textContent = `Open for posting: ${openRangeText(range)}`; })
     .catch(() => { const p = el.querySelector("#acc-period"); if (p) p.textContent = "Open for posting: unavailable. Publish the latest firestore.rules."; });
   go("overview");
-}
-
-async function loadAccounts() {
-  const snap = await getDocs(collection(db, "accounts"));
-  return snap.docs.map((d) => ({ code: d.id, ...d.data() })).sort((a, b) => a.code.localeCompare(b.code));
 }
 
 /* ───────── Overview ───────── */
@@ -530,7 +522,8 @@ async function showReceiptFor(invoiceNo) {
   try {
     const snap = await getDocs(query(collection(db, "sales"), where("invoiceNo", "==", invoiceNo), limit(1)));
     if (snap.empty) return toast(`No sale found for ${invoiceNo}.`, "error");
-    previewReceipt({ id: snap.docs[0].id, ...snap.docs[0].data() }, "thermal");
+    // Sales store their items as "items"; the receipt printer needs them as "lines" (saleForPrint converts).
+    previewReceipt(saleForPrint({ id: snap.docs[0].id, ...snap.docs[0].data() }), "thermal");
   } catch (err) {
     toast(err.message, "error");
   }
@@ -554,7 +547,7 @@ function openVoucher(v, name, reload) {
       try {
         const snap = await getDocs(query(collection(db, "sales"), where("invoiceNo", "==", v.ref), limit(1)));
         if (snap.empty) { box.innerHTML = `<p class="muted small">No sale found for ${esc(v.ref)}.</p>`; return; }
-        const sale = { id: snap.docs[0].id, ...snap.docs[0].data() };
+        const sale = saleForPrint({ id: snap.docs[0].id, ...snap.docs[0].data() });
         box.innerHTML = `${receiptBlock(sale)}<div class="form-actions"><button class="btn primary" id="rc-print" type="button">${icon("print")}<span>Print receipt</span></button></div>`;
         body.querySelector("#rc-print").addEventListener("click", () => printReceipt(sale, "thermal"));
       } catch (err) {
@@ -1313,6 +1306,11 @@ function openExpenseForm(expenseAccounts, accounts, reload) {
 /* ───────── Statements ───────── */
 
 async function viewStatements(body) {
+  const { t0, t1 } = await loadSegments();
+  // A T0 option takes every line under that department; a T1 option takes only that sub-segment.
+  // The filter applies to Profit & Loss and Trial balance. The Balance sheet is always the whole company.
+  const segOpts = t0.map((d) => `<option value="t0:${esc(d.code)}">T0 · ${esc(d.code)} ${esc(d.name)}</option>`
+    + t1.filter((s) => s.parent === d.code).map((s) => `<option value="t1:${esc(d.code)}:${esc(s.code)}">&nbsp;&nbsp;T1 · ${esc(s.code)} ${esc(s.name)}</option>`).join("")).join("");
   body.innerHTML = `
     <section class="card">
       <div class="toolbar wrap">
@@ -1322,6 +1320,7 @@ async function viewStatements(body) {
           <label><input type="radio" name="kind" value="tb" /><span>Trial Balance</span></label>
         </div>
         <div class="grow"></div>
+        <label class="inline" id="st-seg-wrap">Segment<select id="st-seg"><option value="">All segments</option>${segOpts}</select></label>
         <label class="inline">From<input type="date" id="st-from" value="${monthStartISO()}" /></label>
         <label class="inline">To<input type="date" id="st-to" value="${todayISO()}" /></label>
         <button class="btn primary" id="st-run">${icon("reports")}<span>Show</span></button>
@@ -1331,19 +1330,26 @@ async function viewStatements(body) {
     </section>`;
 
   const out = body.querySelector("#st-out");
+  const segWrap = body.querySelector("#st-seg-wrap");
   const run = async () => {
     const kind = body.querySelector('input[name="kind"]:checked').value;
     const from = body.querySelector("#st-from").value || "0000-01-01";
     const to = body.querySelector("#st-to").value || todayISO();
-    out.innerHTML = `<div class="skeleton"></div>`;
+    segWrap.style.display = kind === "bs" ? "none" : "";
+    const segSel = kind === "bs" ? "" : body.querySelector("#st-seg").value;
+    const [segKind, a, b] = segSel.split(":");
+    // Only lines carrying the chosen segment count; with no segment chosen, every line counts.
+    const lineOk = (l) => !segSel || (segKind === "t0" ? l.seg?.t0 === a : (l.seg?.t0 === a && l.seg?.t1 === b));
+    out.innerHTML = '<div class="skeleton"></div>';
     const [jSnap, accounts] = await Promise.all([
       getDocs(query(collection(db, "journal"), where("date", "<=", to))),
       loadAccounts(),
     ]);
-    const accts = accumulate(jSnap.docs.map((d) => d.data()), accounts, from);
-    out.innerHTML = kind === "pl" ? profitLoss(accts, from, to)
+    const accts = accumulate(jSnap.docs.map((d) => d.data()), accounts, from, lineOk);
+    const segNote = segSel ? `<p class="muted small">Segment: ${esc(body.querySelector("#st-seg").selectedOptions[0].textContent.trim())}</p>` : "";
+    out.innerHTML = segNote + (kind === "pl" ? profitLoss(accts, from, to)
       : kind === "bs" ? balanceSheet(accts, to)
-      : trialBalance(accts, to);
+      : trialBalance(accts, to));
   };
   body.querySelector("#st-run").addEventListener("click", run);
   body.querySelector("#st-print").addEventListener("click", () => {
@@ -1351,6 +1357,7 @@ async function viewStatements(body) {
     printHtml("Statement", out.innerHTML);
   });
   body.querySelector("#st-kind").addEventListener("change", run);
+  body.querySelector("#st-seg").addEventListener("change", run);
   run();
 }
 
@@ -1434,111 +1441,3 @@ function trialBalance(accts, to) {
 }
 
 // Shared loader for the two reports: every journal line up to the end date, with activity since the start date.
-async function reportData(from, to, lineOk) {
-  const [jSnap, accounts] = await Promise.all([
-    getDocs(query(collection(db, "journal"), where("date", "<=", to))),
-    loadAccounts(),
-  ]);
-  return accumulate(jSnap.docs.map((d) => d.data()), accounts, from, lineOk);
-}
-
-async function viewTrialBalance(body) {
-  body.innerHTML = `
-    <section class="card">
-      <div class="toolbar wrap">
-        <h3>Trial balance</h3>
-        <div class="grow"></div>
-        <label class="inline">As of<input type="date" id="tb-to" value="${todayISO()}" /></label>
-        <button class="btn primary" id="tb-run">${icon("reports")}<span>Show</span></button>
-        <button class="btn ghost" id="tb-csv">${icon("download")}<span>Excel (CSV)</span></button>
-        <button class="btn ghost" id="tb-print">${icon("print")}<span>Print</span></button>
-      </div>
-      <div id="tb-out" class="statement"></div>
-    </section>`;
-  const out = body.querySelector("#tb-out");
-  let last = null;
-  const run = async () => {
-    const to = body.querySelector("#tb-to").value || todayISO();
-    out.innerHTML = `<div class="skeleton"></div>`;
-    const accts = await reportData("0000-01-01", to);
-    const diff = round2(accts.reduce((s, a) => s + (a.debit - a.credit), 0));
-    const ok = Math.abs(diff) < 0.01;
-    last = { to, accts: accts.filter((a) => a.debit || a.credit).sort((a, b) => a.code.localeCompare(b.code)) };
-    out.innerHTML = trialBalance(accts, to) + `<p class="badge ${ok ? "ok" : "danger"}">${ok ? "Debits equal credits" : `Out of balance by ${money(diff)}`}</p>`;
-  };
-  body.querySelector("#tb-run").addEventListener("click", run);
-  body.querySelector("#tb-print").addEventListener("click", () => { if (out.innerHTML.trim()) printHtml("Trial balance", out.innerHTML); });
-  body.querySelector("#tb-csv").addEventListener("click", () => {
-    if (!last) return;
-    const rows = [["Code", "Account", "Debit", "Credit"]];
-    let d = 0, c = 0;
-    for (const a of last.accts) {
-      const net = round2(a.debit - a.credit);
-      const dv = net > 0 ? net : 0, cv = net < 0 ? -net : 0;
-      d += dv; c += cv;
-      rows.push([a.code, a.name, dv || "", cv || ""]);
-    }
-    rows.push(["", "Totals", round2(d), round2(c)]);
-    downloadCSV(`trial-balance-${last.to}.csv`, rows);
-  });
-  body.querySelector("#tb-to").addEventListener("change", run);
-  run();
-}
-
-async function viewIncomeStatement(body) {
-  const { t0, t1 } = await loadSegments();
-  // A T0 option takes every line under that department; a T1 option takes only that sub-segment.
-  const segOpts = t0.map((d) => `<option value="t0:${esc(d.code)}">T0 · ${esc(d.code)} ${esc(d.name)}</option>`
-    + t1.filter((s) => s.parent === d.code).map((s) => `<option value="t1:${esc(d.code)}:${esc(s.code)}">&nbsp;&nbsp;T1 · ${esc(s.code)} ${esc(s.name)}</option>`).join("")).join("");
-  body.innerHTML = `
-    <section class="card">
-      <div class="toolbar wrap">
-        <h3>Income statement</h3>
-        <div class="grow"></div>
-        <label class="inline">From<input type="date" id="is-from" value="${monthStartISO()}" /></label>
-        <label class="inline">To<input type="date" id="is-to" value="${todayISO()}" /></label>
-        <label class="inline">Segment<select id="is-seg"><option value="">All segments</option>${segOpts}</select></label>
-        <button class="btn primary" id="is-run">${icon("reports")}<span>Show</span></button>
-        <button class="btn ghost" id="is-print">${icon("print")}<span>Print</span></button>
-      </div>
-      <div id="is-out" class="statement"></div>
-    </section>`;
-  const out = body.querySelector("#is-out");
-  const run = async () => {
-    const from = body.querySelector("#is-from").value || "0000-01-01";
-    const to = body.querySelector("#is-to").value || todayISO();
-    out.innerHTML = `<div class="skeleton"></div>`;
-    const segSel = body.querySelector("#is-seg").value;
-    const [kind, a, b] = segSel.split(":");
-    // Only lines carrying the chosen segment count; with no segment chosen, every line counts.
-    const lineOk = (l) => !segSel || (kind === "t0" ? l.seg?.t0 === a : (l.seg?.t0 === a && l.seg?.t1 === b));
-    const accts = await reportData(from, to, lineOk);
-    const segNote = segSel ? `<p class="muted small">Segment: ${esc(body.querySelector("#is-seg").selectedOptions[0].textContent.trim())}</p>` : "";
-    out.innerHTML = segNote + incomeStatement(accts, from, to);
-  };
-  body.querySelector("#is-run").addEventListener("click", run);
-  body.querySelector("#is-seg").addEventListener("change", run);
-  body.querySelector("#is-print").addEventListener("click", () => { if (out.innerHTML.trim()) printHtml("Income statement", out.innerHTML); });
-  run();
-}
-
-// Revenue, cost of sales (accounts starting with 5), gross profit, operating expenses, net profit.
-function incomeStatement(accts, from, to) {
-  const rAmt = (a) => a.pCredit - a.pDebit;
-  const eAmt = (a) => a.pDebit - a.pCredit;
-  const revenue = section("Revenue", accts.filter((a) => a.type === "revenue"), rAmt);
-  const expenses = accts.filter((a) => a.type === "expense");
-  const cogs = section("Cost of sales", expenses.filter((a) => String(a.code).startsWith("5")), eAmt);
-  const opex = section("Operating expenses", expenses.filter((a) => !String(a.code).startsWith("5")), eAmt);
-  const gross = round2(revenue.total - cogs.total);
-  const net = round2(gross - opex.total);
-  const margin = revenue.total > 0 ? ((gross / revenue.total) * 100).toFixed(1) : "0.0";
-  return `
-    <h3>Income statement · ${esc(from)} to ${esc(to)}</h3>
-    ${statementTable(null,
-      revenue.html + totalRow("Total revenue", revenue.total)
-      + cogs.html + totalRow("Total cost of sales", cogs.total)
-      + `<tr class="total"><td colspan="2">Gross profit (margin ${margin}%)</td><td class="r">${money(gross)}</td></tr>`
-      + opex.html + totalRow("Total operating expenses", opex.total),
-      `<tr class="grand-row ${net >= 0 ? "ok-text" : "bad-text"}"><td colspan="2">Net profit</td><td class="r">${money(net)}</td></tr>`)}`;
-}

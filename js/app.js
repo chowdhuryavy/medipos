@@ -9,7 +9,7 @@ import { startUpdateWatch } from "./updates.js";
 import { firebaseConfig, APP_NAME, APP_VERSION } from "./config.js";
 import { designCredit } from "./credit.js";
 import { startIdleLogout, stopIdleLogout } from "./idle.js";
-import { session, roles, settings, icon, esc, can, loadSettings, DEFAULT_ROLES, openModal, toast, confirmBox, alertBox, withTimeout } from "./core.js";
+import { session, roles, settings, whatsapp, icon, esc, can, loadSettings, DEFAULT_ROLES, openModal, toast, confirmBox, alertBox, withTimeout } from "./core.js";
 import { startNotifications, toggleNotifications, runStockChecks } from "./notifications.js";
 import "./scanner.js";
 
@@ -23,6 +23,7 @@ const PAGES = {
   import: "Import products",
   activity: "Staff activity",
   prescriptions: "Prescriptions",
+  whatsapp: "WhatsApp",
   inventory: "Inventory",
   purchasing: "Purchasing",
   partners: "Customers",
@@ -36,7 +37,7 @@ const PAGE_TITLE = { ...PAGES, pos: "Point of Sale", partners: "Customers & Supp
 const PAGE_ICON = {
   dashboard: "dashboard", pos: "cart", bills: "cart", inventory: "inventory", purchasing: "purchase",
   partners: "partners", accounting: "accounting", reports: "reports", returns: "cart", admin: "admin",
-  shift: "accounting", import: "inventory", prescriptions: "reports", activity: "partners",
+  shift: "accounting", import: "inventory", prescriptions: "reports", activity: "partners", whatsapp: "send",
 };
 const MOBILE_MAX_TABS = 4;
 
@@ -535,7 +536,8 @@ function openChangePassword() {
 const MENU_STYLE_KEYS = ["classic", "orbit", "pulse", "flip", "neon"];
 
 // The admin-* keys are sub-permissions for Administration tabs. They are not screens, so they never appear in the menu or as a landing page.
-const screenPages = () => effectivePages().filter((p) => !p.startsWith("admin-"));
+// The WhatsApp page appears only when an administrator has switched it on in Administration > WhatsApp.
+const screenPages = () => effectivePages().filter((p) => !p.startsWith("admin-") && (p !== "whatsapp" || whatsapp.enabled));
 
 function navItems() {
   return screenPages().map((p) => ({ key: p, label: PAGES[p], icon: PAGE_ICON[p] }));
@@ -543,7 +545,7 @@ function navItems() {
 
 // Sidebar sections: pages are grouped by what people do with them. Pages not listed here go under "More".
 const NAV_GROUPS = [
-  ["Sell", ["dashboard", "pos", "bills", "shift", "prescriptions"]],
+  ["Sell", ["dashboard", "pos", "bills", "shift", "prescriptions", "whatsapp"]],
   ["Stock & parties", ["inventory", "import", "purchasing", "partners"]],
   ["Money & reports", ["accounting", "reports"]],
 ];
@@ -695,7 +697,7 @@ async function route() {
   document.title = `${PAGE_TITLE[page]} · ${settings.shopName}`;
 
   // Sales reports open from the Sell and Bills screens, so anyone who can use either of them can read it.
-  const canOpen = page === "salesreports" ? (can("pos") || can("bills")) : can(page);
+  const canOpen = page === "salesreports" ? (can("pos") || can("bills")) : page === "whatsapp" ? (whatsapp.enabled && can("whatsapp")) : can(page);
   if (!canOpen) {
     el.innerHTML = `
       <div class="empty-state card">${icon("alert")}<h3>Access denied</h3>

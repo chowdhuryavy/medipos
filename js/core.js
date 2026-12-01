@@ -53,6 +53,8 @@ export const DEFAULT_SETTINGS = {
 };
 
 export const settings = structuredClone(DEFAULT_SETTINGS);
+// WhatsApp state read from settings/whatsapp at start-up: the menu shows the page only when enabled.
+export const whatsapp = { enabled: false, active: false, cfg: {} };
 
 // Fonts that are already on the phone or computer. Each stack lists fallbacks.
 export const APP_FONTS = {
@@ -97,7 +99,7 @@ export const WRITE_AREAS = ["pos", "inventory", "purchasing", "partners", "accou
 // Administration is split into one screen per area, so each can be ticked in the matrix.
 export const ADMIN_PAGES = ["admin-staff", "admin-settings", "admin-lists", "admin-discounts", "admin-roles", "admin-branding", "admin-email", "admin-reports", "admin-backup", "admin-integrations", "admin-audit", "admin-reset"];
 export const DEFAULT_ROLES = {
-  admin:       { label: "Administrator", pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "purchasing", "partners", "accounting", "reports", "admin", ...ADMIN_PAGES], write: [...WRITE_AREAS] },
+  admin:       { label: "Administrator", pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "purchasing", "partners", "accounting", "reports", "whatsapp", "admin", ...ADMIN_PAGES], write: [...WRITE_AREAS] },
   pharmacist:  { label: "Pharmacist",    pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "purchasing", "partners", "reports"], write: ["pos", "inventory", "purchasing", "partners"] },
   cashier:     { label: "Cashier",       pages: ["dashboard", "pos", "bills", "shift", "returns", "partners"], write: ["pos", "partners"] },
   storekeeper: { label: "Storekeeper",   pages: ["inventory", "purchasing", "partners"], write: ["inventory", "purchasing"] },
@@ -120,7 +122,7 @@ export const ACTIONS = ["view", "add", "edit", "delete", "print", "close"];
 export const AREA_OF_PAGE = { pos: "pos", inventory: "inventory", purchasing: "purchasing", partners: "partners", accounting: "accounting" };
 // Actions a screen without a data area can still take. Returns can be deleted by whoever is given Delete on Returns.
 export const EXTRA_ACTS = {
-  returns: ["delete"], prescriptions: ["delete"],
+  returns: ["delete"], prescriptions: ["delete"], whatsapp: ["add"],
   "admin-staff": ["add", "edit", "delete"], "admin-settings": ["edit"], "admin-lists": ["edit"], "admin-discounts": ["add", "edit", "delete"],
   "admin-roles": ["edit"], "admin-branding": ["edit"], "admin-email": ["edit"], "admin-reports": ["edit"], "admin-backup": ["edit"],
   "admin-integrations": ["edit"], "admin-reset": ["delete"],
@@ -175,6 +177,11 @@ export async function loadSettings() {
   const g = await getDoc(doc(db, "settings", "general"));
   Object.assign(settings, structuredClone(DEFAULT_SETTINGS), g.exists() ? g.data() : {});
   applyAppFont();
+  const w = await getDoc(doc(db, "settings", "whatsapp")).catch(() => null);
+  const wd = w?.exists() ? w.data() : {};
+  whatsapp.enabled = wd.enabled === true;
+  whatsapp.active = wd.active === true;
+  whatsapp.cfg = wd;
   const r = await getDoc(doc(db, "settings", "roles"));
   const saved = r.exists() ? r.data() : {};
   // Every role in the database is loaded, including roles the admin created.

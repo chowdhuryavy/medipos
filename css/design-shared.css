@@ -112,3 +112,33 @@ tr.row-reversal > td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
 .sr-line { grid-template-columns: 2fr 2fr 1fr auto; }
 .et-line select, .et-line input, .sr-line select, .sr-line input { min-width: 0; }
 @media (max-width: 640px) { .et-line, .sr-line { grid-template-columns: 1fr 1fr; } }
+
+/* ── WhatsApp CRM and setup ── */
+.wa-layout { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr); gap: 12px; min-height: 420px; }
+@media (max-width: 760px) { .wa-layout { grid-template-columns: 1fr; } }
+.wa-list { border: 1px solid var(--border); border-radius: 14px; overflow: auto; max-height: 70vh; padding: 6px; }
+.wa-item { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 10px; padding: 10px; cursor: pointer; color: inherit; }
+.wa-item:hover, .wa-item.active { background: var(--surface-2, rgba(127,127,127,.12)); }
+.wa-item-top, .wa-item-bot { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.wa-item-bot span { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wa-item small { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.wa-unread { background: #25d366; color: #fff; border-radius: 999px; padding: 1px 7px; font-size: 12px; }
+.wa-thread { border: 1px solid var(--border); border-radius: 14px; display: flex; flex-direction: column; min-width: 0; }
+.wa-thread > p { padding: 16px; }
+.wa-head { padding: 12px 14px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; }
+.wa-head small { color: var(--muted); }
+.wa-msgs { flex: 1; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; max-height: 52vh; }
+.wa-bubble { max-width: 78%; padding: 8px 10px; border-radius: 12px; white-space: pre-wrap; word-break: break-word; }
+.wa-bubble.in { align-self: flex-start; background: var(--surface-2, rgba(127,127,127,.14)); }
+.wa-bubble.out { align-self: flex-end; background: #d9fdd3; color: #111; }
+[data-theme="dark"] .wa-bubble.out { background: #005c4b; color: #e9edef; }
+.wa-bubble small { display: block; font-size: 11px; opacity: .65; margin-top: 3px; text-align: right; }
+.wa-reply { border-top: 1px solid var(--border); padding: 10px; }
+.wa-reply-row { display: flex; gap: 8px; align-items: flex-end; }
+.wa-reply-row textarea { flex: 1; min-width: 0; }
+.wa-check ul { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
+.wa-checks li { display: grid; grid-template-columns: 20px 1fr; gap: 2px 8px; align-items: baseline; }
+.wa-checks li span { font-weight: 800; }
+.wa-checks li.ok span { color: #15803d; }
+.wa-checks li.bad span { color: #b91c1c; }
+.wa-checks li small { grid-column: 2; color: var(--muted); }

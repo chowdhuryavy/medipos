@@ -295,6 +295,22 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // WhatsApp: on/off and active switches, the connection and the document rules. Secrets are kept in settings/secrets.
+    match /settings/whatsapp {
+      allow read: if isActive();
+      allow write: if can('admin-integrations', 'edit') || isAdmin();
+    }
+
+    // WhatsApp chats and messages: written only by the server (it holds the access token). Staff with the WhatsApp page read them.
+    match /whatsappChats/{id} {
+      allow read: if can('whatsapp', 'view') || isAdmin();
+      allow create, update, delete: if false;
+    }
+    match /whatsappMessages/{id} {
+      allow read: if can('whatsapp', 'view') || isAdmin();
+      allow create, update, delete: if false;
+    }
+
     // Bank reconciliations: a saved summary of one statement against the books.
     match /bankRecs/{id} {
       allow read: if can('accounting', 'view') || can('reports', 'view') || isAdmin();

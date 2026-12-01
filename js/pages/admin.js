@@ -2,6 +2,7 @@ import { onSubmit, onAction, onDelegated, withBusy, APP_FONTS, reloadKeepingPage
 import { PAPER_OPTIONS } from "../print.js";
 import { VERSION } from "../version.js";
 import { waitForLiveVersion } from "../updates.js";
+import { viewWhatsAppSetup } from "../admin-whatsapp.js";
 
 import {
   auth, db, initializeApp, deleteApp, getAuth, createUserWithEmailAndPassword, signOut,
@@ -29,7 +30,7 @@ import { REPORTS } from "../report-tables.js";
 const TAB_PAGE = {
   users: "admin-staff", locked: "admin-staff", settings: "admin-settings", versions: "admin-settings", health: "admin-settings", buttons: "admin-settings",
   emailtest: "admin-email", lists: "admin-lists", discounts: "admin-discounts", roles: "admin-roles", branding: "admin-branding",
-  reports: "admin-reports", backup: "admin-backup", reset: "admin-reset", integrations: "admin-integrations", audit: "admin-audit",
+  reports: "admin-reports", backup: "admin-backup", reset: "admin-reset", integrations: "admin-integrations", whatsapp: "admin-integrations", audit: "admin-audit",
 };
 const TABS = [
   ["users", "Staff", "userPlus"],
@@ -46,11 +47,12 @@ const TABS = [
   ["backup", "Daily backup", "download"],
   ["reset", "Reset transactions", "shield"],
   ["integrations", "Integrations", "send"],
+  ["whatsapp", "WhatsApp", "send"],
   ["buttons", "Button style", "menu"],
   ["audit", "Activity log", "search"],
 ];
 const PAGE_NAMES = {
-  dashboard: "Dashboard", pos: "Sell", shift: "Cash shift", prescriptions: "Prescriptions & doctors", inventory: "Inventory", import: "Import products", purchasing: "Purchasing", partners: "Customers & suppliers",
+  dashboard: "Dashboard", pos: "Sell", shift: "Cash shift", prescriptions: "Prescriptions & doctors", whatsapp: "WhatsApp inbox and sending", inventory: "Inventory", import: "Import products", purchasing: "Purchasing", partners: "Customers & suppliers",
   accounting: "Accounting", reports: "Reports", returns: "Returns & voids", activity: "Staff activity", admin: "Administration",
   "admin-staff": "Admin · Staff and locked accounts", "admin-settings": "Admin · Shop & rules, app version, health and button style",
   "admin-lists": "Admin · Lists & payments", "admin-discounts": "Admin · Discounts", "admin-roles": "Admin · Role access",
@@ -69,7 +71,7 @@ export async function render(el) {
     </div>
     <div id="adm-body"></div>`;
   const body = el.querySelector("#adm-body");
-  const views = { users: viewUsers, locked: viewLocked, settings: viewSettings, versions: viewVersions, health: viewHealth, emailtest: viewEmailTest, lists: viewLists, discounts: viewDiscounts, roles: viewRoles, branding: viewBranding, reports: viewScheduledReports, backup: viewBackup, integrations: viewIntegrations, audit: viewAudit, buttons: viewButtonStyle, reset: viewReset };
+  const views = { users: viewUsers, locked: viewLocked, settings: viewSettings, versions: viewVersions, health: viewHealth, emailtest: viewEmailTest, lists: viewLists, discounts: viewDiscounts, roles: viewRoles, branding: viewBranding, reports: viewScheduledReports, backup: viewBackup, integrations: viewIntegrations, whatsapp: viewWhatsAppSetup, audit: viewAudit, buttons: viewButtonStyle, reset: viewReset };
   const go = async (tab) => {
     el.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
     body.innerHTML = `<div class="skeleton"></div>`;

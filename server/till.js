@@ -23,7 +23,7 @@ export async function tillStaff(req) {
 }
 
 /** Throws unless the staff member may use this page, and may write to this area when one is given. */
-async function staffCan(staff, page, writeArea) {
+export async function staffCan(staff, page, writeArea) {
   if (staff.profile.role === "admin") return;
   const roles = (await adminDb().doc("settings/roles").get()).data() || {};
   const access = staff.profile.access || null;
