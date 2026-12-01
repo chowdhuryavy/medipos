@@ -490,7 +490,7 @@ function openManualEntry(accounts, reload) {
 
   openModal("Manual journal entry", `
     <form id="me" class="form-grid">
-      <label>Date<input name="date" type="date" value="${todayISO()}" required /></label>
+      <label>Date<input name="date" type="date" value="" required /></label>
       <p class="span-2 muted small" id="me-period">Checking period…</p>
       <label>Reference<input name="ref" placeholder="Optional" /></label>
       <label class="span-2">Memo<input name="memo" required /></label>
@@ -522,12 +522,16 @@ function openManualEntry(accounts, reload) {
     // Shows which period the date falls in, and whether it is open for posting.
     const dateIn = body.querySelector('#me [name="date"]');
     const periodLine = body.querySelector("#me-period");
+    // With no date chosen, the form shows the period entries will go to by default: the current month if it is open,
+    // otherwise the first open month.
     const showPeriod = async () => {
-      const key = periodOf(dateIn.value);
-      if (!key) { periodLine.textContent = ""; return; }
       try {
-        const open = isOpenMonth(key, await openRange());
-        periodLine.textContent = `Period ${key}: ${open ? "open for posting" : "closed. Entries cannot be dated in this period."}`;
+        const range = await openRange();
+        const thisMonth = todayISO().slice(0, 7);
+        const key = dateIn.value ? periodOf(dateIn.value) : (isOpenMonth(thisMonth, range) ? thisMonth : (range?.from || thisMonth));
+        const open = isOpenMonth(key, range);
+        const prefix = dateIn.value ? "Period" : "Default period";
+        periodLine.textContent = `${prefix} ${key}: ${open ? "open for posting" : "closed. Entries cannot be dated in this period."}`;
         periodLine.style.color = open ? "" : "var(--danger, #b91c1c)";
       } catch {
         periodLine.textContent = "Period: could not be checked.";
@@ -547,6 +551,7 @@ function openManualEntry(accounts, reload) {
     body.querySelector("[data-cancel]").addEventListener("click", close);
     onAction(body.querySelector("#me-save"), async () => {
       const f = new FormData(body.querySelector("#me"));
+      if (!String(f.get("date") || "")) { toast("Choose a date for the entry.", "error"); return; }
       const lines = [...jl.querySelectorAll(".jl-row")].map((r) => ({
         account: r.querySelector('[data-k="account"]').value,
         debit: Number(r.querySelector('[data-k="debit"]').value) || 0,
