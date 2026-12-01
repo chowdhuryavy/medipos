@@ -12,13 +12,19 @@
   <link rel="icon" href="/api/logo?icon=1" type="image/png" sizes="180x180" />
   <link rel="apple-touch-icon" href="/api/logo?icon=1" />
   <title>Loading…</title>
+  <!-- Works even if the stylesheet is slow: the loading screen gets its colours and centring from here. -->
+  <style>
+    html, body { margin: 0; min-height: 100%; background: #0f766e; }
+    .boot-screen { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center;
+      background: linear-gradient(135deg, #0b4f4a, #0f766e 55%, #115e59); color: #fff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 18px; }
+  </style>
   <script src="js/tab-title.js"></script>
   <link rel="stylesheet" href="css/styles.css" />
   <link rel="stylesheet" href="css/design-shared.css" />
 </head>
 <body data-state="boot">
   <!-- Shows at once, before any script has downloaded, so the page is never blank. -->
-  <div id="app"><section class="splash" role="status" aria-live="polite"><div class="splash-core"><div class="splash-text">Loading…</div></div></section></div>
+  <div id="app"><section class="splash boot-screen" role="status" aria-live="polite"><p id="splash-msg">Loading…</p></section></div>
   <div id="modal-root"></div>
   <div id="toast-root" aria-live="polite"></div>
   <script type="module" src="js/boot.js"></script>
