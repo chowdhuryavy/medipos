@@ -7,22 +7,11 @@ import { WA_DOCUMENTS, docSettings } from "./whatsapp-docs.js";
 
 const randomHex = (bytes = 16) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
-export async function viewWhatsAppSetup(body) {
+async function viewWaSetup(body) {
   const snap = await getDoc(doc(db, "settings", "whatsapp"));
   const cfg = snap.exists() ? snap.data() : {};
   const hookUrl = `${location.origin}/api/till?whatsapp=hook`;
   const on = (v) => (v ? '<span class="badge ok">On</span>' : '<span class="badge">Off</span>');
-  const docRows = WA_DOCUMENTS.map((d) => {
-    const s = docSettings(cfg, d.key);
-    return `<tr data-doc="${esc(d.key)}">
-      <td data-label="Document"><strong>${esc(d.label)}</strong><div class="muted small">${esc(d.hint)}</div></td>
-      <td data-label="Customers"><input type="checkbox" data-f="customers" ${s.customers ? "checked" : ""} ${d.to.customers ? "" : "disabled"} /></td>
-      <td data-label="Suppliers"><input type="checkbox" data-f="suppliers" ${s.suppliers ? "checked" : ""} ${d.to.suppliers ? "" : "disabled"} /></td>
-      <td data-label="Staff"><input type="checkbox" data-f="staff" ${s.staff ? "checked" : ""} ${d.to.staff ? "" : "disabled"} /></td>
-      <td data-label="Automatic"><input type="checkbox" data-f="auto" ${s.auto ? "checked" : ""} ${d.auto ? "" : "disabled"} /></td>
-      <td data-label="Template"><input data-f="template" value="${esc(s.template)}" placeholder="Approved template name" autocomplete="off" /></td>
-    </tr>`;
-  }).join("");
 
   body.innerHTML = `
     <section class="card">
@@ -54,14 +43,6 @@ export async function viewWhatsAppSetup(body) {
       </form>
 
       <div id="wa-check" class="wa-check"></div>
-
-      <h4>Documents: who receives them</h4>
-      <p class="muted small">A document is sent only to the groups ticked here. Automatic documents are sent by the system, for example a receipt after a sale. Templates are needed for messages sent more than 24 hours after a customer last wrote to the shop; create them in Meta Business Manager and enter the name here. A receipt template must take three values in order: shop name, invoice number and total.</p>
-      <div class="table-wrap"><table class="stack-mobile" id="wa-docs">
-        <thead><tr><th>Document</th><th>Customers</th><th>Suppliers</th><th>Staff</th><th>Automatic</th><th>Template</th></tr></thead>
-        <tbody>${docRows}</tbody>
-      </table></div>
-      <div class="form-actions"><button class="btn primary" type="button" id="wa-docs-save">${icon("check")}<span>Save documents</span></button></div>
 
       <h4>Setup steps</h4>
       <ol class="muted small">
@@ -129,22 +110,6 @@ export async function viewWhatsAppSetup(body) {
     } catch (err) { toast(err.message, "error"); }
   });
 
-  onAction(body.querySelector("#wa-docs-save"), async () => {
-    const documents = {};
-    body.querySelectorAll("#wa-docs tbody tr").forEach((tr) => {
-      const key = tr.dataset.doc;
-      const get = (f) => tr.querySelector(`[data-f="${f}"]`);
-      documents[key] = {
-        customers: get("customers").checked, suppliers: get("suppliers").checked, staff: get("staff").checked,
-        auto: get("auto").checked, template: get("template").value.trim(),
-      };
-    });
-    try {
-      await setDoc(doc(db, "settings", "whatsapp"), { documents, updatedAt: serverTimestamp() }, { merge: true });
-      await audit("whatsapp.documents", {});
-      toast("Documents saved", "success");
-    } catch (err) { toast(err.message, "error"); }
-  });
 }
 
 
@@ -195,4 +160,74 @@ export async function viewWhatsAppTriggers(body) {
     toast("Triggers saved. The page reloads to apply them.", "success");
     setTimeout(() => reloadKeepingPage(), 800);
   });
+}
+
+/* ───────── WhatsApp settings group: one tab with navigation tabs inside ───────── */
+
+function docRowsHtml(cfg) {
+  const docRows = WA_DOCUMENTS.map((d) => {
+    const s = docSettings(cfg, d.key);
+    return `<tr data-doc="${esc(d.key)}">
+      <td data-label="Document"><strong>${esc(d.label)}</strong><div class="muted small">${esc(d.hint)}</div></td>
+      <td data-label="Customers"><input type="checkbox" data-f="customers" ${s.customers ? "checked" : ""} ${d.to.customers ? "" : "disabled"} /></td>
+      <td data-label="Suppliers"><input type="checkbox" data-f="suppliers" ${s.suppliers ? "checked" : ""} ${d.to.suppliers ? "" : "disabled"} /></td>
+      <td data-label="Staff"><input type="checkbox" data-f="staff" ${s.staff ? "checked" : ""} ${d.to.staff ? "" : "disabled"} /></td>
+      <td data-label="Automatic"><input type="checkbox" data-f="auto" ${s.auto ? "checked" : ""} ${d.auto ? "" : "disabled"} /></td>
+      <td data-label="Template"><input data-f="template" value="${esc(s.template)}" placeholder="Approved template name" autocomplete="off" /></td>
+    </tr>`;
+  }).join("");
+  return docRows;
+}
+
+async function viewWaDocuments(body) {
+  const cfg = (await getDoc(doc(db, "settings", "whatsapp"))).data() || {};
+  const docRows = docRowsHtml(cfg);
+  body.innerHTML = `<section class="card">
+      <h4>Documents: who receives them</h4>
+      <p class="muted small">A document is sent only to the groups ticked here. Automatic documents are sent by the system, for example a receipt after a sale. Templates are needed for messages sent more than 24 hours after a customer last wrote to the shop; create them in Meta Business Manager and enter the name here. A receipt template must take three values in order: shop name, invoice number and total.</p>
+      <div class="table-wrap"><table class="stack-mobile" id="wa-docs">
+        <thead><tr><th>Document</th><th>Customers</th><th>Suppliers</th><th>Staff</th><th>Automatic</th><th>Template</th></tr></thead>
+        <tbody>${docRows}</tbody>
+      </table></div>
+      <div class="form-actions"><button class="btn primary" type="button" id="wa-docs-save">${icon("check")}<span>Save documents</span></button></div>
+
+  </section>`;
+  onAction(body.querySelector("#wa-docs-save"), async () => {
+    const documents = {};
+    body.querySelectorAll("#wa-docs tbody tr").forEach((tr) => {
+      const key = tr.dataset.doc;
+      const get = (f) => tr.querySelector(`[data-f="${f}"]`);
+      documents[key] = {
+        customers: get("customers").checked, suppliers: get("suppliers").checked, staff: get("staff").checked,
+        auto: get("auto").checked, template: get("template").value.trim(),
+      };
+    });
+    try {
+      await setDoc(doc(db, "settings", "whatsapp"), { documents, updatedAt: serverTimestamp() }, { merge: true });
+      await audit("whatsapp.documents", {});
+      toast("Documents saved", "success");
+    } catch (err) { toast(err.message, "error"); }
+  });
+}
+
+export async function viewWhatsAppGroup(body) {
+  const tabs = [["setup", "Setup and connection", "send"], ["documents", "Documents", "reports"], ["triggers", "Triggers", "menu"]];
+  body.innerHTML = `
+    <div class="tabs" role="tablist">
+      ${tabs.map(([k, l, ic], i) => `<button class="tab ${i === 0 ? "active" : ""}" data-wt="${k}" role="tab">${icon(ic)}<span>${l}</span></button>`).join("")}
+    </div>
+    <div id="wa-sub"></div>`;
+  const sub = body.querySelector("#wa-sub");
+  const views = { setup: viewWaSetup, documents: viewWaDocuments, triggers: viewWhatsAppTriggers };
+  const go = async (k) => {
+    body.querySelectorAll("[data-wt]").forEach((t) => t.classList.toggle("active", t.dataset.wt === k));
+    sub.innerHTML = `<div class="skeleton"></div>`;
+    try {
+      await views[k](sub);
+    } catch (err) {
+      sub.innerHTML = `<p class="warn-text">${esc(err.message || "The page could not load")}</p>`;
+    }
+  };
+  body.querySelectorAll("[data-wt]").forEach((t) => t.addEventListener("click", () => go(t.dataset.wt)));
+  await go("setup");
 }

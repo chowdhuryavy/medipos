@@ -994,8 +994,6 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--da
   box-shadow: 0 12px 26px -14px rgba(0, 0, 0, .7), 0 0 0 1px rgba(255, 255, 255, .6) inset; transform: none;
 }
 .nav-link.active .nav-ico { background: linear-gradient(135deg, #14b8a6, #0f766e); color: #fff; }
-/* The WhatsApp logo keeps its green, but turns white on the active teal tile so it stays visible. */
-.nav-link.active .nav-ico path[fill="#25D366"] { fill: #fff; }
 .nav-link.active::before {
   content: ""; position: absolute; left: -14px; top: 12px; bottom: 12px; width: 4px; border-radius: 0 4px 4px 0; background: #5eead4;
   box-shadow: 0 0 12px #5eead4;
@@ -3011,3 +3009,8 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 .login-side .shop3d-sign { position: absolute; inset: 0; pointer-events: none; }
 .login-side .shop3d-sign svg { overflow: visible; }
 .login-side .shop3d video.scene-video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
+
+/* Sidebar: every page has its own colour (set in app.js), shown as a coloured tile with a white icon. */
+.sidebar .nav-link .nav-ico { background: var(--ico, #64748b); color: #fff; box-shadow: 0 6px 14px -8px var(--ico, #64748b); }
+.sidebar .nav-link:hover .nav-ico { background: var(--ico, #64748b); filter: brightness(1.1); }
+.sidebar .nav-link.active .nav-ico { background: var(--ico, #64748b); box-shadow: 0 0 0 2px #fff, 0 0 16px -2px var(--ico, #64748b); }

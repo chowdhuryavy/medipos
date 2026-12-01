@@ -2,7 +2,7 @@ import { onSubmit, onAction, onDelegated, withBusy, APP_FONTS, reloadKeepingPage
 import { PAPER_OPTIONS } from "../print.js";
 import { VERSION } from "../version.js";
 import { waitForLiveVersion } from "../updates.js";
-import { viewWhatsAppSetup, viewWhatsAppTriggers } from "../admin-whatsapp.js";
+import { viewWhatsAppGroup } from "../admin-whatsapp.js";
 
 import {
   auth, db, initializeApp, deleteApp, getAuth, createUserWithEmailAndPassword, signOut,
@@ -30,7 +30,7 @@ import { REPORTS } from "../report-tables.js";
 const TAB_PAGE = {
   users: "admin-staff", locked: "admin-staff", settings: "admin-settings", versions: "admin-settings", health: "admin-settings", buttons: "admin-settings",
   emailtest: "admin-email", lists: "admin-lists", discounts: "admin-discounts", roles: "admin-roles", branding: "admin-branding",
-  reports: "admin-reports", backup: "admin-backup", reset: "admin-reset", integrations: "admin-integrations", whatsapp: "admin-integrations", whatsappTriggers: "admin-integrations", audit: "admin-audit",
+  reports: "admin-reports", backup: "admin-backup", reset: "admin-reset", integrations: "admin-integrations", whatsapp: "admin-integrations", audit: "admin-audit",
 };
 const TABS = [
   ["users", "Staff", "userPlus"],
@@ -48,7 +48,6 @@ const TABS = [
   ["reset", "Reset data", "shield"],
   ["integrations", "Integrations", "send"],
   ["whatsapp", "WhatsApp", "send"],
-  ["whatsappTriggers", "WhatsApp triggers", "send"],
   ["buttons", "Button style", "menu"],
   ["audit", "Activity log", "search"],
 ];
@@ -72,7 +71,7 @@ export async function render(el) {
     </div>
     <div id="adm-body"></div>`;
   const body = el.querySelector("#adm-body");
-  const views = { users: viewUsers, locked: viewLocked, settings: viewSettings, versions: viewVersions, health: viewHealth, emailtest: viewEmailTest, lists: viewLists, discounts: viewDiscounts, roles: viewRoles, branding: viewBranding, reports: viewScheduledReports, backup: viewBackup, integrations: viewIntegrations, whatsapp: viewWhatsAppSetup, whatsappTriggers: viewWhatsAppTriggers, audit: viewAudit, buttons: viewButtonStyle, reset: viewReset };
+  const views = { users: viewUsers, locked: viewLocked, settings: viewSettings, versions: viewVersions, health: viewHealth, emailtest: viewEmailTest, lists: viewLists, discounts: viewDiscounts, roles: viewRoles, branding: viewBranding, reports: viewScheduledReports, backup: viewBackup, integrations: viewIntegrations, whatsapp: viewWhatsAppGroup, audit: viewAudit, buttons: viewButtonStyle, reset: viewReset };
   const go = async (tab) => {
     el.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
     body.innerHTML = `<div class="skeleton"></div>`;

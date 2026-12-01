@@ -40,6 +40,12 @@ const PAGE_ICON = {
   partners: "partners", accounting: "accounting", reports: "reports", returns: "cart", admin: "admin",
   shift: "accounting", import: "inventory", prescriptions: "reports", activity: "partners", whatsapp: "whatsapp", phonebook: "partners",
 };
+// Each sidebar page has its own colour: a coloured tile behind its white icon.
+const PAGE_COLOR = {
+  dashboard: "#0ea5e9", pos: "#22c55e", bills: "#f97316", shift: "#6366f1", import: "#8b5cf6", activity: "#64748b",
+  prescriptions: "#ec4899", whatsapp: "#25D366", phonebook: "#14b8a6", inventory: "#d97706", purchasing: "#0891b2",
+  partners: "#2563eb", accounting: "#7c3aed", reports: "#db2777", salesreports: "#c026d3", returns: "#dc2626", admin: "#475569",
+};
 const MOBILE_MAX_TABS = 4;
 
 const root = document.getElementById("app");
@@ -558,7 +564,7 @@ function navLinks(groups, withHeader = true) {
     ${withHeader ? `<p class="nav-group">${esc(g.label)}</p>` : ""}
     ${g.items.map((p) => `
       <a class="nav-link" href="#/${p.key}" data-page="${p.key}">
-        <span class="nav-ico">${icon(p.icon)}</span><span class="nav-text">${esc(PAGE_TITLE[p.key])}</span>
+        <span class="nav-ico" style="--ico:${PAGE_COLOR[p.key] || "#64748b"}">${icon(p.icon)}</span><span class="nav-text">${esc(PAGE_TITLE[p.key])}</span>
       </a>`).join("")}`).join("");
 }
 function navGroups(items) {
