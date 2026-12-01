@@ -89,7 +89,7 @@ export function applyBrandIcons() {
   if (branding.logoUrl) {
     const type = branding.logoUrl.match(/^data:([^;,]+)/)?.[1] || "image/png";
     // iPhone Safari cannot show a logo stored inside the page, so the tab icon is the same PNG address as the phone icon.
-    setLink("icon", `/api/logo?icon=1&v=${iconVersion()}`, "image/png");
+    setLink("icon", `/api/logo?favicon=1&v=${iconVersion()}`, "image/png");
     // A new version number in the address makes the phone fetch the new icon instead of its saved one.
     setLink("apple-touch-icon", `/api/logo?icon=1&v=${iconVersion()}`);
   }

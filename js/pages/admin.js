@@ -476,8 +476,9 @@ async function viewSettings(body) {
           e.preventDefault();
           if (!changed) return close();
           // The phone's tab and home-screen icon must be a PNG, so a separate 180 px PNG is made from every new logo.
-          const iconPng = await touchIconFrom(logoUrl);
-          await setDoc(doc(db, "branding", "public"), { logoUrl, iconPng, updatedAt: serverTimestamp() }, { merge: true });
+          const iconPng = await touchIconFrom(logoUrl, 180);
+          const favicon32Png = await touchIconFrom(logoUrl, 32);
+          await setDoc(doc(db, "branding", "public"), { logoUrl, iconPng, favicon32Png, updatedAt: serverTimestamp() }, { merge: true });
           await audit("branding.logo", { changed: true });
           toast("Logo saved", "success");
           close();
@@ -2101,7 +2102,7 @@ const LOGO_TYPES = /\.(png|jpe?g|webp|heic|heif|gif|bmp)$/i;
 
 // Decodes the picked file (including iPhone HEIC and large camera photos), scales it down and returns a PNG data URL.
 /** A 180 px PNG of the logo on white, for the phone's home screen and tab icon. Empty when there is no logo. */
-async function touchIconFrom(logoDataUrl) {
+async function touchIconFrom(logoDataUrl, size = 180) {
   if (!logoDataUrl) return "";
   const img = await new Promise((resolve, reject) => {
     const i = new Image();
@@ -2110,14 +2111,14 @@ async function touchIconFrom(logoDataUrl) {
     i.src = logoDataUrl;
   });
   const c = document.createElement("canvas");
-  c.width = 180;
-  c.height = 180;
+  c.width = size;
+  c.height = size;
   const ctx = c.getContext("2d");
   ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, 180, 180);
-  const k = Math.min(150 / img.width, 150 / img.height);
+  ctx.fillRect(0, 0, size, size);
+  const k = Math.min((size * 5 / 6) / img.width, (size * 5 / 6) / img.height);
   const w = img.width * k, h = img.height * k;
-  ctx.drawImage(img, (180 - w) / 2, (180 - h) / 2, w, h);
+  ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
   return c.toDataURL("image/png");
 }
 
