@@ -500,6 +500,116 @@ service cloud.firestore {
       allow delete: if can('admin-discounts', 'delete');
     }
 
+    // ───── data reset: the administrator's reset may read and delete each collection it can clear (added to the rules above) ─────
+    match /sales/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /returns/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /saleReturns/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /voidedBills/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /openBills/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /shifts/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /prescriptions/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /journal/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /customerReceipts/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /bankRecs/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /pendingEntries/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /voucherFiles/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /approvals/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /purchases/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /expenses/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /supplierReturns/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /purchaseOrders/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /batches/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /products/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /customers/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /suppliers/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /accounts/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /budgets/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /entryTemplates/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /recurringEntries/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /segments/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /periods/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /floats/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /discounts/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /doctors/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /notifications/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /whatsappChats/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /whatsappMessages/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /audit/{id} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /purchases/{id}/bills/{bid} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+    match /expenses/{id}/bills/{bid} {
+      allow read, delete: if can('admin-reset', 'delete');
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

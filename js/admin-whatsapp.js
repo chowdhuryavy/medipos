@@ -1,7 +1,7 @@
 // Administration > WhatsApp: switches (menu on/off, sending active/inactive), the Meta connection,
 // and which documents go to customers, suppliers and staff, and which are sent automatically.
 import { db, doc, getDoc, setDoc, serverTimestamp } from "./firebase.js";
-import { esc, toast, icon, audit, reloadKeepingPage, whatsapp } from "./core.js";
+import { esc, toast, icon, audit, reloadKeepingPage, whatsapp, onSubmit, onAction } from "./core.js";
 import { post } from "./api.js";
 import { WA_DOCUMENTS, docSettings } from "./whatsapp-docs.js";
 
@@ -74,8 +74,7 @@ export async function viewWhatsAppSetup(body) {
       </ol>
     </section>`;
 
-  body.querySelector("#wa-state").addEventListener("submit", async (e) => {
-    e.preventDefault();
+  onSubmit(body.querySelector("#wa-state"), async (e) => {
     const f = e.target;
     const enabled = f.enabled.checked, active = f.active.checked;
     try {
@@ -86,8 +85,7 @@ export async function viewWhatsAppSetup(body) {
     } catch (err) { toast(err.message, "error"); }
   });
 
-  body.querySelector("#wa-conn").addEventListener("submit", async (e) => {
-    e.preventDefault();
+  onSubmit(body.querySelector("#wa-conn"), async (e) => {
     const f = e.target;
     const patch = {
       phoneNumberId: f.phoneNumberId.value.trim(), businessAccountId: f.businessAccountId.value.trim(),
@@ -111,7 +109,7 @@ export async function viewWhatsAppSetup(body) {
     } catch (err) { toast(err.message, "error"); }
   });
 
-  body.querySelector("#wa-regen").addEventListener("click", async () => {
+  onAction(body.querySelector("#wa-regen"), async () => {
     const t = randomHex();
     try {
       await setDoc(doc(db, "settings", "whatsapp"), { verifyToken: t, updatedAt: serverTimestamp() }, { merge: true });
@@ -121,9 +119,7 @@ export async function viewWhatsAppSetup(body) {
     } catch (err) { toast(err.message, "error"); }
   });
 
-  body.querySelector("#wa-test").addEventListener("click", async (e) => {
-    const b = e.currentTarget;
-    b.disabled = true;
+  onAction(body.querySelector("#wa-test"), async () => {
     try {
       const r = await post("/api/till", { action: "test" }, { secure: true });
       const out = body.querySelector("#wa-check");
@@ -131,10 +127,9 @@ export async function viewWhatsAppSetup(body) {
         + `<ul class="wa-checks">${r.checks.map((c) => `<li class="${c.ok ? "ok" : "bad"}"><span>${c.ok ? "✓" : "✗"}</span><strong>${esc(c.label)}</strong>${c.detail ? `<small>${esc(c.detail)}</small>` : ""}</li>`).join("")}</ul>`;
       toast(r.ok ? "Connection check passed" : "Connection check found problems", r.ok ? "success" : "error");
     } catch (err) { toast(err.message, "error"); }
-    finally { b.disabled = false; }
   });
 
-  body.querySelector("#wa-docs-save").addEventListener("click", async () => {
+  onAction(body.querySelector("#wa-docs-save"), async () => {
     const documents = {};
     body.querySelectorAll("#wa-docs tbody tr").forEach((tr) => {
       const key = tr.dataset.doc;

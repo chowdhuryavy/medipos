@@ -994,6 +994,8 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--da
   box-shadow: 0 12px 26px -14px rgba(0, 0, 0, .7), 0 0 0 1px rgba(255, 255, 255, .6) inset; transform: none;
 }
 .nav-link.active .nav-ico { background: linear-gradient(135deg, #14b8a6, #0f766e); color: #fff; }
+/* The WhatsApp logo keeps its green, but turns white on the active teal tile so it stays visible. */
+.nav-link.active .nav-ico path[fill="#25D366"] { fill: #fff; }
 .nav-link.active::before {
   content: ""; position: absolute; left: -14px; top: 12px; bottom: 12px; width: 4px; border-radius: 0 4px 4px 0; background: #5eead4;
   box-shadow: 0 0 12px #5eead4;

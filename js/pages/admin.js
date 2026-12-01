@@ -45,7 +45,7 @@ const TABS = [
   ["branding", "Branding & email", "image"],
   ["reports", "Scheduled reports", "reports"],
   ["backup", "Daily backup", "download"],
-  ["reset", "Reset transactions", "shield"],
+  ["reset", "Reset data", "shield"],
   ["integrations", "Integrations", "send"],
   ["whatsapp", "WhatsApp", "send"],
   ["buttons", "Button style", "menu"],
@@ -2347,11 +2347,22 @@ async function viewEmailTest(body) {
 
 /* ───────── Reset transactions (test data) ───────── */
 
-// Postings deleted by the reset. Products, customers, suppliers, accounts, settings, staff and the activity log are kept.
-// Transaction collections added since the first release. Setup (templates, budgets, recurring entries, periods, settings) is kept.
-const RESET_TOP = ["sales", "returns", "saleReturns", "journal", "shifts", "openBills", "voidedBills", "prescriptions",
-  "customerReceipts", "supplierReturns", "purchaseOrders", "pendingEntries", "bankRecs", "voucherFiles", "approvals", "whatsappMessages", "whatsappChats"];
-const RESET_WITH_BILLS = ["purchases", "expenses"];
+// Each group is one tick on the Reset screen. Staff accounts (users) and API keys (settings/secrets) are never deleted.
+// "collections" are deleted whole; "bills" are parent collections whose bills sub-collection is deleted first;
+// "zero" fields are set to 0 on every document (kept when their collection is deleted anyway).
+const WIPE_GROUPS = [
+  { key: "sales", label: "Sales, returns, voids, cash shifts, open bills and prescriptions", collections: ["sales", "returns", "saleReturns", "voidedBills", "openBills", "shifts", "prescriptions"], counters: ["sale"], default: true },
+  { key: "journal", label: "Journal vouchers, customer receipts, bank reconciliations, pending entries, voucher files and approvals", collections: ["journal", "customerReceipts", "bankRecs", "pendingEntries", "voucherFiles", "approvals"], counters: ["jv"], default: true },
+  { key: "purchasing", label: "Purchases and expenses (with their bills), purchase orders and supplier returns", bills: ["purchases", "expenses"], collections: ["supplierReturns", "purchaseOrders"], counters: ["purchase", "po"], default: true },
+  { key: "stock", label: "Stock batches (product stock is set to zero)", collections: ["batches"], zero: [["products", "stock"]], default: true },
+  { key: "balances", label: "Customer and supplier balances (set to zero)", zero: [["customers", "balance"], ["suppliers", "balance"]], default: true },
+  { key: "whatsapp", label: "WhatsApp chats and messages", collections: ["whatsappMessages", "whatsappChats"], default: true },
+  { key: "log", label: "Activity log (cleared last; this reset is then the only entry)", collections: ["audit"], default: true },
+  { key: "products", label: "Products (deletes all products and their batches)", collections: ["batches", "products"], default: false },
+  { key: "customers", label: "Customers", collections: ["customers"], default: false },
+  { key: "suppliers", label: "Suppliers", collections: ["suppliers"], default: false },
+  { key: "setup", label: "Chart of accounts, budgets, entry templates, recurring entries, segments, periods, floats, discounts, doctors and notifications", collections: ["accounts", "budgets", "entryTemplates", "recurringEntries", "segments", "periods", "floats", "discounts", "doctors", "notifications"], default: false },
+];
 
 // Sets one numeric field to zero on every document in a collection where it is not already zero.
 async function zeroField(name, field, label, counts) {
@@ -2377,53 +2388,88 @@ async function deleteAllIn(segments, label, counts) {
   }
 }
 
+// Runs the ticked groups in order. Zeroing is skipped where the collection itself is being deleted.
+async function runWipe(keys, out) {
+  const has = (k) => keys.includes(k);
+  const counts = {};
+  const say = (text) => { out.textContent = text; };
+  for (const g of WIPE_GROUPS) {
+    if (!has(g.key) || g.key === "log") continue;
+    for (const parent of g.bills || []) {
+      say(`Deleting ${parent} and their bills…`);
+      const parents = await getDocs(collection(db, parent));
+      for (const p of parents.docs) await deleteAllIn([parent, p.id, "bills"], `${parent} bills`, counts);
+      await deleteAllIn([parent], parent, counts);
+    }
+    for (const name of g.collections || []) {
+      say(`Deleting ${name}…`);
+      await deleteAllIn([name], name, counts);
+    }
+    for (const [name, field] of g.zero || []) {
+      if (name === "products" && has("products")) continue;
+      if ((name === "customers" && has("customers")) || (name === "suppliers" && has("suppliers"))) continue;
+      say(`Setting ${name} ${field} to zero…`);
+      await zeroField(name, field, `${name} ${field}`, counts);
+    }
+  }
+  // Numbers restart from 1 for the ticked counters.
+  const counters = {};
+  for (const g of WIPE_GROUPS) if (has(g.key)) for (const c of g.counters || []) counters[c] = 0;
+  if (Object.keys(counters).length) {
+    say("Restarting the numbers…");
+    await setDoc(doc(db, "counters", "main"), counters, { merge: true });
+  }
+  if (has("log")) {
+    say("Clearing the activity log…");
+    await deleteAllIn(["audit"], "activity log", counts);
+  }
+  await audit("data.reset", { groups: keys, counts });
+  return counts;
+}
+
 async function viewReset(body) {
+  const checks = WIPE_GROUPS.map((g) => `
+      <label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0">
+        <input type="checkbox" name="wipe" value="${g.key}" ${g.default ? "checked" : ""} />
+        <span>${esc(g.label)}</span>
+      </label>`).join("");
   body.innerHTML = `
     <section class="card">
-      <header class="card-head"><h3>${icon("shield")}<span>Reset transactions</span></h3></header>
-      <p class="muted small">Deletes every posting: journal vouchers, sales, returns, voids, purchases and their bills, expenses and their bills, cash shifts, open bills, void records, prescriptions, batches and the activity log. Receipt, purchase and voucher numbers start again from the beginning.</p>
-      <p class="muted small"><b>Kept:</b> products, customers, suppliers, chart of accounts, settings, budgets, entry templates, recurring entries, periods and staff accounts. <b>Stock, customer balances and supplier balances are set to zero.</b></p>
+      <header class="card-head"><h3>${icon("shield")}<span>Reset data</span></h3></header>
+      <p class="muted small">Tick what to delete. Only the ticked items are removed; everything else stays.</p>
+      <p class="muted small"><b>Never deleted:</b> staff accounts and API keys / integration secrets.</p>
       <p class="muted small"><b>This cannot be undone.</b> Use it only for test data.</p>
       <form id="rs-reset" class="form-grid">
+        <fieldset class="span-2"><legend>What to delete</legend>${checks}</fieldset>
+        <div class="span-2"><button type="button" class="btn ghost" id="rs-none">Untick all</button>
+          <button type="button" class="btn ghost" id="rs-std">Standard test set</button></div>
         <label class="span-2">Type RESET to confirm<input name="confirm" autocomplete="off" placeholder="RESET" /></label>
-        <div class="form-actions span-2"><button class="btn danger" type="submit" id="rs-go" disabled>Delete all transactions</button></div>
+        <div class="form-actions span-2"><button class="btn danger" type="submit" id="rs-go" disabled>Delete selected data</button></div>
       </form>
       <div id="rs-result" class="muted small" aria-live="polite"></div>
     </section>`;
   const form = body.querySelector("#rs-reset");
   const input = form.querySelector('[name="confirm"]');
   const go = form.querySelector("#rs-go");
-  input.addEventListener("input", () => { go.disabled = input.value.trim() !== "RESET"; });
+  const boxes = () => [...form.querySelectorAll('[name="wipe"]')];
+  const picked = () => boxes().filter((b) => b.checked).map((b) => b.value);
+  const refresh = () => { go.disabled = input.value.trim() !== "RESET" || picked().length === 0; };
+  input.addEventListener("input", refresh);
+  form.addEventListener("change", refresh);
+  body.querySelector("#rs-none").addEventListener("click", () => { boxes().forEach((b) => { b.checked = false; }); refresh(); });
+  body.querySelector("#rs-std").addEventListener("click", () => {
+    boxes().forEach((b) => { b.checked = !!WIPE_GROUPS.find((g) => g.key === b.value)?.default; });
+    refresh();
+  });
   onSubmit(form, async () => {
+    const keys = picked();
+    if (!keys.length) throw new Error("Tick at least one item.");
     if (input.value.trim() !== "RESET") throw new Error("Type RESET to confirm.");
-    if (!(await confirmBox("Delete every transaction now? This cannot be undone.", { title: "Final check", confirmText: "Yes, delete", tone: "error" }))) return;
+    if (!(await confirmBox("Delete the ticked items now? This cannot be undone.", { title: "Final check", confirmText: "Yes, delete", tone: "error" }))) return;
     const out = body.querySelector("#rs-result");
-    const counts = {};
-    for (const name of RESET_TOP) {
-      out.textContent = `Deleting ${name}…`;
-      await deleteAllIn([name], name, counts);
-    }
-    for (const parent of RESET_WITH_BILLS) {
-      out.textContent = `Deleting ${parent} and their bills…`;
-      const parents = await getDocs(collection(db, parent));
-      for (const p of parents.docs) await deleteAllIn([parent, p.id, "bills"], `${parent} bills`, counts);
-      await deleteAllIn([parent], parent, counts);
-    }
-    // Stock and balances come from the transactions just deleted, so they go back to zero.
-    out.textContent = "Clearing batches, stock and balances…";
-    await deleteAllIn(["batches"], "batches", counts);
-    await zeroField("products", "stock", "product stock", counts);
-    await zeroField("customers", "balance", "customer balances", counts);
-    await zeroField("suppliers", "balance", "supplier balances", counts);
-    // Numbers start again: the next receipt, purchase and voucher are number 1.
-    out.textContent = "Restarting the numbers…";
-    await setDoc(doc(db, "counters", "main"), { sale: 0, purchase: 0, jv: 0, po: 0 }, { merge: true });
-    // Activity log last, so the log of this reset is the only entry left.
-    out.textContent = "Clearing the activity log…";
-    await deleteAllIn(["audit"], "activity log", counts);
-    await audit("transactions.reset", { counts });
+    const counts = await runWipe(keys, out);
     const lines = Object.entries(counts).map(([k, v]) => `${k}: ${v}`);
-    out.textContent = lines.length ? `Deleted ${lines.join(", ")}. Numbers restart from 1.` : "Nothing to delete. Numbers restart from 1.";
-    toast("Transactions deleted", "success");
+    out.textContent = lines.length ? `Deleted ${lines.join(", ")}.` : "Nothing to delete.";
+    toast("Data deleted", "success");
   });
 }
