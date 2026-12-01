@@ -2348,8 +2348,22 @@ async function viewEmailTest(body) {
 /* ───────── Reset transactions (test data) ───────── */
 
 // Postings deleted by the reset. Products, customers, suppliers, accounts, settings, staff and the activity log are kept.
-const RESET_TOP = ["sales", "returns", "saleReturns", "journal", "shifts", "openBills", "voidedBills", "prescriptions"];
+// Transaction collections added since the first release. Setup (templates, budgets, recurring entries, periods, settings) is kept.
+const RESET_TOP = ["sales", "returns", "saleReturns", "journal", "shifts", "openBills", "voidedBills", "prescriptions",
+  "customerReceipts", "supplierReturns", "purchaseOrders", "pendingEntries", "bankRecs", "voucherFiles", "approvals", "whatsappMessages", "whatsappChats"];
 const RESET_WITH_BILLS = ["purchases", "expenses"];
+
+// Sets one numeric field to zero on every document in a collection where it is not already zero.
+async function zeroField(name, field, label, counts) {
+  const snap = await getDocs(collection(db, name));
+  const todo = snap.docs.filter((d) => Number(d.data()[field]) !== 0);
+  for (let i = 0; i < todo.length; i += 400) {
+    const batch = writeBatch(db);
+    todo.slice(i, i + 400).forEach((d) => batch.update(d.ref, { [field]: 0 }));
+    await batch.commit();
+  }
+  if (todo.length) counts[label] = (counts[label] || 0) + todo.length;
+}
 
 // Deletes every document in a collection (or sub-collection), 400 at a time, and counts them.
 async function deleteAllIn(segments, label, counts) {
@@ -2367,8 +2381,8 @@ async function viewReset(body) {
   body.innerHTML = `
     <section class="card">
       <header class="card-head"><h3>${icon("shield")}<span>Reset transactions</span></h3></header>
-      <p class="muted small">Deletes every posting: journal vouchers, sales, returns, voids, purchases and their bills, expenses and their bills, cash shifts, open bills, void records and prescriptions. Receipt, purchase and voucher numbers start again from the beginning.</p>
-      <p class="muted small"><b>Kept:</b> products, batches, customers, suppliers, chart of accounts, settings, staff and the activity log. <b>Stock and customer balances are not changed.</b></p>
+      <p class="muted small">Deletes every posting: journal vouchers, sales, returns, voids, purchases and their bills, expenses and their bills, cash shifts, open bills, void records, prescriptions, batches and the activity log. Receipt, purchase and voucher numbers start again from the beginning.</p>
+      <p class="muted small"><b>Kept:</b> products, customers, suppliers, chart of accounts, settings, budgets, entry templates, recurring entries, periods and staff accounts. <b>Stock, customer balances and supplier balances are set to zero.</b></p>
       <p class="muted small"><b>This cannot be undone.</b> Use it only for test data.</p>
       <form id="rs-reset" class="form-grid">
         <label class="span-2">Type RESET to confirm<input name="confirm" autocomplete="off" placeholder="RESET" /></label>
@@ -2395,9 +2409,18 @@ async function viewReset(body) {
       for (const p of parents.docs) await deleteAllIn([parent, p.id, "bills"], `${parent} bills`, counts);
       await deleteAllIn([parent], parent, counts);
     }
+    // Stock and balances come from the transactions just deleted, so they go back to zero.
+    out.textContent = "Clearing batches, stock and balances…";
+    await deleteAllIn(["batches"], "batches", counts);
+    await zeroField("products", "stock", "product stock", counts);
+    await zeroField("customers", "balance", "customer balances", counts);
+    await zeroField("suppliers", "balance", "supplier balances", counts);
     // Numbers start again: the next receipt, purchase and voucher are number 1.
     out.textContent = "Restarting the numbers…";
-    await setDoc(doc(db, "counters", "main"), { sale: 0, purchase: 0, jv: 0 }, { merge: true });
+    await setDoc(doc(db, "counters", "main"), { sale: 0, purchase: 0, jv: 0, po: 0 }, { merge: true });
+    // Activity log last, so the log of this reset is the only entry left.
+    out.textContent = "Clearing the activity log…";
+    await deleteAllIn(["audit"], "activity log", counts);
     await audit("transactions.reset", { counts });
     const lines = Object.entries(counts).map(([k, v]) => `${k}: ${v}`);
     out.textContent = lines.length ? `Deleted ${lines.join(", ")}. Numbers restart from 1.` : "Nothing to delete. Numbers restart from 1.";

@@ -153,3 +153,7 @@ tr.row-reversal > td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
 .wa-btn:hover { background: #1ebe5b; color: #fff; }
 .wa-dot { display: inline-flex; margin-right: 4px; }
 .wa-dot .ico { width: 16px; height: 16px; }
+
+/* Disabled icon buttons look inactive and do not react to hover */
+.icon-btn:disabled { opacity: .35; cursor: not-allowed; }
+.icon-btn:disabled:hover { background: transparent; color: inherit; }

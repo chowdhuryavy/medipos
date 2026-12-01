@@ -120,6 +120,8 @@ service cloud.firestore {
       // Inventory staff may change anything. Purchasing may change stock and cost.
       // Sales may only change stock (never prices, names or costs).
       allow update: if can('inventory', 'edit')
+        || (can('admin-reset', 'delete')
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'updatedAt']))
         || (can('purchasing', 'edit')
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'costPrice', 'updatedAt']))
         || (can('pos', 'edit')
@@ -131,7 +133,7 @@ service cloud.firestore {
       allow update: if can('inventory', 'edit')
         || (can('pos', 'edit') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remaining']))
         || (can('purchasing', 'edit') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remaining']));
-      allow delete: if can('inventory', 'delete');
+      allow delete: if can('inventory', 'delete') || can('admin-reset', 'delete');
     }
 
     // ───── customers & suppliers ─────
@@ -139,13 +141,15 @@ service cloud.firestore {
       allow read: if isActive();
       allow create: if can('partners', 'add');
       allow update: if can('partners', 'edit')
-        || (can('pos', 'edit') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'updatedAt']));
+        || (can('pos', 'edit') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'updatedAt']))
+        || (can('admin-reset', 'delete') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'updatedAt']));
       allow delete: if can('partners', 'delete');
     }
     match /suppliers/{id} {
       allow read: if isActive();
       allow create: if can('purchasing', 'add') || can('partners', 'add');
-      allow update: if can('purchasing', 'edit') || can('partners', 'edit');
+      allow update: if can('purchasing', 'edit') || can('partners', 'edit')
+        || (can('admin-reset', 'delete') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'updatedAt']));
       allow delete: if can('partners', 'delete');
     }
 
@@ -182,7 +186,9 @@ service cloud.firestore {
     }
     // Discount approvals: written by the server only.
     match /approvals/{id} {
-      allow read, write: if false;
+      // Written by the server only. Reset transactions can read and clear old approvals.
+      allow read, delete: if can('admin-reset', 'delete');
+      allow create, update: if false;
     }
     match /purchases/{id} {
       match /bills/{bid} {
@@ -271,7 +277,7 @@ service cloud.firestore {
       allow read: if can('purchasing', 'view') || can('accounting', 'view') || isAdmin();
       allow create: if can('purchasing', 'add') || can('accounting', 'edit') || isAdmin();
       allow update: if can('purchasing', 'edit') || can('accounting', 'edit') || isAdmin();
-      allow delete: if false;
+      allow delete: if can('admin-reset', 'delete');
     }
 
     // Entry templates: a saved set of lines that posts as a normal voucher.
@@ -285,14 +291,16 @@ service cloud.firestore {
     match /customerReceipts/{id} {
       allow read: if can('partners', 'view') || can('accounting', 'view') || isAdmin();
       allow create: if can('partners', 'edit') || can('accounting', 'edit') || isAdmin();
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if can('admin-reset', 'delete');
     }
 
     // Supplier returns: stock sent back to a supplier. Written once; the journal and stock change in the same transaction.
     match /supplierReturns/{id} {
       allow read: if can('purchasing', 'view') || can('accounting', 'view') || isAdmin();
       allow create: if can('purchasing', 'add') || can('purchasing', 'edit') || can('accounting', 'edit') || isAdmin();
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if can('admin-reset', 'delete');
     }
 
     // WhatsApp: on/off and active switches, the connection and the document rules. Secrets are kept in settings/secrets.
@@ -304,18 +312,21 @@ service cloud.firestore {
     // WhatsApp chats and messages: written only by the server (it holds the access token). Staff with the WhatsApp page read them.
     match /whatsappChats/{id} {
       allow read: if can('whatsapp', 'view') || isAdmin();
-      allow create, update, delete: if false;
+      allow create, update: if false;
+      allow delete: if can('admin-reset', 'delete');
     }
     match /whatsappMessages/{id} {
       allow read: if can('whatsapp', 'view') || isAdmin();
-      allow create, update, delete: if false;
+      allow create, update: if false;
+      allow delete: if can('admin-reset', 'delete');
     }
 
     // Bank reconciliations: a saved summary of one statement against the books.
     match /bankRecs/{id} {
       allow read: if can('accounting', 'view') || can('reports', 'view') || isAdmin();
       allow create: if can('accounting', 'edit') || isAdmin();
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if can('admin-reset', 'delete');
     }
 
     // Recurring entry templates. Posting a due entry writes a normal journal voucher.
@@ -330,7 +341,7 @@ service cloud.firestore {
       allow read: if can('accounting', 'view') || (isActive() && resource.data.requestedByUid == request.auth.uid) || isAdmin();
       allow create: if isActive() && request.resource.data.requestedByUid == request.auth.uid;
       allow update: if can('accounting', 'edit') || isAdmin();
-      allow delete: if false;
+      allow delete: if can('admin-reset', 'delete');
     }
 
     // Files attached to a voucher (bill, invoice or receipt), one document per file.
@@ -459,10 +470,12 @@ service cloud.firestore {
     }
 
     match /audit/{id} {
-      allow read: if can('admin-audit', 'view');
+      allow read: if can('admin-audit', 'view') || can('admin-reset', 'delete');
       // Entries must name the signed-in person, so nobody can write a log entry as someone else.
       allow create: if isActive() && request.resource.data.byUid == request.auth.uid;
-      allow update, delete: if false;
+      allow update: if false;
+      // Reset transactions clears the log.
+      allow delete: if can('admin-reset', 'delete');
     }
 
     // Everything else is closed.
