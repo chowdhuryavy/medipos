@@ -253,6 +253,12 @@ service cloud.firestore {
       allow delete: if can('accounting', 'delete');
     }
 
+    // Segment codes for accounting: T0 is a department, T1 a sub-segment under one T0.
+    match /segments/{id} {
+      allow read: if can('accounting', 'view') || can('reports', 'view') || isAdmin();
+      allow create, update, delete: if can('accounting', 'edit') || isAdmin();
+    }
+
     // Accounting periods (one document per month, YYYY-MM). A month with no document is open.
     // Reads are open to active staff, because posting checks the period too. The administrator, or staff given the Close action on Accounting, sets the open range.
     match /periods/{key} {
@@ -277,6 +283,11 @@ service cloud.firestore {
     match /settings/general {
       allow read: if isActive();
       allow write: if can('admin-settings', 'edit') || can('admin-lists', 'edit');
+    }
+    // Which segment levels are mandatory on income and expense lines (set by the admin or Accounting).
+    match /settings/segments {
+      allow read: if isActive();
+      allow write: if can('accounting', 'edit') || isAdmin();
     }
     match /settings/roles {
       allow read: if isActive();

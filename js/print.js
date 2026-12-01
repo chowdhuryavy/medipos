@@ -193,6 +193,11 @@ export function previewReceipt(sale, mode) {
 }
 
 /** Before printing: uses the paper set by the administrator, or asks which paper to use. Then shows the preview. */
+// The receipt as it is shown on screen (for example inside a voucher), in the thermal layout.
+export function receiptBlock(sale, mode = "thermal") {
+  return `<div class="print-root ${printClass(mode)}">${receiptHtml(sale, mode)}</div>`;
+}
+
 export function choosePrint(sale, { ignoreDefault = false } = {}) {
   const def = settings.defaultReceiptPaper;
   if (!ignoreDefault && def && def !== "ask" && PAPER_LABEL[def]) return previewReceipt(sale, def);

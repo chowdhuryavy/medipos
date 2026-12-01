@@ -5,7 +5,7 @@ import { branding, shopNameFull } from "../branding.js";
 import { manageExpenseCategories, expenseCategories } from "../expense-categories.js";
 import { periodOf, closedDateCheck, assertPeriodsOpen, setOpenRange, openRange, openRangeText, isOpenMonth } from "../periods.js";
 import { onSubmit, onAction, downloadCSV, canAct, fieldError, kpiTone } from "../core.js";
-import { printHtml } from "../print.js";
+import { printHtml, printReceipt, receiptBlock } from "../print.js";
 import { SERVICE_TYPES, serviceProviders, floatKey } from "../services.js";
 import { db, collection, doc, getDoc, getDocs, query, where, orderBy, limit, addDoc, setDoc, updateDoc, deleteDoc, runTransaction, serverTimestamp } from "../firebase.js";
 import {
@@ -17,6 +17,7 @@ const TABS = [
   ["overview", "Overview"],
   ["journal", "Vouchers"],
   ["find", "Find voucher"],
+  ["segments", "Segments"],
   ["ledger", "General ledger"],
   ["trial", "Trial balance"],
   ["income", "Income statement"],
@@ -26,7 +27,7 @@ const TABS = [
   ["statements", "Statements"],
 ];
 
-const VIEWS = { overview: viewOverview, journal: viewJournal, find: viewFind, ledger: viewLedger, trial: viewTrialBalance, income: viewIncomeStatement, chart: viewChart, periods: viewPeriods, expenses: viewExpenses, statements: viewStatements };
+const VIEWS = { overview: viewOverview, journal: viewJournal, find: viewFind, segments: viewSegments, ledger: viewLedger, trial: viewTrialBalance, income: viewIncomeStatement, chart: viewChart, periods: viewPeriods, expenses: viewExpenses, statements: viewStatements };
 
 export async function render(el) {
   el.innerHTML = `
@@ -321,7 +322,7 @@ async function viewJournal(body) {
               </td>
             </tr>
             <tr class="detail hidden" data-detail="${esc(e.id)}"><td colspan="8">
-              <table class="mini">${(e.lines || []).map((l) => `<tr><td>${esc(l.account)} · ${esc(name(l.account))}</td><td class="r">${l.debit ? money(l.debit) : ""}</td><td class="r">${l.credit ? money(l.credit) : ""}</td></tr>`).join("")}</table>
+              <table class="mini">${(e.lines || []).map((l) => `<tr><td>${esc(l.account)} · ${esc(name(l.account))}${l.seg?.t0 ? ` <span class="muted small">[${esc(l.seg.t0)}${l.seg.t1 ? ` / ${esc(l.seg.t1)}` : ""}]</span>` : ""}</td><td class="r">${l.debit ? money(l.debit) : ""}</td><td class="r">${l.credit ? money(l.credit) : ""}</td></tr>`).join("")}</table>
             </td></tr>`).join("") || `<tr><td colspan="8" class="muted center">No vouchers match.</td></tr>`}
         </tbody>
       </table>`;
@@ -384,10 +385,25 @@ function openVoucher(v, name, reload) {
     shop: shopNameFull(settings), address: settings.shopAddress || "", phone: settings.shopPhone || "", logo: branding.logoUrl || "", tax: settings.taxNumber || "", by: session.name || "", accountName: name,
   });
   openModal(v.jvNo ? `Voucher ${v.jvNo}` : "Voucher", `<div class="jv-view">${html}</div>
+    ${v.ref ? `<div class="form-actions"><button class="btn ghost" id="jv-receipt" type="button">Show receipt ${esc(v.ref)}</button></div><div id="jv-receipt-box"></div>` : ""}
     <div class="form-actions"><button class="btn ghost" data-cancel>Close</button><button class="btn primary" id="jv-print">${icon("print")}<span>Print</span></button></div>`,
   (body, close) => {
     body.querySelector("[data-cancel]").addEventListener("click", close);
     body.querySelector("#jv-print").addEventListener("click", () => printHtml(`Journal voucher ${v.jvNo || ""}`, html));
+    // The receipt is rebuilt from the sale that carries this invoice number, so it always matches the sale.
+    body.querySelector("#jv-receipt")?.addEventListener("click", async () => {
+      const box = body.querySelector("#jv-receipt-box");
+      box.innerHTML = `<div class="skeleton"></div>`;
+      try {
+        const snap = await getDocs(query(collection(db, "sales"), where("invoiceNo", "==", v.ref), limit(1)));
+        if (snap.empty) { box.innerHTML = `<p class="muted small">No sale found for ${esc(v.ref)}.</p>`; return; }
+        const sale = { id: snap.docs[0].id, ...snap.docs[0].data() };
+        box.innerHTML = `${receiptBlock(sale)}<div class="form-actions"><button class="btn primary" id="rc-print" type="button">${icon("print")}<span>Print receipt</span></button></div>`;
+        body.querySelector("#rc-print").addEventListener("click", () => printReceipt(sale, "thermal"));
+      } catch (err) {
+        box.innerHTML = `<p class="muted small">The receipt could not be loaded: ${esc(err.message)}</p>`;
+      }
+    });
   });
 }
 
@@ -484,14 +500,23 @@ async function viewLedger(body) {
   load();
 }
 
-function openManualEntry(accounts, reload) {
+async function openManualEntry(accounts, reload) {
   const opts = accounts.filter(isPostable).map((a) => `<option value="${esc(a.code)}">${esc(a.code)} · ${esc(a.name)}</option>`).join("");
+  const { t0, t1, rules } = await loadSegments();
+  const plCodes = new Set(accounts.filter((a) => a.type === "revenue" || a.type === "expense").map((a) => a.code));
+  const segOpt = (s) => `<option value="${esc(s.code)}">${esc(s.code)} · ${esc(s.name)}</option>`;
+  const t0Opts = t0.map(segOpt).join("");
+  const t1For = (parent) => t1.filter((s) => s.parent === parent).map(segOpt).join("");
   const rowHtml = () => `
     <div class="jl-row">
       <select data-k="account" aria-label="Account"><option value="">Account…</option>${opts}</select>
       <input data-k="debit" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Debit" aria-label="Debit" />
       <input data-k="credit" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Credit" aria-label="Credit" />
       <button type="button" class="icon-btn sm hover-danger" data-rm aria-label="Remove line">${icon("x")}</button>
+      <div class="jl-seg">
+        <select data-k="t0" aria-label="Segment T0"><option value="">T0 segment${rules.t0Required ? " (required)" : ""}…</option>${t0Opts}</select>
+        <select data-k="t1" aria-label="Segment T1"><option value="">T1 segment${rules.t1Required ? " (required)" : ""}…</option></select>
+      </div>
     </div>`;
 
   openModal("Manual journal entry", `
@@ -524,6 +549,11 @@ function openManualEntry(accounts, reload) {
       badge.className = `badge ${ok ? "ok" : "danger"}`;
     };
     jl.addEventListener("input", recalc);
+    // Choosing a T0 fills the T1 choices with the sub-segments under it.
+    jl.addEventListener("change", (e) => {
+      if (!e.target.matches('[data-k="t0"]')) return;
+      e.target.closest(".jl-row").querySelector('[data-k="t1"]').innerHTML = `<option value="">T1 segment…</option>${t1For(e.target.value)}`;
+    });
 
     // Shows which period the date falls in, and whether it is open for posting.
     const dateIn = body.querySelector('#me [name="date"]');
@@ -558,12 +588,22 @@ function openManualEntry(accounts, reload) {
     onAction(body.querySelector("#me-save"), async () => {
       const f = new FormData(body.querySelector("#me"));
       if (!String(f.get("date") || "")) { toast("Choose a date for the entry.", "error"); return; }
-      const lines = [...jl.querySelectorAll(".jl-row")].map((r) => ({
-        account: r.querySelector('[data-k="account"]').value,
-        debit: Number(r.querySelector('[data-k="debit"]').value) || 0,
-        credit: Number(r.querySelector('[data-k="credit"]').value) || 0,
-      })).filter((l) => l.account);
+      const lines = [...jl.querySelectorAll(".jl-row")].map((r) => {
+        const t0v = r.querySelector('[data-k="t0"]').value;
+        const t1v = r.querySelector('[data-k="t1"]').value;
+        return {
+          account: r.querySelector('[data-k="account"]').value,
+          debit: Number(r.querySelector('[data-k="debit"]').value) || 0,
+          credit: Number(r.querySelector('[data-k="credit"]').value) || 0,
+          ...(t0v ? { seg: { t0: t0v, ...(t1v ? { t1: t1v } : {}) } } : {}),
+        };
+      }).filter((l) => l.account);
       try {
+        // Mandatory segments: every income and expense line must carry the T0 and T1 the admin or Accounting marked required.
+        for (const l of lines.filter((x) => plCodes.has(x.account) && (x.debit || x.credit))) {
+          if (rules.t0Required && !l.seg?.t0) throw new Error(`Choose a T0 segment on the line for ${l.account}.`);
+          if (rules.t1Required && !l.seg?.t1) throw new Error(`Choose a T1 segment on the line for ${l.account}.`);
+        }
         const journal = buildJournal({ date: String(f.get("date")), memo: String(f.get("memo")), ref: String(f.get("ref") || ""), lines });
         const jvNo = await postWithVoucher(() => runTransaction(db, async (tx) => {
           await assertPeriodsOpen([journal.date], (r) => tx.get(r));
@@ -579,6 +619,113 @@ function openManualEntry(accounts, reload) {
         toast(err.message, "error");
       }
     });
+  });
+}
+
+/* ───────── Segments ───────── */
+
+// T0 is a department; T1 is a sub-segment under one T0. The rules say which levels are mandatory on income and expense lines.
+async function loadSegments() {
+  const [snap, rulesSnap] = await Promise.all([
+    getDocs(collection(db, "segments")),
+    getDoc(doc(db, "settings", "segments")).catch(() => null),
+  ]);
+  const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => String(a.code).localeCompare(String(b.code), undefined, { numeric: true }));
+  const r = rulesSnap?.exists() ? rulesSnap.data() : {};
+  return {
+    list,
+    t0: list.filter((s) => s.level === 0),
+    t1: list.filter((s) => s.level === 1),
+    rules: { t0Required: !!r.t0Required, t1Required: !!r.t1Required },
+  };
+}
+
+async function viewSegments(body) {
+  const canEdit = canWrite("accounting") || session.role === "admin";
+  const { list, t0, rules } = await loadSegments();
+  const t0Opts = t0.map((s) => `<option value="${esc(s.code)}">${esc(s.code)} · ${esc(s.name)}</option>`).join("");
+  body.innerHTML = `
+    <section class="card">
+      <div class="toolbar wrap"><h3>Segments</h3></div>
+      <p class="muted small">T0 is a department. T1 is a sub-segment under one T0, for example T0 "Food" with T1 "Breakfast". Manual entries carry the segments on each income and expense line, and the income statement can be filtered by them.</p>
+      ${canEdit ? `
+      <form id="sg-form" class="form-grid">
+        <label>Level<select name="level"><option value="0">T0 · Department</option><option value="1">T1 · Sub-segment</option></select></label>
+        <label>Code<input name="code" required placeholder="e.g. T0-01" autocomplete="off" /></label>
+        <label class="span-2">Name<input name="name" required autocomplete="off" /></label>
+        <label class="span-2" id="sg-parent-wrap" hidden>Under T0<select name="parent">${t0Opts}</select></label>
+        <div class="form-actions span-2"><button class="btn primary" type="submit">${icon("plus")}<span>Add segment</span></button></div>
+      </form>` : ""}
+      <h4>Mandatory on income and expense lines</h4>
+      <form id="sg-rules" class="form-grid">
+        <label class="inline"><input type="checkbox" name="t0Required" ${rules.t0Required ? "checked" : ""} ${canEdit ? "" : "disabled"} /> T0 required</label>
+        <label class="inline"><input type="checkbox" name="t1Required" ${rules.t1Required ? "checked" : ""} ${canEdit ? "" : "disabled"} /> T1 required</label>
+        ${canEdit ? `<div class="form-actions span-2"><button class="btn ghost" type="submit">Save rules</button></div>` : ""}
+      </form>
+      <div class="table-wrap">
+        <table class="stack-mobile">
+          <thead><tr><th>Code</th><th>Name</th><th>Level</th><th>Under</th><th></th></tr></thead>
+          <tbody>
+            ${list.map((s) => `
+              <tr>
+                <td data-label="Code"><strong>${esc(s.code)}</strong></td>
+                <td data-label="Name">${esc(s.name)}</td>
+                <td data-label="Level">${s.level === 0 ? "T0 · Department" : "T1 · Sub-segment"}</td>
+                <td data-label="Under">${esc(s.parent || "—")}</td>
+                <td class="actions">${canEdit ? `<button class="btn ghost sm danger-text" data-del="${esc(s.id)}" type="button">Delete</button>` : ""}</td>
+              </tr>`).join("") || `<tr><td colspan="5" class="muted center">No segments yet.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    </section>`;
+  if (!canEdit) return;
+
+  const form = body.querySelector("#sg-form");
+  form.level.addEventListener("change", () => { form.parent.closest("label").hidden = form.level.value === "0"; });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(form));
+    const code = String(f.code || "").trim().toUpperCase();
+    const level = Number(f.level);
+    try {
+      if (!code) throw new Error("Enter a code.");
+      if (list.some((s) => s.code === code)) throw new Error(`Code ${code} already exists.`);
+      if (level === 1 && !f.parent) throw new Error("Choose the T0 this sub-segment belongs to.");
+      await setDoc(doc(db, "segments", code), { code, name: String(f.name || "").trim(), level, parent: level === 1 ? String(f.parent) : "" });
+      await audit("segment.add", { code, level });
+      toast(`Segment ${code} added`, "success");
+      viewSegments(body);
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  });
+  body.querySelector("#sg-rules").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    try {
+      await setDoc(doc(db, "settings", "segments"), { t0Required: f.has("t0Required"), t1Required: f.has("t1Required") }, { merge: true });
+      await audit("segment.rules", { t0Required: f.has("t0Required"), t1Required: f.has("t1Required") });
+      toast("Segment rules saved", "success");
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  });
+  body.querySelector(".table-wrap").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-del]");
+    if (!b) return;
+    const seg = list.find((s) => s.id === b.dataset.del);
+    if (seg?.level === 0 && list.some((s) => s.parent === seg.code)) {
+      return toast(`Delete the T1 segments under ${seg.code} first.`, "error");
+    }
+    if (!(await confirmBox(`Delete segment ${seg?.code}? Existing vouchers keep the code they were posted with.`, { title: "Delete segment", confirmText: "Delete", tone: "error" }))) return;
+    try {
+      await deleteDoc(doc(db, "segments", b.dataset.del));
+      await audit("segment.delete", { code: seg?.code });
+      viewSegments(body);
+    } catch (err) {
+      toast(err.message, "error");
+    }
   });
 }
 
@@ -1009,10 +1156,11 @@ async function viewStatements(body) {
   run();
 }
 
-function accumulate(entries, accounts, from) {
+function accumulate(entries, accounts, from, lineOk = () => true) {
   const map = new Map(accounts.map((a) => [a.code, { code: a.code, name: a.name, type: a.type, debit: 0, credit: 0, pDebit: 0, pCredit: 0 }]));
   for (const e of entries) {
     for (const l of e.lines || []) {
+      if (!lineOk(l)) continue;
       if (!map.has(l.account)) map.set(l.account, { code: l.account, name: l.account, type: "unknown", debit: 0, credit: 0, pDebit: 0, pCredit: 0 });
       const m = map.get(l.account);
       m.debit += l.debit || 0;
@@ -1088,12 +1236,12 @@ function trialBalance(accts, to) {
 }
 
 // Shared loader for the two reports: every journal line up to the end date, with activity since the start date.
-async function reportData(from, to) {
+async function reportData(from, to, lineOk) {
   const [jSnap, accounts] = await Promise.all([
     getDocs(query(collection(db, "journal"), where("date", "<=", to))),
     loadAccounts(),
   ]);
-  return accumulate(jSnap.docs.map((d) => d.data()), accounts, from);
+  return accumulate(jSnap.docs.map((d) => d.data()), accounts, from, lineOk);
 }
 
 async function viewTrialBalance(body) {
@@ -1140,6 +1288,10 @@ async function viewTrialBalance(body) {
 }
 
 async function viewIncomeStatement(body) {
+  const { t0, t1 } = await loadSegments();
+  // A T0 option takes every line under that department; a T1 option takes only that sub-segment.
+  const segOpts = t0.map((d) => `<option value="t0:${esc(d.code)}">T0 · ${esc(d.code)} ${esc(d.name)}</option>`
+    + t1.filter((s) => s.parent === d.code).map((s) => `<option value="t1:${esc(d.code)}:${esc(s.code)}">&nbsp;&nbsp;T1 · ${esc(s.code)} ${esc(s.name)}</option>`).join("")).join("");
   body.innerHTML = `
     <section class="card">
       <div class="toolbar wrap">
@@ -1147,6 +1299,7 @@ async function viewIncomeStatement(body) {
         <div class="grow"></div>
         <label class="inline">From<input type="date" id="is-from" value="${monthStartISO()}" /></label>
         <label class="inline">To<input type="date" id="is-to" value="${todayISO()}" /></label>
+        <label class="inline">Segment<select id="is-seg"><option value="">All segments</option>${segOpts}</select></label>
         <button class="btn primary" id="is-run">${icon("reports")}<span>Show</span></button>
         <button class="btn ghost" id="is-print">${icon("print")}<span>Print</span></button>
       </div>
@@ -1157,10 +1310,16 @@ async function viewIncomeStatement(body) {
     const from = body.querySelector("#is-from").value || "0000-01-01";
     const to = body.querySelector("#is-to").value || todayISO();
     out.innerHTML = `<div class="skeleton"></div>`;
-    const accts = await reportData(from, to);
-    out.innerHTML = incomeStatement(accts, from, to);
+    const segSel = body.querySelector("#is-seg").value;
+    const [kind, a, b] = segSel.split(":");
+    // Only lines carrying the chosen segment count; with no segment chosen, every line counts.
+    const lineOk = (l) => !segSel || (kind === "t0" ? l.seg?.t0 === a : (l.seg?.t0 === a && l.seg?.t1 === b));
+    const accts = await reportData(from, to, lineOk);
+    const segNote = segSel ? `<p class="muted small">Segment: ${esc(body.querySelector("#is-seg").selectedOptions[0].textContent.trim())}</p>` : "";
+    out.innerHTML = segNote + incomeStatement(accts, from, to);
   };
   body.querySelector("#is-run").addEventListener("click", run);
+  body.querySelector("#is-seg").addEventListener("change", run);
   body.querySelector("#is-print").addEventListener("click", () => { if (out.innerHTML.trim()) printHtml("Income statement", out.innerHTML); });
   run();
 }

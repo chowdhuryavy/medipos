@@ -574,7 +574,8 @@ export function buildJournal({ date = todayISO(), memo, ref = "", lines }) {
     if (d < 0 || c < 0) throw new Error(`Journal amounts cannot be negative (account ${l.account}).`);
     if (d > 0 && c > 0) throw new Error(`Account ${l.account} has a debit and a credit on one line. Use two lines.`);
     if (d === 0 && c === 0) continue;
-    norm.push({ account: String(l.account), debit: d, credit: c });
+    // A segment (T0 department, optional T1 sub-segment) is kept on the line when one is chosen.
+    norm.push({ account: String(l.account), debit: d, credit: c, ...(l.seg ? { seg: l.seg } : {}) });
   }
   if (!norm.length) throw new Error("Journal has no amounts");
   const debit = round2(norm.reduce((s, l) => s + l.debit, 0));
