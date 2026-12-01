@@ -43,8 +43,72 @@ html[data-theme="light"] { --ac-glint: #d97706; }
 }
 
 /* The open tab name shown in the header, smaller than the page name. */
-.topbar-tab { font-size: .85em; font-weight: 500; opacity: .75; }
+.topbar-tab { display: block; font-size: .8em; font-weight: 500; line-height: 1.2; opacity: .7; }
 
 /* Segment choices under each manual journal line: on its own row, under the amounts. */
 .jl-row .jl-seg { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .jl-row .jl-seg select { grid-column: auto; grid-row: auto; font-size: 13px; }
+
+/* Accounting registers: a coloured edge marks reversed vouchers and reversal vouchers. */
+tr.row-reversed > td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
+tr.row-reversal > td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+.journal-kpis { margin: 12px 0; }
+.spark { display: block; width: 100%; height: 84px; margin: 6px 0 12px; }
+
+/* ── Accounting tabs in js/accounting/ ── */
+.chart { display: block; width: 100%; height: auto; margin: 8px 0 4px; }
+.chart-grid { stroke: var(--border); stroke-width: 1; }
+.chart-axis { fill: var(--muted); font-size: 11px; }
+.chart-legend { display: flex; gap: 14px; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.chart-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.bar-row { margin: 10px 0; }
+.bar-label { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.bar-track { height: 8px; border-radius: 99px; background: var(--border); overflow: hidden; margin-top: 6px; }
+.bar-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--brand), var(--brand-2, var(--brand))); }
+.bg-input { width: 120px; text-align: right; }
+.pc-summary { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; margin-bottom: 12px; border: 1px solid var(--border); }
+.pc-summary.ok { background: rgba(21, 128, 61, .10); }
+.pc-summary.warn { background: rgba(245, 158, 11, .12); }
+.pc-summary small { display: block; color: var(--muted); }
+.pc-list { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
+.pc-item { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.pc-item small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.pc-hint { color: var(--warn) !important; }
+.pc-dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 6px; flex: none; background: var(--ok); }
+.pc-item.warn .pc-dot { background: var(--warn); }
+.pc-item.info .pc-dot { background: var(--muted); }
+.search-box { display: flex; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: 14px; padding: 0 14px; margin-bottom: 8px; }
+.search-box input { flex: 1; border: 0; background: transparent; min-height: 46px; font: inherit; color: inherit; outline: none; }
+.sr-list { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 6px; }
+.sr-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; }
+
+/* ── Accounting tabs: tree, receipts, purchase order lines ── */
+.tree-group { border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px; margin-bottom: 10px; }
+.tree-group summary { cursor: pointer; padding: 6px 0; }
+.tree-list { list-style: none; padding: 0 0 4px 6px; margin: 6px 0 0; }
+.tree-list li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--border); }
+.tree-code { font-variant-numeric: tabular-nums; color: var(--muted); margin-right: 6px; }
+.receipt-preview { white-space: pre-wrap; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; padding: 14px; border-radius: 12px; border: 1px dashed var(--border); background: var(--surface); max-width: 360px; }
+.po-line { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+.po-line input { min-width: 0; }
+@media (max-width: 640px) { .po-line { grid-template-columns: 1fr 1fr; } .po-line input:first-child { grid-column: 1 / -1; } }
+
+/* ── Accounting tabs: owner summary, timeline ── */
+.owner-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
+@media (min-width: 900px) { .owner-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.owner-card { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 14px; border: 1px solid var(--border); }
+.owner-card small { color: var(--muted); font-size: 12px; }
+.owner-card strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.owner-card span { color: var(--muted); font-size: 12px; }
+.owner-card.warn { border-color: var(--warn); }
+.owner-card.danger { border-color: var(--danger); }
+.timeline { list-style: none; padding: 0; margin: 12px 0; position: relative; }
+.timeline li { display: flex; gap: 12px; padding: 0 0 14px 0; position: relative; }
+.timeline li::before { content: ""; position: absolute; left: 5px; top: 14px; bottom: 0; width: 2px; background: var(--border); }
+.timeline li:last-child::before { display: none; }
+.tl-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--brand); flex: none; margin-top: 4px; }
+.timeline small { display: block; color: var(--muted); }
+.et-line, .sr-line { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+.sr-line { grid-template-columns: 2fr 2fr 1fr auto; }
+.et-line select, .et-line input, .sr-line select, .sr-line input { min-width: 0; }
+@media (max-width: 640px) { .et-line, .sr-line { grid-template-columns: 1fr 1fr; } }

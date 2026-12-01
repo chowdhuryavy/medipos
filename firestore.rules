@@ -129,7 +129,8 @@ service cloud.firestore {
       allow read: if isActive();
       allow create: if can('inventory', 'add') || can('purchasing', 'add');
       allow update: if can('inventory', 'edit')
-        || (can('pos', 'edit') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remaining']));
+        || (can('pos', 'edit') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remaining']))
+        || (can('purchasing', 'edit') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remaining']));
       allow delete: if can('inventory', 'delete');
     }
 
@@ -259,6 +260,77 @@ service cloud.firestore {
       allow create, update, delete: if can('accounting', 'edit') || isAdmin();
     }
 
+    // Monthly budget per income or expense account, one document per month and account (YYYY-MM_CODE).
+    match /budgets/{id} {
+      allow read: if can('accounting', 'view') || can('reports', 'view') || isAdmin();
+      allow create, update, delete: if can('accounting', 'edit') || isAdmin();
+    }
+
+    // Purchase orders: a request to a supplier. Receiving goods (stock and the journal) stays in Purchasing.
+    match /purchaseOrders/{id} {
+      allow read: if can('purchasing', 'view') || can('accounting', 'view') || isAdmin();
+      allow create: if can('purchasing', 'add') || can('accounting', 'edit') || isAdmin();
+      allow update: if can('purchasing', 'edit') || can('accounting', 'edit') || isAdmin();
+      allow delete: if false;
+    }
+
+    // Entry templates: a saved set of lines that posts as a normal voucher.
+    match /entryTemplates/{id} {
+      allow read: if can('accounting', 'view') || isAdmin();
+      allow create, update: if can('accounting', 'edit') || isAdmin();
+      allow delete: if can('accounting', 'delete') || isAdmin();
+    }
+
+    // Customer receipts, kept with the customer so the customer ledger can match them to sales. Written once.
+    match /customerReceipts/{id} {
+      allow read: if can('partners', 'view') || can('accounting', 'view') || isAdmin();
+      allow create: if can('partners', 'edit') || can('accounting', 'edit') || isAdmin();
+      allow update, delete: if false;
+    }
+
+    // Supplier returns: stock sent back to a supplier. Written once; the journal and stock change in the same transaction.
+    match /supplierReturns/{id} {
+      allow read: if can('purchasing', 'view') || can('accounting', 'view') || isAdmin();
+      allow create: if can('purchasing', 'add') || can('purchasing', 'edit') || can('accounting', 'edit') || isAdmin();
+      allow update, delete: if false;
+    }
+
+    // Bank reconciliations: a saved summary of one statement against the books.
+    match /bankRecs/{id} {
+      allow read: if can('accounting', 'view') || can('reports', 'view') || isAdmin();
+      allow create: if can('accounting', 'edit') || isAdmin();
+      allow update, delete: if false;
+    }
+
+    // Recurring entry templates. Posting a due entry writes a normal journal voucher.
+    match /recurringEntries/{id} {
+      allow read: if can('accounting', 'view') || isAdmin();
+      allow create, update: if can('accounting', 'edit') || isAdmin();
+      allow delete: if can('accounting', 'delete') || isAdmin();
+    }
+
+    // Manual entries waiting for approval. The requester can see and create their own; an approver can post or reject.
+    match /pendingEntries/{id} {
+      allow read: if can('accounting', 'view') || (isActive() && resource.data.requestedByUid == request.auth.uid) || isAdmin();
+      allow create: if isActive() && request.resource.data.requestedByUid == request.auth.uid;
+      allow update: if can('accounting', 'edit') || isAdmin();
+      allow delete: if false;
+    }
+
+    // Files attached to a voucher (bill, invoice or receipt), one document per file.
+    match /voucherFiles/{id} {
+      allow read: if can('accounting', 'view') || isAdmin();
+      allow create: if can('accounting', 'edit') || isAdmin();
+      allow delete: if can('accounting', 'delete') || isAdmin();
+      allow update: if false;
+    }
+
+    // Approval threshold for manual entries (one document).
+    match /settings/accountingApprovals {
+      allow read: if isActive();
+      allow write: if can('accounting', 'edit') || isAdmin();
+    }
+
     // Accounting periods (one document per month, YYYY-MM). A month with no document is open.
     // Reads are open to active staff, because posting checks the period too. The administrator, or staff given the Close action on Accounting, sets the open range.
     match /periods/{key} {
@@ -277,7 +349,8 @@ service cloud.firestore {
       allow update: if can('admin-reset', 'delete') || (canWrite('pos') || canWrite('purchasing') || canWrite('accounting') || canWrite('partners') || canWrite('inventory'))
         && request.resource.data.get('sale', 0) >= resource.data.get('sale', 0)
         && request.resource.data.get('purchase', 0) >= resource.data.get('purchase', 0)
-        && request.resource.data.get('jv', 0) >= resource.data.get('jv', 0);
+        && request.resource.data.get('jv', 0) >= resource.data.get('jv', 0)
+        && request.resource.data.get('po', 0) >= resource.data.get('po', 0);
       allow delete: if false;
     }
     match /settings/general {

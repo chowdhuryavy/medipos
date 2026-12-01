@@ -5,7 +5,7 @@ import { branding, shopNameFull } from "../branding.js";
 import { manageExpenseCategories, expenseCategories } from "../expense-categories.js";
 import { periodOf, closedDateCheck, assertPeriodsOpen, setOpenRange, openRange, openRangeText, isOpenMonth } from "../periods.js";
 import { onSubmit, onAction, downloadCSV, canAct, fieldError, kpiTone } from "../core.js";
-import { printHtml, printReceipt, receiptBlock } from "../print.js";
+import { printHtml, printReceipt, receiptBlock, previewReceipt } from "../print.js";
 import { SERVICE_TYPES, serviceProviders, floatKey } from "../services.js";
 import { db, collection, doc, getDoc, getDocs, query, where, orderBy, limit, addDoc, setDoc, updateDoc, deleteDoc, runTransaction, serverTimestamp } from "../firebase.js";
 import {
@@ -13,21 +13,81 @@ import {
   buildJournal, audit, ACCOUNTS, ensureChartOfAccounts, settings, paymentMethod,
 } from "../core.js";
 
+// Each tab that was added later lives in its own file under js/accounting/.
+import { viewInsights } from "../accounting/insights.js";
+import { viewPeriodClose } from "../accounting/period-close.js";
+import { viewAuditTrail } from "../accounting/audit-trail.js";
+import { viewBudget } from "../accounting/budget.js";
+import { viewSegmentMatrix } from "../accounting/segment-matrix.js";
+import { viewSearch } from "../accounting/search.js";
+import { viewBankRec } from "../accounting/bank-rec.js";
+import { viewRecurring } from "../accounting/recurring.js";
+import { viewApprovals, approvalThreshold, needsApproval, sendForApproval } from "../accounting/approvals.js";
+import { viewAgeing } from "../accounting/ageing.js";
+import { viewTaxSummary } from "../accounting/tax-summary.js";
+import { viewAttachments } from "../accounting/attachments.js";
+import { viewAccountTree } from "../accounting/account-tree.js";
+import { viewExport } from "../accounting/report-export.js";
+import { viewReceiptShare } from "../accounting/receipt-share.js";
+import { viewPurchaseOrders } from "../accounting/purchase-orders.js";
+import { viewVoucherHistory } from "../accounting/voucher-history.js";
+import { viewEntryTemplates } from "../accounting/entry-templates.js";
+import { viewVarianceLog } from "../accounting/variance-log.js";
+import { viewExpiryBatches } from "../accounting/expiry-batches.js";
+import { viewCustomerLedger } from "../accounting/customer-ledger.js";
+import { viewSupplierReturns } from "../accounting/supplier-returns.js";
+import { viewOwnerSummary } from "../accounting/owner-summary.js";
+import { viewVoucherCounter } from "../accounting/voucher-counter.js";
+import { installShortcuts } from "../accounting/shortcuts.js";
+import { setDrill, takeDrill } from "../accounting/shared.js";
+
 const TABS = [
   ["overview", "Overview"],
+  ["insights", "Insights"],
   ["journal", "Vouchers"],
   ["find", "Find voucher"],
+  ["search", "Search"],
   ["segments", "Segments"],
   ["ledger", "General ledger"],
   ["trial", "Trial balance"],
   ["income", "Income statement"],
+  ["matrix", "Segment matrix"],
+  ["budget", "Budget"],
   ["chart", "Chart of accounts"],
   ["periods", "Periods"],
+  ["close", "Close checklist"],
+  ["audit", "Audit trail"],
   ["expenses", "Expenses"],
   ["statements", "Statements"],
+  ["bank", "Bank reconciliation"],
+  ["recurring", "Recurring entries"],
+  ["approvals", "Approvals"],
+  ["ageing", "Ageing"],
+  ["tax", "Tax summary"],
+  ["attachments", "Attachments"],
+  ["tree", "Account tree"],
+  ["export", "Export pack"],
+  ["receipt", "Send receipt"],
+  ["orders", "Purchase orders"],
+  ["history", "Voucher history"],
+  ["templates", "Entry templates"],
+  ["variance", "Cash variance"],
+  ["expiry", "Batch expiry"],
+  ["customers", "Customer ledger"],
+  ["returns", "Supplier returns"],
+  ["owner", "Owner summary"],
+  ["counter", "Voucher counter"],
 ];
 
-const VIEWS = { overview: viewOverview, journal: viewJournal, find: viewFind, segments: viewSegments, ledger: viewLedger, trial: viewTrialBalance, income: viewIncomeStatement, chart: viewChart, periods: viewPeriods, expenses: viewExpenses, statements: viewStatements };
+const VIEWS = {
+  overview: viewOverview, insights: viewInsights, journal: viewJournal, find: viewFind, search: viewSearch, segments: viewSegments,
+  ledger: viewLedger, trial: viewTrialBalance, income: viewIncomeStatement, matrix: viewSegmentMatrix, budget: viewBudget,
+  chart: viewChart, periods: viewPeriods, close: viewPeriodClose, audit: viewAuditTrail, expenses: viewExpenses, statements: viewStatements,
+  bank: viewBankRec, recurring: viewRecurring, approvals: viewApprovals, ageing: viewAgeing, tax: viewTaxSummary,
+  attachments: viewAttachments, tree: viewAccountTree, export: viewExport, receipt: viewReceiptShare, orders: viewPurchaseOrders,
+  history: viewVoucherHistory, templates: viewEntryTemplates, variance: viewVarianceLog, expiry: viewExpiryBatches,
+  customers: viewCustomerLedger, returns: viewSupplierReturns, owner: viewOwnerSummary, counter: viewVoucherCounter,
+};
 
 export async function render(el) {
   el.innerHTML = `
@@ -51,6 +111,15 @@ export async function render(el) {
   el.querySelector(".tabs").addEventListener("click", (e) => {
     const b = e.target.closest(".tab");
     if (b) go(b.dataset.tab);
+  });
+  // A row in a report (trial balance, income statement) opens the ledger on that account.
+  el.onclick = (e) => {
+    const row = e.target.closest("[data-drill]");
+    if (row && el.contains(row)) { setDrill(row.dataset.drill); go("ledger"); }
+  };
+  installShortcuts(el, go, TABS.map(([k]) => k), {
+    // "n" opens a new manual entry: switch to Vouchers, then press its Manual entry button.
+    onQuickEntry: async () => { await go("journal"); el.querySelector("#j-new")?.click(); },
   });
   openRange()
     .then((range) => { const p = el.querySelector("#acc-period"); if (p) p.textContent = `Open for posting: ${openRangeText(range)}`; })
@@ -246,6 +315,25 @@ function openFloatTopUp(accounts, reload) {
 
 /* ───────── Journal ───────── */
 
+// Voucher kinds used by the type chips. A reversal is its own kind, whatever it reverses.
+const VOUCHER_KINDS = [["all", "All"], ["sale", "Sales"], ["purchase", "Purchases"], ["payment", "Payments"], ["receipt", "Receipts"], ["expense", "Expenses"], ["manual", "Manual"], ["reversal", "Reversals"]];
+const voucherKind = (e) => (e.reverses ? "reversal" : e.type || "manual");
+
+// Date range presets for the Vouchers tab, as [from, to] in ISO dates. An empty from means no lower limit.
+function rangeFor(key) {
+  const t = todayISO();
+  const [y, m] = t.split("-").map(Number);
+  const pad = (n) => String(n).padStart(2, "0");
+  if (key === "month") return [`${y}-${pad(m)}-01`, t];
+  if (key === "year") return [`${y}-01-01`, t];
+  if (key === "last") {
+    const py = m === 1 ? y - 1 : y;
+    const pm = m === 1 ? 12 : m - 1;
+    return [`${py}-${pad(pm)}-01`, `${py}-${pad(pm)}-${pad(new Date(py, pm, 0).getDate())}`];
+  }
+  return ["", t];
+}
+
 async function viewJournal(body) {
   const accounts = await loadAccounts();
   const name = (code) => accounts.find((a) => a.code === code)?.name || code;
@@ -254,6 +342,7 @@ async function viewJournal(body) {
   const isClosed = await closedDateCheck();
   let byId = new Map();
   let shown = [];
+  let kindFilter = "all";
   body.innerHTML = `
     <section class="card">
       <div class="toolbar wrap">
@@ -273,6 +362,14 @@ async function viewJournal(body) {
         <button class="btn ghost sm" id="j-clear">Reset</button>
         <button class="btn ghost sm" id="j-csv">${icon("download")}<span>CSV</span></button>
       </div>
+      <div class="chips" id="j-range" role="group" aria-label="Date range">
+        <button class="chip sub" data-range="month" type="button">This month</button>
+        <button class="chip sub" data-range="last" type="button">Last month</button>
+        <button class="chip sub" data-range="year" type="button">This year</button>
+        <button class="chip sub" data-range="all" type="button">All time</button>
+      </div>
+      <div class="chips" id="j-type" role="group" aria-label="Voucher type"></div>
+      <div class="kpi-grid journal-kpis" id="j-kpi"></div>
       <p class="muted small" id="j-info">Tap a voucher to see its lines. Use View to print it.</p>
       <div class="table-wrap" id="j-table"></div>
     </section>`;
@@ -281,6 +378,28 @@ async function viewJournal(body) {
     if (e.status === "reversed") return `<span class="badge danger">Reversed by ${esc(e.reversedBy)}</span>`;
     if (e.reverses) return `<span class="badge warn">Reversal of ${esc(e.reverses)}</span>`;
     return `<span class="badge ok">Posted</span>`;
+  };
+
+  // Type chips show how many vouchers of each kind match the search, so the register can be narrowed at a glance.
+  const renderKinds = (counts) => {
+    body.querySelector("#j-type").innerHTML = VOUCHER_KINDS
+      .filter(([k]) => k === "all" || counts[k])
+      .map(([k, l]) => `<button class="chip sub ${k === kindFilter ? "active" : ""}" data-kind="${k}" type="button">${l} <span class="muted">${counts[k] || 0}</span></button>`).join("");
+  };
+
+  // The books check: total debits against total credits of the vouchers shown. A difference is flagged in red.
+  const renderSummary = (list) => {
+    const lineSum = (key) => list.reduce((s, e) => s + (e.lines || []).reduce((a, l) => a + (Number(l[key]) || 0), 0), 0);
+    const dr = lineSum("debit");
+    const cr = lineSum("credit");
+    const diff = round2(dr - cr);
+    const reversed = list.filter((e) => e.status === "reversed").length;
+    body.querySelector("#j-kpi").innerHTML = `
+      <div class="kpi"><div><small>Vouchers shown</small><strong>${list.length}</strong></div></div>
+      <div class="kpi"><div><small>Total debit</small><strong>${money(dr)}</strong></div></div>
+      <div class="kpi"><div><small>Total credit</small><strong>${money(cr)}</strong></div></div>
+      <div class="kpi"><div><small>Reversed</small><strong>${reversed}</strong></div></div>
+      <div class="kpi"><div><small>Books check</small><strong class="${diff ? "danger-text" : ""}">${diff ? `Out by ${money(Math.abs(diff))}` : "Balanced"}</strong></div></div>`;
   };
 
   const load = async () => {
@@ -296,18 +415,23 @@ async function viewJournal(body) {
     byId = new Map(all.map((e) => [e.id, e]));
     const unnumbered = all.filter((e) => !e.jvNo).length;
     if (canEdit) body.querySelector("#j-number")?.classList.toggle("hidden", !unnumbered);
-    shown = all
+    const base = all
       .filter((e) => !status || (status === "reversal" ? !!e.reverses : e.status === status))
       .filter((e) => !q || [e.jvNo, e.memo, e.ref, e.by, ...(e.lines || []).map((l) => `${l.account} ${name(l.account)} ${l.debit || ""} ${l.credit || ""}`)]
         .some((v) => String(v || "").toLowerCase().includes(q)))
       .sort((a, b) => String(b.jvNo || "").localeCompare(String(a.jvNo || "")) || String(b.date).localeCompare(String(a.date)));
+    const counts = Object.fromEntries(VOUCHER_KINDS.map(([k]) => [k, 0]));
+    base.forEach((e) => { counts.all++; counts[voucherKind(e)] = (counts[voucherKind(e)] || 0) + 1; });
+    shown = base.filter((e) => kindFilter === "all" || voucherKind(e) === kindFilter);
+    renderKinds(counts);
+    renderSummary(shown);
     body.querySelector("#j-info").textContent = `${shown.length} voucher${shown.length === 1 ? "" : "s"}${from ? ` from ${from}` : ""} to ${to}.${unnumbered ? ` ${unnumbered} entr${unnumbered === 1 ? "y has" : "ies have"} no JV number yet.` : ""}`;
     body.querySelector("#j-table").innerHTML = `
       <table class="stack-mobile">
         <thead><tr><th>JV no.</th><th>Date</th><th>Narration</th><th>Ref</th><th class="r">Debit</th><th class="r">Credit</th><th>Status</th><th></th></tr></thead>
         <tbody>
           ${shown.slice(0, 300).map((e) => `
-            <tr class="expandable" data-jid="${esc(e.id)}">
+            <tr class="expandable ${e.status === "reversed" ? "row-reversed" : e.reverses ? "row-reversal" : ""}" data-jid="${esc(e.id)}">
               <td data-label="JV no."><strong>${esc(e.jvNo || "—")}</strong></td>
               <td data-label="Date">${esc(e.date)}</td><td data-label="Narration">${esc(e.memo)}</td><td data-label="Ref">${esc(e.ref || "")}</td>
               <td data-label="Debit" class="r">${money(e.debit)}</td><td data-label="Credit" class="r">${money(e.credit)}</td>
@@ -315,10 +439,11 @@ async function viewJournal(body) {
               <td class="actions">
                 <button class="icon-btn sm" data-view="${esc(e.id)}" aria-label="View ${esc(e.jvNo || "entry")}">${icon("search")}</button>
                 ${e.jvNo ? `<button class="btn ghost sm" data-tab="${esc(e.jvNo)}" type="button">Open</button>` : ""}
+                ${e.ref && e.type === "sale" ? `<button class="btn ghost sm" data-receipt="${esc(e.ref)}" type="button">Receipt</button>` : ""}
                 ${canEdit && e.jvNo && !e.reverses && e.status !== "reversed" && !isClosed(e.date)
                   ? `<button class="btn ghost sm" data-reverse="${esc(e.id)}">Reverse</button>`
                   : isClosed(e.date) ? `<span class="badge">Period closed</span>` : ""}
-                ${canAct("accounting", "delete") ? `<button class="btn ghost sm danger-text" data-delete-jv="${esc(e.id)}">Delete</button>` : ""}
+                ${canAct("accounting", "delete") && !isClosed(e.date) ? `<button class="btn ghost sm danger-text" data-delete-jv="${esc(e.id)}">Delete</button>` : ""}
               </td>
             </tr>
             <tr class="detail hidden" data-detail="${esc(e.id)}"><td colspan="8">
@@ -331,6 +456,8 @@ async function viewJournal(body) {
   body.querySelector("#j-table").addEventListener("click", (e) => {
     const tab = e.target.closest("[data-tab]");
     if (tab) return showVoucher(tab.dataset.tab);
+    const rc = e.target.closest("[data-receipt]");
+    if (rc) return showReceiptFor(rc.dataset.receipt);
     const view = e.target.closest("[data-view]");
     if (view) return openVoucher(byId.get(view.dataset.view), name, () => load());
     const rev = e.target.closest("[data-reverse]");
@@ -344,9 +471,28 @@ async function viewJournal(body) {
   body.querySelector("#j-apply").addEventListener("click", load);
   body.querySelector("#j-status").addEventListener("change", load);
   body.querySelector("#j-q").addEventListener("keydown", (e) => { if (e.key === "Enter") load(); });
+  body.querySelector("#j-type").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-kind]");
+    if (!b) return;
+    kindFilter = b.dataset.kind;
+    load();
+  });
+  const clearRangeChips = () => body.querySelectorAll("#j-range .chip").forEach((c) => c.classList.remove("active"));
+  body.querySelector("#j-range").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-range]");
+    if (!b) return;
+    const [from, to] = rangeFor(b.dataset.range);
+    body.querySelector("#j-from").value = from;
+    body.querySelector("#j-to").value = to;
+    body.querySelectorAll("#j-range .chip").forEach((c) => c.classList.toggle("active", c === b));
+    load();
+  });
+  body.querySelector("#j-from").addEventListener("change", clearRangeChips);
+  body.querySelector("#j-to").addEventListener("change", clearRangeChips);
   body.querySelector("#j-clear").addEventListener("click", () => {
     body.querySelector("#j-from").value = ""; body.querySelector("#j-to").value = today;
-    body.querySelector("#j-q").value = ""; body.querySelector("#j-status").value = ""; load();
+    body.querySelector("#j-q").value = ""; body.querySelector("#j-status").value = "";
+    kindFilter = "all"; clearRangeChips(); load();
   });
   body.querySelector("#j-csv").addEventListener("click", () => {
     const rows = [["JV no.", "Date", "Narration", "Ref", "Status", "Account", "Account name", "Debit", "Credit"]];
@@ -377,6 +523,17 @@ async function deleteVoucher(v, reload) {
   await audit("journal.delete", { jvNo: v.jvNo || "", amount: v.debit || v.credit || 0, memo: v.memo || "" });
   toast("Voucher deleted", "info");
   reload();
+}
+
+// Opens the thermal receipt of the sale that carries this invoice number (from a voucher's reference).
+async function showReceiptFor(invoiceNo) {
+  try {
+    const snap = await getDocs(query(collection(db, "sales"), where("invoiceNo", "==", invoiceNo), limit(1)));
+    if (snap.empty) return toast(`No sale found for ${invoiceNo}.`, "error");
+    previewReceipt({ id: snap.docs[0].id, ...snap.docs[0].data() }, "thermal");
+  } catch (err) {
+    toast(err.message, "error");
+  }
 }
 
 function openVoucher(v, name, reload) {
@@ -427,6 +584,18 @@ function openReverse(v, reload) {
   });
 }
 
+// A small line of the running balance, so the direction of an account is visible at a glance.
+function balanceTrend(values, opening) {
+  if (values.length < 2) return "";
+  const pts = [opening, ...values];
+  const min = Math.min(...pts);
+  const span = Math.max(...pts) - min || 1;
+  const w = 600, h = 80;
+  const xy = pts.map((v, i) => `${((i / (pts.length - 1)) * w).toFixed(1)},${(h - 4 - ((v - min) / span) * (h - 8)).toFixed(1)}`);
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Running balance trend">
+    <polyline points="${xy.join(" ")}" fill="none" style="stroke:var(--brand)" stroke-width="2" vector-effect="non-scaling-stroke" /></svg>`;
+}
+
 async function viewLedger(body) {
   const accounts = await loadAccounts();
   const today = todayISO();
@@ -441,6 +610,8 @@ async function viewLedger(body) {
         <button class="btn ghost sm" id="g-apply">${icon("search")}<span>Show</span></button>
         <button class="btn ghost sm" id="g-csv">${icon("download")}<span>CSV</span></button>
       </div>
+      <div class="kpi-grid journal-kpis" id="g-kpi"></div>
+      <div id="g-trend"></div>
       <div class="table-wrap" id="g-out"></div>
     </section>`;
   const name = (code) => accounts.find((a) => a.code === code)?.name || code;
@@ -484,6 +655,14 @@ async function viewLedger(body) {
         <tfoot><tr><th colspan="3">Period total · ${esc(code)} ${esc(name(code))}</th><th class="r">${money(dr)}</th><th class="r">${money(cr)}</th><th class="r">${bal(run)}</th></tr></tfoot>
       </table>`;
     body.querySelector("#g-out").dataset.acc = code;
+    body.querySelector("#g-kpi").innerHTML = `
+      <div class="kpi"><div><small>Opening balance</small><strong>${bal(opening)}</strong></div></div>
+      <div class="kpi"><div><small>Debits</small><strong>${money(dr)}</strong></div></div>
+      <div class="kpi"><div><small>Credits</small><strong>${money(cr)}</strong></div></div>
+      <div class="kpi"><div><small>Closing balance</small><strong>${bal(run)}</strong></div></div>
+      <div class="kpi"><div><small>Lines in period</small><strong>${table.length}</strong></div></div>`;
+    body.querySelector("#g-trend").innerHTML = table.length > 1
+      ? `<p class="muted small">Running balance trend</p>${balanceTrend(table.map((r) => r.running), opening)}` : "";
   };
 
   body.querySelector("#g-apply").addEventListener("click", load);
@@ -497,13 +676,16 @@ async function viewLedger(body) {
     table.forEach((r) => rows.push([r.date, r.jvNo, r.memo, r.debit, r.credit, r.running]));
     downloadCSV(`ledger-${code}-${todayISO()}.csv`, rows);
   });
+  // Opened from a report row: start on that account.
+  const drilled = takeDrill();
+  if (drilled) body.querySelector("#g-acc").value = drilled;
   load();
 }
 
 async function openManualEntry(accounts, reload) {
   const opts = accounts.filter(isPostable).map((a) => `<option value="${esc(a.code)}">${esc(a.code)} · ${esc(a.name)}</option>`).join("");
-  const { t0, t1, rules } = await loadSegments();
-  const plCodes = new Set(accounts.filter((a) => a.type === "revenue" || a.type === "expense").map((a) => a.code));
+  const { t0, t1 } = await loadSegments();
+  const accountOf = new Map(accounts.map((a) => [a.code, a]));
   const segOpt = (s) => `<option value="${esc(s.code)}">${esc(s.code)} · ${esc(s.name)}</option>`;
   const t0Opts = t0.map(segOpt).join("");
   const t1For = (parent) => t1.filter((s) => s.parent === parent).map(segOpt).join("");
@@ -514,8 +696,8 @@ async function openManualEntry(accounts, reload) {
       <input data-k="credit" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Credit" aria-label="Credit" />
       <button type="button" class="icon-btn sm hover-danger" data-rm aria-label="Remove line">${icon("x")}</button>
       <div class="jl-seg">
-        <select data-k="t0" aria-label="Segment T0"><option value="">T0 segment${rules.t0Required ? " (required)" : ""}…</option>${t0Opts}</select>
-        <select data-k="t1" aria-label="Segment T1"><option value="">T1 segment${rules.t1Required ? " (required)" : ""}…</option></select>
+        <select data-k="t0" aria-label="Segment T0"><option value="">T0 segment…</option>${t0Opts}</select>
+        <select data-k="t1" aria-label="Segment T1"><option value="">T1 segment…</option></select>
       </div>
     </div>`;
 
@@ -599,12 +781,21 @@ async function openManualEntry(accounts, reload) {
         };
       }).filter((l) => l.account);
       try {
-        // Mandatory segments: every income and expense line must carry the T0 and T1 the admin or Accounting marked required.
-        for (const l of lines.filter((x) => plCodes.has(x.account) && (x.debit || x.credit))) {
-          if (rules.t0Required && !l.seg?.t0) throw new Error(`Choose a T0 segment on the line for ${l.account}.`);
-          if (rules.t1Required && !l.seg?.t1) throw new Error(`Choose a T1 segment on the line for ${l.account}.`);
+        // Mandatory segments are set per account in the Chart of accounts: a line to a marked account needs that segment.
+        for (const l of lines.filter((x) => x.debit || x.credit)) {
+          const acc = accountOf.get(l.account);
+          if (acc?.segT0Required && !l.seg?.t0) throw new Error(`Choose a T0 segment on the line for ${l.account} · ${acc.name}.`);
+          if (acc?.segT1Required && !l.seg?.t1) throw new Error(`Choose a T1 segment on the line for ${l.account} · ${acc.name}.`);
         }
         const journal = buildJournal({ date: String(f.get("date")), memo: String(f.get("memo")), ref: String(f.get("ref") || ""), lines });
+        // Above the approval threshold, staff without Accounting edit rights send the entry to an approver instead of posting it.
+        if (needsApproval(journal.debit, await approvalThreshold())) {
+          await sendForApproval({ date: journal.date, memo: journal.memo, ref: journal.ref || "", lines, amount: journal.debit });
+          toast("Sent for approval. An approver will post it.", "info");
+          close();
+          reload();
+          return;
+        }
         const jvNo = await postWithVoucher(() => runTransaction(db, async (tx) => {
           await assertPeriodsOpen([journal.date], (r) => tx.get(r));
           const jvNo = await reserveJv(tx);
@@ -643,7 +834,7 @@ async function loadSegments() {
 
 async function viewSegments(body) {
   const canEdit = canWrite("accounting") || session.role === "admin";
-  const { list, t0, rules } = await loadSegments();
+  const { list, t0 } = await loadSegments();
   const t0Opts = t0.map((s) => `<option value="${esc(s.code)}">${esc(s.code)} · ${esc(s.name)}</option>`).join("");
   body.innerHTML = `
     <section class="card">
@@ -657,12 +848,6 @@ async function viewSegments(body) {
         <label class="span-2" id="sg-parent-wrap" hidden>Under T0<select name="parent">${t0Opts}</select></label>
         <div class="form-actions span-2"><button class="btn primary" type="submit">${icon("plus")}<span>Add segment</span></button></div>
       </form>` : ""}
-      <h4>Mandatory on income and expense lines</h4>
-      <form id="sg-rules" class="form-grid">
-        <label class="inline"><input type="checkbox" name="t0Required" ${rules.t0Required ? "checked" : ""} ${canEdit ? "" : "disabled"} /> T0 required</label>
-        <label class="inline"><input type="checkbox" name="t1Required" ${rules.t1Required ? "checked" : ""} ${canEdit ? "" : "disabled"} /> T1 required</label>
-        ${canEdit ? `<div class="form-actions span-2"><button class="btn ghost" type="submit">Save rules</button></div>` : ""}
-      </form>
       <div class="table-wrap">
         <table class="stack-mobile">
           <thead><tr><th>Code</th><th>Name</th><th>Level</th><th>Under</th><th></th></tr></thead>
@@ -696,17 +881,6 @@ async function viewSegments(body) {
       await audit("segment.add", { code, level });
       toast(`Segment ${code} added`, "success");
       viewSegments(body);
-    } catch (err) {
-      toast(err.message, "error");
-    }
-  });
-  body.querySelector("#sg-rules").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const f = new FormData(e.target);
-    try {
-      await setDoc(doc(db, "settings", "segments"), { t0Required: f.has("t0Required"), t1Required: f.has("t1Required") }, { merge: true });
-      await audit("segment.rules", { t0Required: f.has("t0Required"), t1Required: f.has("t1Required") });
-      toast("Segment rules saved", "success");
     } catch (err) {
       toast(err.message, "error");
     }
@@ -756,6 +930,7 @@ async function viewFind(body) {
         <label>Status<select name="status"><option value="">Any status</option><option value="posted">Posted</option><option value="reversed">Reversed</option></select></label>
         <div class="form-actions span-2">
           <button class="btn ghost" type="reset" id="f-reset">Reset</button>
+          <button class="btn ghost" type="button" id="f-csv">${icon("download")}<span>CSV</span></button>
           <button class="btn primary" type="submit">${icon("search")}<span>Search</span></button>
         </div>
       </form>
@@ -764,6 +939,7 @@ async function viewFind(body) {
     </section>`;
 
   let byId = new Map();
+  let lastFound = [];
   const run = async () => {
     const f = Object.fromEntries(new FormData(body.querySelector("#f-form")));
     const to = f.to || todayISO();
@@ -794,7 +970,10 @@ async function viewFind(body) {
       .filter((e) => !f.status || e.status === f.status)
       .sort((a, b) => (Number(String(b.jvNo || "").replace(/\D/g, "")) - Number(String(a.jvNo || "").replace(/\D/g, ""))) || String(b.date).localeCompare(String(a.date)));
 
-    body.querySelector("#f-info").textContent = `${found.length} voucher${found.length === 1 ? "" : "s"} found${found.length >= 500 ? " (only the first 500 are searched; add a From date to narrow it)" : ""}.`;
+    lastFound = found;
+    const total = found.reduce((s, e) => s + (Number(e.debit) || 0), 0);
+    const reversed = found.filter((e) => e.status === "reversed").length;
+    body.querySelector("#f-info").textContent = `${found.length} voucher${found.length === 1 ? "" : "s"} found · total ${money(total)}${reversed ? ` · ${reversed} reversed` : ""}${found.length >= 500 ? " (only the first 500 are searched; add a From date to narrow it)" : ""}.`;
     body.querySelector("#f-table").innerHTML = `
       <table class="stack-mobile">
         <thead><tr><th>JV no.</th><th>Date</th><th>Narration</th><th>Ref</th><th class="r">Amount</th><th>Status</th><th></th></tr></thead>
@@ -805,17 +984,27 @@ async function viewFind(body) {
               <td data-label="Date">${esc(e.date)}</td><td data-label="Narration">${esc(e.memo)}</td><td data-label="Ref">${esc(e.ref || "")}</td>
               <td data-label="Amount" class="r">${money(e.debit)}</td>
               <td data-label="Status">${e.status === "reversed" ? `<span class="badge danger">Reversed</span>` : `<span class="badge ok">Posted</span>`}</td>
-              <td class="actions"><button class="btn ghost sm" data-open="${esc(e.id)}" type="button">Open</button></td>
+              <td class="actions">
+                <button class="btn ghost sm" data-open="${esc(e.id)}" type="button">Open</button>
+                ${e.ref && e.type === "sale" ? `<button class="btn ghost sm" data-receipt="${esc(e.ref)}" type="button">Receipt</button>` : ""}
+              </td>
             </tr>`).join("") || `<tr><td colspan="7" class="muted center">No vouchers match.</td></tr>`}
         </tbody>
       </table>`;
   };
 
+  body.querySelector("#f-csv").addEventListener("click", () => {
+    const rows = [["JV no.", "Date", "Narration", "Ref", "Type", "Status", "Amount"]];
+    lastFound.forEach((e) => rows.push([e.jvNo || "", e.date, e.memo, e.ref || "", voucherKind(e), e.status || "posted", e.debit || 0]));
+    downloadCSV(`find-vouchers-${todayISO()}.csv`, rows);
+  });
   body.querySelector("#f-form").addEventListener("submit", (e) => { e.preventDefault(); run(); });
   body.querySelector("#f-reset").addEventListener("click", () => setTimeout(run, 0));
   body.querySelector("#f-table").addEventListener("click", (e) => {
     const b = e.target.closest("[data-open]");
-    if (b) openVoucher(byId.get(b.dataset.open), name, run);
+    if (b) return openVoucher(byId.get(b.dataset.open), name, run);
+    const rc = e.target.closest("[data-receipt]");
+    if (rc) showReceiptFor(rc.dataset.receipt);
   });
   run();
 }
@@ -905,7 +1094,7 @@ async function drawPeriods(body) {
 
 /* ───────── Chart of accounts ───────── */
 
-async function viewChart(body) {
+async function viewChart(body, go) {
   const [accounts, journalSnap] = await Promise.all([loadAccounts(), getDocs(collection(db, "journal"))]);
   // Entries per account. An account with entries keeps its place in the books, so it cannot be deleted.
   const entries = new Map();
@@ -925,6 +1114,7 @@ async function viewChart(body) {
       <div class="toolbar">
         <h3>Chart of accounts</h3>
         <div class="grow"></div>
+        <button class="btn ghost" id="ch-seg" type="button">${icon("reports")}<span>Segment codes</span></button>
         <button class="btn ghost" id="ch-seed">${icon("sync")}<span>Load defaults</span></button>
         <button class="btn primary" id="ch-new">${icon("plus")}<span>New account</span></button>
       </div>
@@ -935,7 +1125,7 @@ async function viewChart(body) {
           ${accounts.map((a) => `<tr class="row-in">
             <td data-label="Code">${esc(a.code)}${isSystem(a.code) ? ` <span class="badge">System</span>` : ""}</td>
             <td data-label="Name">${esc(a.name)}${statusLabel(a) ? ` <span class="badge">${esc(statusLabel(a))}</span>` : ""}</td>
-            <td data-label="Type"><span class="badge">${esc(a.type)}</span></td>
+            <td data-label="Type"><span class="badge">${esc(a.type)}</span>${a.segT0Required ? ` <span class="badge warn">T0 required</span>` : ""}${a.segT1Required ? ` <span class="badge warn">T1 required</span>` : ""}</td>
             <td data-label="Entries" class="r">${entries.get(a.code) || 0}</td>
             <td class="actions">
               <button class="icon-btn sm" data-acc-edit="${esc(a.code)}" aria-label="Edit account ${esc(a.code)}">${icon("edit")}</button>
@@ -949,11 +1139,13 @@ async function viewChart(body) {
   onAction(body.querySelector("#ch-seed"), async () => {
     await ensureChartOfAccounts();
     toast("Default accounts loaded", "success");
-    viewChart(body);
+    viewChart(body, go);
   });
-  body.querySelector("#ch-new").addEventListener("click", () => openAccountForm(null, () => viewChart(body), isSystem));
+  body.querySelector("#ch-new").addEventListener("click", () => openAccountForm(null, () => viewChart(body, go), isSystem));
+  // Segment codes have their own tab, with the list and the form for creating them.
+  body.querySelector("#ch-seg")?.addEventListener("click", () => go?.("segments"));
   body.querySelectorAll("[data-acc-edit]").forEach((b) => b.addEventListener("click", () =>
-    openAccountForm(byCode.get(b.dataset.accEdit), () => viewChart(body), isSystem)));
+    openAccountForm(byCode.get(b.dataset.accEdit), () => viewChart(body, go), isSystem)));
   body.querySelectorAll("[data-acc-del]").forEach((b) => b.addEventListener("click", async () => {
     const a = byCode.get(b.dataset.accDel);
     const why = deleteBlock(a);
@@ -962,7 +1154,7 @@ async function viewChart(body) {
     await deleteDoc(doc(db, "accounts", a.code));
     await audit("account.delete", { code: a.code, name: a.name });
     toast("Account deleted", "success");
-    viewChart(body);
+    viewChart(body, go);
   }));
 }
 
@@ -986,6 +1178,11 @@ function openAccountForm(account, reload, isSystem = () => false) {
         </select>
       </label>
       <label class="span-2">Name<input name="name" required maxlength="80" value="${esc(a.name)}" /></label>
+      <fieldset class="span-2 seg-req">
+        <legend>Segment required when posting to this account</legend>
+        <label class="inline"><input type="checkbox" name="segT0Required" ${a.segT0Required ? "checked" : ""} /> T0 (department)</label>
+        <label class="inline"><input type="checkbox" name="segT1Required" ${a.segT1Required ? "checked" : ""} /> T1 (sub-segment)</label>
+      </fieldset>
       <div class="form-actions span-2"><button type="button" class="btn ghost" data-cancel>Cancel</button><button class="btn primary" type="submit">${editing ? "Save changes" : "Create"}</button></div>
     </form>`, (body, close) => {
     body.querySelector("[data-cancel]").addEventListener("click", close);
@@ -994,8 +1191,9 @@ function openAccountForm(account, reload, isSystem = () => false) {
       const f = new FormData(e.target);
       const name = String(f.get("name")).trim();
       if (!name) throw new Error("Give the account a name.");
+      const segFlags = { segT0Required: f.has("segT0Required"), segT1Required: f.has("segT1Required") };
       if (editing) {
-        const patch = { name, status: locked ? "active" : String(f.get("status") || "active") };
+        const patch = { name, status: locked ? "active" : String(f.get("status") || "active"), ...segFlags };
         if (!locked) patch.type = String(f.get("type"));
         await updateDoc(doc(db, "accounts", a.code), patch);
         await audit("account.update", { code: a.code, ...patch });
@@ -1005,7 +1203,7 @@ function openAccountForm(account, reload, isSystem = () => false) {
         if (!/^\d{4,6}$/.test(code)) throw new Error("The code must be 4 to 6 digits.");
         const ref = doc(db, "accounts", code);
         if ((await getDoc(ref)).exists()) throw new Error("That code already exists.");
-        await setDoc(ref, { code, name, type: String(f.get("type")), status: String(f.get("status") || "active") });
+        await setDoc(ref, { code, name, type: String(f.get("type")), status: String(f.get("status") || "active"), ...segFlags });
         await audit("account.create", { code });
         toast("Account created", "success");
       }
@@ -1177,7 +1375,7 @@ const statementTable = (head, rows, foot) => `
     ${head ? `<thead>${head}</thead>` : ""}
     <tbody>${rows}${foot || ""}</tbody>
   </table></div>`;
-const amountRow = (a, amt) => `<tr><td data-label="Code" class="muted">${esc(a.code)}</td><td data-label="Account">${esc(a.name)}</td><td data-label="Amount" class="r">${money(amt)}</td></tr>`;
+const amountRow = (a, amt) => `<tr class="drill" data-drill="${esc(a.code)}"><td data-label="Code" class="muted">${esc(a.code)}</td><td data-label="Account">${esc(a.name)}</td><td data-label="Amount" class="r">${money(amt)}</td></tr>`;
 const totalRow = (label, amt, cls = "") => `<tr class="total ${cls}"><td colspan="2">${esc(label)}</td><td class="r">${money(amt)}</td></tr>`;
 
 function section(title, list, amtFn) {
@@ -1224,7 +1422,7 @@ function trialBalance(accts, to) {
     const d = net > 0 ? net : 0;
     const c = net < 0 ? -net : 0;
     dTot += d; cTot += c;
-    return `<tr><td data-label="Code" class="muted">${esc(a.code)}</td><td data-label="Account">${esc(a.name)}</td>
+    return `<tr class="drill" data-drill="${esc(a.code)}"><td data-label="Code" class="muted">${esc(a.code)}</td><td data-label="Account">${esc(a.name)}</td>
       <td data-label="Debit" class="r">${d ? money(d) : ""}</td><td data-label="Credit" class="r">${c ? money(c) : ""}</td></tr>`;
   }).join("");
   return `

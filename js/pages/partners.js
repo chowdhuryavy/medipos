@@ -2,7 +2,7 @@ import { openPaySupplier } from "../payables.js";
 import { reserveJv, writeVoucher, postWithVoucher } from "../journal.js";
 import { onSubmit, onAction, onDelegated, fieldError } from "../core.js";
 import { db, collection, doc, getDocs, addDoc, updateDoc, deleteDoc, runTransaction, serverTimestamp } from "../firebase.js";
-import { settings, money, esc, icon, toast, openModal, confirmBox, round2, buildJournal, audit, ACCOUNTS, can, canAct, session } from "../core.js";
+import { settings, money, esc, icon, toast, openModal, confirmBox, round2, buildJournal, audit, ACCOUNTS, can, canAct, session, todayISO } from "../core.js";
 
 export async function render(el) {
   const showSuppliers = can("purchasing");
@@ -180,6 +180,8 @@ async function settle({ type, id, name, amount, cashAccount }) {
         ? [{ account: cashAccount, debit: amount }, { account: ACCOUNTS.AR, credit: amount }]
         : [{ account: ACCOUNTS.AP, debit: amount }, { account: cashAccount, credit: amount }],
     }), jvNo, isCustomer ? "receipt" : "payment");
+    // Customer receipts are also kept with the customer, so the customer ledger can match them to sales.
+    if (isCustomer) tx.set(doc(collection(db, "customerReceipts")), { customerId: id, customerName: name, amount, cashAccount, jvNo, date: todayISO(), by: session.name || "", byUid: session.uid || "", at: serverTimestamp() });
     return jvNo;
   });
   await audit(isCustomer ? "customer.receipt" : "supplier.payment", { id, amount });

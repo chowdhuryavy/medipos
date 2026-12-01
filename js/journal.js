@@ -167,7 +167,7 @@ export function voucherHtml(v, { shop, address = "", phone = "", tax = "", logo 
   return `
   <div class="jv" style="--jv:${esc(color)}">
     <div class="jv-band"></div>
-    <header class="jv-head">
+    <div class="jv-head">
       <div>
         ${logo ? `<img class="jv-logo" src="${esc(logo)}" alt="" />` : ""}
         <h1>${esc(shop || "Pharmacy")}</h1>
@@ -177,7 +177,7 @@ export function voucherHtml(v, { shop, address = "", phone = "", tax = "", logo 
         <div class="jv-kind">Journal voucher</div>
         <div class="jv-no">${esc(v.jvNo || "—")}</div>
       </div>
-    </header>
+    </div>
     <dl class="jv-strip">
       <div><dt>Date</dt><dd>${esc(v.date || "—")}</dd></div>
       <div><dt>Period</dt><dd>${esc(String(v.date || "").slice(0, 7) || "—")}</dd></div>
@@ -199,7 +199,7 @@ export function voucherHtml(v, { shop, address = "", phone = "", tax = "", logo 
       <div><b>Checked by</b><span></span></div>
       <div><b>Approved by</b><span></span></div>
     </div>
-    <footer class="jv-foot">${esc(shop || shopLabel())} · Printed ${esc(printedAt)}</footer>
+    <div class="jv-foot">${esc(shop || shopLabel())} · Printed ${esc(printedAt)}</div>
   </div>
   <style>
     .jv{font-family:Arial,Helvetica,sans-serif;color:#1f2937;font-size:12px;background:#fff;color-scheme:light;padding:20px;border-radius:12px}
