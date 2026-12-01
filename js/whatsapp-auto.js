@@ -24,7 +24,7 @@ export async function autoSendReceipt(sale) {
       // Template values, in order: shop name, invoice number, total.
       params: [settings.shopName || "", sale.invoiceNo || "", total.toFixed(2)],
     };
-    await post("/api/whatsapp", { action: "send", to: phone, docKey: "receipt", data, recipient: "customers", kind: "auto", name: cust?.name || "" }, { secure: true });
+    await post("/api/till", { action: "send", to: phone, docKey: "receipt", data, recipient: "customers", kind: "auto", name: cust?.name || "" }, { secure: true });
   } catch (err) {
     console.warn("WhatsApp receipt not sent:", err.message);
   }

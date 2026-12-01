@@ -67,7 +67,7 @@ export async function handshake(origin) {
   if (origin && cfg.verifyToken) {
     const challenge = Math.random().toString(36).slice(2, 12);
     try {
-      const res = await fetch(`${origin}/api/whatsapp?hook=1&hub.mode=subscribe&hub.verify_token=${encodeURIComponent(cfg.verifyToken)}&hub.challenge=${challenge}`, { signal: AbortSignal.timeout?.(20000) });
+      const res = await fetch(`${origin}/api/till?whatsapp=hook&hub.mode=subscribe&hub.verify_token=${encodeURIComponent(cfg.verifyToken)}&hub.challenge=${challenge}`, { signal: AbortSignal.timeout?.(20000) });
       const text = await res.text();
       const ok = res.ok && text === challenge;
       add("Webhook handshake", ok, ok ? "Meta can verify the webhook address" : `The server answered ${res.status}. Check the verify token.`);

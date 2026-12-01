@@ -104,7 +104,7 @@ function openChat(phone, name) {
     if (note) note.textContent = open ? "Free reply allowed: the customer wrote in the last 24 hours." : "More than 24 hours since the customer last wrote. Only an approved template can be sent, from Broadcast.";
     if (ta) ta.disabled = !open || !canReply;
     thread.querySelector("#wa-reply button").disabled = !open || !canReply;
-    if (open) post("/api/whatsapp", { action: "read", phone }, { secure: true }).catch(() => {});
+    if (open) post("/api/till", { action: "read", phone }, { secure: true }).catch(() => {});
   }));
   thread.querySelector("#wa-reply")?.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -113,7 +113,7 @@ function openChat(phone, name) {
     const btn = e.target.querySelector("button");
     btn.disabled = true;
     try {
-      await post("/api/whatsapp", { action: "send", to: phone, text, name }, { secure: true });
+      await post("/api/till", { action: "send", to: phone, text, name }, { secure: true });
       e.target.text.value = "";
     } catch (err) { toast(err.message, "error"); }
     finally { btn.disabled = false; }
@@ -216,7 +216,7 @@ function broadcast() {
     btn.disabled = true;
     document.getElementById("wa-bc-result").innerHTML = `<p class="muted small">Sending…</p>`;
     try {
-      const r = await post("/api/whatsapp", { action: "broadcast", recipients: batch, docKey, text }, { secure: true });
+      const r = await post("/api/till", { action: "broadcast", recipients: batch, docKey, text }, { secure: true });
       document.getElementById("wa-bc-result").innerHTML = `<p><strong>${r.sent}</strong> sent${r.failed.length ? `, <strong>${r.failed.length}</strong> failed` : ""}.</p>`
         + (r.failed.length ? `<ul class="muted small">${r.failed.slice(0, 10).map((f) => `<li>+${esc(f.phone)}: ${esc(f.error)}</li>`).join("")}</ul>` : "")
         + (r.skipped ? `<p class="muted small">${r.skipped} more were not sent. Press Send again for the next 50.</p>` : "");

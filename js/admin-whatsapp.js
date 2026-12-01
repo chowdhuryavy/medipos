@@ -10,7 +10,7 @@ const randomHex = (bytes = 16) => [...crypto.getRandomValues(new Uint8Array(byte
 export async function viewWhatsAppSetup(body) {
   const snap = await getDoc(doc(db, "settings", "whatsapp"));
   const cfg = snap.exists() ? snap.data() : {};
-  const hookUrl = `${location.origin}/api/whatsapp?hook=1`;
+  const hookUrl = `${location.origin}/api/till?whatsapp=hook`;
   const on = (v) => (v ? '<span class="badge ok">On</span>' : '<span class="badge">Off</span>');
   const docRows = WA_DOCUMENTS.map((d) => {
     const s = docSettings(cfg, d.key);
@@ -125,7 +125,7 @@ export async function viewWhatsAppSetup(body) {
     const b = e.currentTarget;
     b.disabled = true;
     try {
-      const r = await post("/api/whatsapp", { action: "test" }, { secure: true });
+      const r = await post("/api/till", { action: "test" }, { secure: true });
       const out = body.querySelector("#wa-check");
       out.innerHTML = `<p><strong>${r.ok ? "All checks passed" : "Some checks failed"}</strong>${r.name ? ` · ${esc(r.name)}` : ""}${r.phone ? ` (${esc(r.phone)})` : ""}</p>`
         + `<ul class="wa-checks">${r.checks.map((c) => `<li class="${c.ok ? "ok" : "bad"}"><span>${c.ok ? "✓" : "✗"}</span><strong>${esc(c.label)}</strong>${c.detail ? `<small>${esc(c.detail)}</small>` : ""}</li>`).join("")}</ul>`;
