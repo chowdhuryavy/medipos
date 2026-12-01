@@ -2,8 +2,6 @@
 import { VERSION } from "./version.js";
 import { esc } from "./core.js";
 
-const CHECK_EVERY = 2 * 60 * 1000;
-
 async function liveVersion() {
   const res = await fetch(`/js/version.js?check=${Date.now()}`, { cache: "no-store" });
   if (!res.ok) return "";
@@ -58,6 +56,8 @@ export function checkForUpdate() {
 
 export function startUpdateWatch() {
   checkForUpdate();
-  setInterval(checkForUpdate, CHECK_EVERY);
+  // No timer: the check runs when the app opens and whenever the page comes back into view. Phones pause timers while the browser is in the background, so also check whenever the page comes back.
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkForUpdate(); });
+  window.addEventListener("focus", checkForUpdate);
+  window.addEventListener("pageshow", checkForUpdate);
 }
