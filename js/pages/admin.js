@@ -61,19 +61,31 @@ const PAGE_NAMES = {
   "admin-reset": "Admin · Reset transactions",
 };
 
-// A tab shows only when the person may view its screen in the matrix (the administrator may see all).
-const SHOWN = TABS.filter(([k]) => session.role === "admin" || canAct(TAB_PAGE[k], "view"));
+// Administration is grouped: each group is one main tab, and its screens are navigation tabs inside it.
+// A screen shows only when the person may view it in the matrix (the administrator may see all).
+const GROUPS = [
+  { key: "staff", label: "Staff & access", icon: "userPlus", tabs: ["users", "locked", "roles"] },
+  { key: "shop", label: "Shop setup", icon: "building", tabs: ["settings", "lists", "discounts", "branding", "buttons"] },
+  { key: "mail", label: "Email & reports", icon: "send", tabs: ["emailtest", "reports", "backup", "integrations"] },
+  { key: "system", label: "System", icon: "shield", tabs: ["versions", "health", "audit", "reset"] },
+  { key: "whatsapp", label: "WhatsApp", icon: "send", tabs: ["whatsapp"] },
+];
+const TAB_INFO = Object.fromEntries(TABS.map(([k, l, ic]) => [k, { label: l, icon: ic }]));
+const tabShown = (k) => session.role === "admin" || canAct(TAB_PAGE[k], "view");
+const SHOWN_GROUPS = GROUPS.map((g) => ({ ...g, shown: g.tabs.filter(tabShown) })).filter((g) => g.shown.length);
 
 export async function render(el) {
   el.innerHTML = `
-    <div class="tabs" role="tablist">
-      ${SHOWN.map(([k, l, ic], i) => `<button class="tab ${i === 0 ? "active" : ""}" data-tab="${k}" role="tab">${icon(ic)}<span>${l}</span></button>`).join("")}
+    <div class="tabs" role="tablist" id="adm-groups">
+      ${SHOWN_GROUPS.map((g, i) => `<button class="tab ${i === 0 ? "active" : ""}" data-group="${g.key}" role="tab">${icon(g.icon)}<span>${esc(g.label)}</span></button>`).join("")}
     </div>
+    <div id="adm-sub"></div>
     <div id="adm-body"></div>`;
+  const sub = el.querySelector("#adm-sub");
   const body = el.querySelector("#adm-body");
   const views = { users: viewUsers, locked: viewLocked, settings: viewSettings, versions: viewVersions, health: viewHealth, emailtest: viewEmailTest, lists: viewLists, discounts: viewDiscounts, roles: viewRoles, branding: viewBranding, reports: viewScheduledReports, backup: viewBackup, integrations: viewIntegrations, whatsapp: viewWhatsAppGroup, audit: viewAudit, buttons: viewButtonStyle, reset: viewReset };
   const go = async (tab) => {
-    el.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
+    sub.querySelectorAll("[data-tab]").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
     body.innerHTML = `<div class="skeleton"></div>`;
     try {
       await views[tab](body);
@@ -85,11 +97,21 @@ export async function render(el) {
         <p class="muted small">If this says permission denied, the security rules have not been deployed yet. Deploy firestore.rules (firebase deploy --only firestore:rules), then reload.</p></section>`;
     }
   };
-  el.querySelector(".tabs").addEventListener("click", (e) => {
+  const openGroup = (key) => {
+    const g = SHOWN_GROUPS.find((x) => x.key === key);
+    if (!g) return;
+    el.querySelectorAll("#adm-groups .tab").forEach((t) => t.classList.toggle("active", t.dataset.group === key));
+    sub.innerHTML = g.shown.length > 1
+      ? `<div class="tabs tabs-sub" role="tablist">${g.shown.map((k) => `<button class="tab" data-tab="${k}" role="tab">${icon(TAB_INFO[k].icon)}<span>${esc(TAB_INFO[k].label)}</span></button>`).join("")}</div>`
+      : "";
+    sub.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => go(b.dataset.tab)));
+    go(g.shown[0]);
+  };
+  el.querySelector("#adm-groups").addEventListener("click", (e) => {
     const b = e.target.closest(".tab");
-    if (b) go(b.dataset.tab);
+    if (b) openGroup(b.dataset.group);
   });
-  go(SHOWN[0]?.[0] || "users");
+  openGroup(SHOWN_GROUPS[0]?.key || "");
 }
 
 /* ───────── Staff ───────── */
