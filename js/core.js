@@ -24,6 +24,8 @@ export const DEFAULT_SETTINGS = {
   allowCreditSales: true,
   allowPriceChange: true,
   menuStyle: "classic",
+  // Sidebar logo style: glow, spin, shine or float.
+  logoStyle: "glow",
   // Mobile recharge and wallet cash-in/out buttons on the sale screen. Off unless a shop turns them on.
   posServiceButtons: false,
   // Two sale-screen buttons. They show only when both are on; each shows the products of its categories.

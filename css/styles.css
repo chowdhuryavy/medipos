@@ -1475,8 +1475,8 @@ body, button, input, select, textarea { font-family: var(--app-font, "Times New 
 @keyframes navWiggle { 0% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 50% { transform: rotate(9deg); } 75% { transform: rotate(-4deg); } 100% { transform: none; } }
 @keyframes ringPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(94, 234, 212, .45); } 70% { box-shadow: 0 0 0 7px rgba(94, 234, 212, 0); } }
 
-.sidebar .brand-logo-wrap { animation: logoSpin 30s linear infinite; will-change: transform; }
-.sidebar .brand-logo-wrap:hover { animation-duration: 6s; }
+.logo-style-spin { animation: logoSpin 30s linear infinite; will-change: transform; }
+.logo-style-spin:hover { animation-duration: 6s; }
 
 .sidebar .nav-link { position: relative; overflow: hidden; }
 .sidebar .nav-link::before {
@@ -2373,7 +2373,16 @@ html[data-lang="bn"] body { line-height: 1.6; }
 .sidebar .nav-link.active .nav-ico { animation: icoGlow 2s ease-in-out infinite; }
 .sidebar .nav-link:hover .nav-ico svg { animation: wiggle .6s ease-in-out; }
 .sidebar .nav-group::after { background: linear-gradient(90deg, rgba(94, 234, 212, .15), rgba(94, 234, 212, .8), rgba(94, 234, 212, .15)); background-size: 200% 100%; animation: sweepLine 3.5s linear infinite; }
-.sidebar .brand-logo-wrap { animation: icoGlow 2.6s ease-in-out infinite; }
+.logo-style-glow { animation: icoGlow 2.6s ease-in-out infinite; }
+/* Sidebar logo styles, chosen in Administration → Logo style. Glow is the default. */
+.logo-style-float { animation: logoFloat 3.2s ease-in-out infinite; }
+.logo-style-shine { position: relative; }
+.logo-style-shine::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .8) 50%, transparent 65%); transform: translateX(-120%); animation: logoShine 3.6s ease-in-out infinite; }
+@keyframes logoFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes logoShine { 0% { transform: translateX(-120%); } 55%, 100% { transform: translateX(120%); } }
+@media (prefers-reduced-motion: reduce) {
+  .logo-style-spin, .logo-style-glow, .logo-style-float, .logo-style-shine::after { animation: none; }
+}
 .sidebar .avatar-ring { animation: spin 7s linear infinite; }
 .sidebar .sidebar-ver b { animation: pulseDot 2.6s ease-in-out infinite; }
 

@@ -9,7 +9,7 @@ import {
   sendPasswordResetEmail, collection, doc, getDoc, getDocs, setDoc, updateDoc, addDoc, query, where, orderBy, limit, serverTimestamp, writeBatch, deleteField,
 } from "../firebase.js";
 import { firebaseConfig } from "../config.js";
-import { shopLabel } from "../branding.js";
+import { shopLabel, branding } from "../branding.js";
 import { nextExpenseCode, expenseCategories } from "../expense-categories.js";
 import { showRouteLoader, hideRouteLoader, LOADING_STYLES } from "../splash.js";
 import {
@@ -28,7 +28,7 @@ import { DEFAULT_SERVICE_FEES, SERVICE_TYPES, floatKey } from "../services.js";
 import { REPORTS } from "../report-tables.js";
 
 const TAB_PAGE = {
-  users: "admin-staff", locked: "admin-staff", settings: "admin-settings", versions: "admin-settings", health: "admin-settings", buttons: "admin-settings",
+  users: "admin-staff", locked: "admin-staff", settings: "admin-settings", versions: "admin-settings", health: "admin-settings", buttons: "admin-settings", logostyle: "admin-settings",
   emailtest: "admin-email", lists: "admin-lists", discounts: "admin-discounts", roles: "admin-roles", branding: "admin-branding",
   reports: "admin-reports", backup: "admin-backup", reset: "admin-reset", integrations: "admin-integrations", whatsapp: "admin-integrations", audit: "admin-audit",
 };
@@ -49,6 +49,7 @@ const TABS = [
   ["integrations", "Integrations", "send"],
   ["whatsapp", "WhatsApp", "send"],
   ["buttons", "Button style", "menu"],
+  ["logostyle", "Logo style", "image"],
   ["audit", "Activity log", "search"],
 ];
 const PAGE_NAMES = {
@@ -65,7 +66,7 @@ const PAGE_NAMES = {
 // A screen shows only when the person may view it in the matrix (the administrator may see all).
 const GROUPS = [
   { key: "staff", label: "Staff & access", icon: "userPlus", tabs: ["users", "locked", "roles"] },
-  { key: "shop", label: "Shop setup", icon: "building", tabs: ["settings", "lists", "discounts", "branding", "buttons"] },
+  { key: "shop", label: "Shop setup", icon: "building", tabs: ["settings", "lists", "discounts", "branding", "buttons", "logostyle"] },
   { key: "mail", label: "Email & reports", icon: "mail", tabs: ["emailtest", "reports", "backup", "integrations"] },
   { key: "system", label: "System", icon: "shield", tabs: ["versions", "health", "audit", "reset"] },
   { key: "whatsapp", label: "WhatsApp", icon: "whatsapp", tabs: ["whatsapp"] },
@@ -83,7 +84,7 @@ export async function render(el) {
     <div id="adm-body"></div>`;
   const sub = el.querySelector("#adm-sub");
   const body = el.querySelector("#adm-body");
-  const views = { users: viewUsers, locked: viewLocked, settings: viewSettings, versions: viewVersions, health: viewHealth, emailtest: viewEmailTest, lists: viewLists, discounts: viewDiscounts, roles: viewRoles, branding: viewBranding, reports: viewScheduledReports, backup: viewBackup, integrations: viewIntegrations, whatsapp: viewWhatsAppGroup, audit: viewAudit, buttons: viewButtonStyle, reset: viewReset };
+  const views = { users: viewUsers, locked: viewLocked, settings: viewSettings, versions: viewVersions, health: viewHealth, emailtest: viewEmailTest, lists: viewLists, discounts: viewDiscounts, roles: viewRoles, branding: viewBranding, reports: viewScheduledReports, backup: viewBackup, integrations: viewIntegrations, whatsapp: viewWhatsAppGroup, audit: viewAudit, buttons: viewButtonStyle, logostyle: viewLogoStyle, reset: viewReset };
   const go = async (tab) => {
     sub.querySelectorAll("[data-tab]").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
     body.innerHTML = `<div class="skeleton"></div>`;
@@ -1091,6 +1092,48 @@ async function viewButtonStyle(body) {
     body.querySelector("#bs-save").disabled = chosen === current;
   }));
   body.querySelector("#bs-save").addEventListener("click", (e) => withBusy(e.currentTarget, () => saveGeneral({ menuStyle: chosen }, "Button style saved.")));
+}
+
+/* ───────── Logo style: how the logo moves in the sidebar ───────── */
+
+const LOGO_STYLES = [
+  { key: "glow", label: "Glow", note: "A soft teal halo breathes around the logo. The default." },
+  { key: "spin", label: "Spin", note: "The logo turns slowly, and spins faster when touched." },
+  { key: "shine", label: "Shine", note: "A bright light sweeps across the logo every few seconds." },
+  { key: "float", label: "Float", note: "The logo gently rises and falls." },
+];
+
+async function viewLogoStyle(body) {
+  const current = LOGO_STYLES.some((s) => s.key === settings.logoStyle) ? settings.logoStyle : "glow";
+  let chosen = current;
+  const logoInside = branding.logoUrl
+    ? `<img class="brand-logo-sm" src="${esc(branding.logoUrl)}" alt="" />`
+    : `<span class="brand-mark">${icon("pos")}</span>`;
+  const card = (s) => `
+    <button type="button" class="style-card ${s.key === chosen ? "is-selected" : ""}" data-style="${s.key}">
+      <span class="style-preview"><span class="brand-logo-wrap logo-style-${s.key}">${logoInside}</span></span>
+      <strong>${esc(s.label)}</strong>
+      <small class="muted">${esc(s.note)}</small>
+      ${s.key === current ? `<span class="badge ok">In use</span>` : ""}
+    </button>`;
+  body.innerHTML = `
+    <section class="card">
+      <div class="toolbar">
+        <div>
+          <h3>Sidebar logo style</h3>
+          <p class="muted small">How the logo at the top of the sidebar moves. Tap a style to choose it, then save to use it for everyone; the app reloads.</p>
+        </div>
+        <div class="grow"></div>
+        <button class="btn primary" type="button" id="ls-save" ${chosen === current ? "disabled" : ""}>${icon("check")}<span>Save style</span></button>
+      </div>
+      <div class="style-grid">${LOGO_STYLES.map(card).join("")}</div>
+    </section>`;
+  body.querySelectorAll(".style-card").forEach((c) => c.addEventListener("click", () => {
+    chosen = c.dataset.style;
+    body.querySelectorAll(".style-card").forEach((x) => x.classList.toggle("is-selected", x === c));
+    body.querySelector("#ls-save").disabled = chosen === current;
+  }));
+  body.querySelector("#ls-save").addEventListener("click", (e) => withBusy(e.currentTarget, () => saveGeneral({ logoStyle: chosen }, "Logo style saved.")));
 }
 
 /* ───────── Role access ───────── */

@@ -543,6 +543,7 @@ function openChangePassword() {
 
 // The phone menu button styles an admin can choose (Administration > Button style).
 const MENU_STYLE_KEYS = ["classic", "orbit", "pulse", "flip", "neon"];
+const LOGO_STYLE_KEYS = ["glow", "spin", "shine", "float"];
 
 // The admin-* keys are sub-permissions for Administration tabs. They are not screens, so they never appear in the menu or as a landing page.
 // The WhatsApp page appears only when an administrator has switched it on in Administration > WhatsApp.
@@ -593,6 +594,7 @@ function buildShell() {
   warnStaffConsole();
   setState("app");
   const menuStyle = MENU_STYLE_KEYS.includes(settings.menuStyle) ? settings.menuStyle : "classic";
+  const logoStyle = LOGO_STYLE_KEYS.includes(settings.logoStyle) ? settings.logoStyle : "glow";
   const items = navItems();
   const tabs = items.length > MOBILE_MAX_TABS + 1 ? items.slice(0, MOBILE_MAX_TABS) : items;
   const more = items.length > MOBILE_MAX_TABS + 1;
@@ -602,7 +604,7 @@ function buildShell() {
       <div class="scrim" id="scrim"></div>
       <aside class="sidebar" id="sidebar">
         <div class="brand-card">
-          <div class="brand-logo-wrap">${branding.logoUrl ? `<img class="brand-logo-sm" src="${esc(branding.logoUrl)}" alt="" />` : `<div class="brand-mark">${icon("pos")}</div>`}</div>
+          <div class="brand-logo-wrap logo-style-${logoStyle}">${branding.logoUrl ? `<img class="brand-logo-sm" src="${esc(branding.logoUrl)}" alt="" />` : `<div class="brand-mark">${icon("pos")}</div>`}</div>
           <div class="brand-text"><strong>${esc(settings.shopName)}</strong><small>POS &amp; Accounts</small></div>
         </div>
         <nav class="nav">
