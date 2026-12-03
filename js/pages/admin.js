@@ -28,7 +28,7 @@ import { DEFAULT_SERVICE_FEES, SERVICE_TYPES, floatKey } from "../services.js";
 import { REPORTS } from "../report-tables.js";
 
 const TAB_PAGE = {
-  users: "admin-staff", locked: "admin-staff", settings: "admin-settings", versions: "admin-settings", health: "admin-settings", buttons: "admin-settings", logostyle: "admin-settings",
+  users: "admin-staff", locked: "admin-staff", settings: "admin-settings", versions: "admin-settings", health: "admin-settings", buttons: "admin-settings",
   emailtest: "admin-email", lists: "admin-lists", discounts: "admin-discounts", roles: "admin-roles", branding: "admin-branding",
   reports: "admin-reports", backup: "admin-backup", reset: "admin-reset", integrations: "admin-integrations", whatsapp: "admin-integrations", audit: "admin-audit",
 };
@@ -49,7 +49,6 @@ const TABS = [
   ["integrations", "Integrations", "send"],
   ["whatsapp", "WhatsApp", "send"],
   ["buttons", "Button style", "menu"],
-  ["logostyle", "Logo style", "image"],
   ["audit", "Activity log", "search"],
 ];
 const PAGE_NAMES = {
@@ -66,7 +65,7 @@ const PAGE_NAMES = {
 // A screen shows only when the person may view it in the matrix (the administrator may see all).
 const GROUPS = [
   { key: "staff", label: "Staff & access", icon: "userPlus", tabs: ["users", "locked", "roles"] },
-  { key: "shop", label: "Shop setup", icon: "building", tabs: ["settings", "lists", "discounts", "branding", "buttons", "logostyle"] },
+  { key: "shop", label: "Shop setup", icon: "building", tabs: ["settings", "lists", "discounts", "branding", "buttons"] },
   { key: "mail", label: "Email & reports", icon: "mail", tabs: ["emailtest", "reports", "backup", "integrations"] },
   { key: "system", label: "System", icon: "shield", tabs: ["versions", "health", "audit", "reset"] },
   { key: "whatsapp", label: "WhatsApp", icon: "whatsapp", tabs: ["whatsapp"] },
@@ -84,7 +83,7 @@ export async function render(el) {
     <div id="adm-body"></div>`;
   const sub = el.querySelector("#adm-sub");
   const body = el.querySelector("#adm-body");
-  const views = { users: viewUsers, locked: viewLocked, settings: viewSettings, versions: viewVersions, health: viewHealth, emailtest: viewEmailTest, lists: viewLists, discounts: viewDiscounts, roles: viewRoles, branding: viewBranding, reports: viewScheduledReports, backup: viewBackup, integrations: viewIntegrations, whatsapp: viewWhatsAppGroup, audit: viewAudit, buttons: viewButtonStyle, logostyle: viewLogoStyle, reset: viewReset };
+  const views = { users: viewUsers, locked: viewLocked, settings: viewSettings, versions: viewVersions, health: viewHealth, emailtest: viewEmailTest, lists: viewLists, discounts: viewDiscounts, roles: viewRoles, branding: viewBranding, reports: viewScheduledReports, backup: viewBackup, integrations: viewIntegrations, whatsapp: viewWhatsAppGroup, audit: viewAudit, buttons: viewButtonStyle, reset: viewReset };
   const go = async (tab) => {
     sub.querySelectorAll("[data-tab]").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
     body.innerHTML = `<div class="skeleton"></div>`;
@@ -1061,17 +1060,44 @@ const MENU_STYLES = [
   { key: "pulse", label: "Pulse", note: "A soft halo breathes out from the grid." },
   { key: "flip", label: "Flip", note: "Each square turns over, one after another, when opened." },
   { key: "neon", label: "Neon", note: "A teal glow lights up the grid when touched." },
+  { key: "logo-tile", label: "Logo tile", note: "The shop logo sits on a white tile that tilts and lifts when touched." },
+  { key: "logo-spin", label: "Logo spin", note: "The shop logo turns slowly, and spins faster when touched." },
+  { key: "logo-bounce", label: "Logo bounce", note: "The shop logo bounces softly, and holds still when open." },
+  { key: "logo-ring", label: "Logo ring", note: "The shop logo sits in a teal ring that pulses outward." },
+];
+
+// Sidebar logo styles: how the logo at the top of the sidebar moves.
+const LOGO_STYLES = [
+  { key: "glow", label: "Glow", note: "A soft teal halo breathes around the logo. The default." },
+  { key: "spin", label: "Spin", note: "The logo turns slowly, and spins faster when touched." },
+  { key: "shine", label: "Shine", note: "A bright light sweeps across the logo every few seconds." },
+  { key: "float", label: "Float", note: "The logo gently rises and falls." },
 ];
 
 async function viewButtonStyle(body) {
-  const current = MENU_STYLES.some((s) => s.key === settings.menuStyle) ? settings.menuStyle : "classic";
-  let chosen = current;
-  const card = (s) => `
-    <button type="button" class="style-card ${s.key === chosen ? "is-selected" : ""}" data-style="${s.key}">
-      <span class="style-preview"><span class="menu-btn menu-style-${s.key}"><span class="menu-grid"><i></i><i></i><i></i><i></i></span></span></span>
+  const menuCurrent = MENU_STYLES.some((s) => s.key === settings.menuStyle) ? settings.menuStyle : "classic";
+  const logoCurrent = LOGO_STYLES.some((s) => s.key === settings.logoStyle) ? settings.logoStyle : "glow";
+  let menuChosen = menuCurrent;
+  let logoChosen = logoCurrent;
+  const logoInside = branding.logoUrl
+    ? `<img class="brand-logo-sm" src="${esc(branding.logoUrl)}" alt="" />`
+    : `<span class="brand-mark">${icon("pos")}</span>`;
+  const menuInside = (s) => s.key.startsWith("logo-") && branding.logoUrl
+    ? `<span class="menu-logo"><img src="${esc(branding.logoUrl)}" alt="" /></span>`
+    : `<span class="menu-grid"><i></i><i></i><i></i><i></i></span>`;
+  const menuCard = (s) => `
+    <button type="button" class="style-card ${s.key === menuChosen ? "is-selected" : ""}" data-style="${s.key}">
+      <span class="style-preview"><span class="menu-btn menu-style-${s.key}">${menuInside(s)}</span></span>
       <strong>${esc(s.label)}</strong>
       <small class="muted">${esc(s.note)}</small>
-      ${s.key === current ? `<span class="badge ok">In use</span>` : ""}
+      ${s.key === menuCurrent ? `<span class="badge ok">In use</span>` : ""}
+    </button>`;
+  const logoCard = (s) => `
+    <button type="button" class="style-card ${s.key === logoChosen ? "is-selected" : ""}" data-style="${s.key}">
+      <span class="style-preview"><span class="brand-logo-wrap logo-style-${s.key}">${logoInside}</span></span>
+      <strong>${esc(s.label)}</strong>
+      <small class="muted">${esc(s.note)}</small>
+      ${s.key === logoCurrent ? `<span class="badge ok">In use</span>` : ""}
     </button>`;
   body.innerHTML = `
     <section class="card">
@@ -1081,42 +1107,10 @@ async function viewButtonStyle(body) {
           <p class="muted small">How the menu button looks on phones. Tap a style to see it open. Save to use it for everyone; the app reloads.</p>
         </div>
         <div class="grow"></div>
-        <button class="btn primary" type="button" id="bs-save" ${chosen === current ? "disabled" : ""}>${icon("check")}<span>Save style</span></button>
+        <button class="btn primary" type="button" id="bs-save" ${menuChosen === menuCurrent ? "disabled" : ""}>${icon("check")}<span>Save style</span></button>
       </div>
-      <div class="style-grid">${MENU_STYLES.map(card).join("")}</div>
-    </section>`;
-  body.querySelectorAll(".style-card").forEach((c) => c.addEventListener("click", () => {
-    chosen = c.dataset.style;
-    body.querySelectorAll(".style-card").forEach((x) => x.classList.toggle("is-selected", x === c));
-    c.querySelector(".menu-btn").classList.toggle("is-open");
-    body.querySelector("#bs-save").disabled = chosen === current;
-  }));
-  body.querySelector("#bs-save").addEventListener("click", (e) => withBusy(e.currentTarget, () => saveGeneral({ menuStyle: chosen }, "Button style saved.")));
-}
-
-/* ───────── Logo style: how the logo moves in the sidebar ───────── */
-
-const LOGO_STYLES = [
-  { key: "glow", label: "Glow", note: "A soft teal halo breathes around the logo. The default." },
-  { key: "spin", label: "Spin", note: "The logo turns slowly, and spins faster when touched." },
-  { key: "shine", label: "Shine", note: "A bright light sweeps across the logo every few seconds." },
-  { key: "float", label: "Float", note: "The logo gently rises and falls." },
-];
-
-async function viewLogoStyle(body) {
-  const current = LOGO_STYLES.some((s) => s.key === settings.logoStyle) ? settings.logoStyle : "glow";
-  let chosen = current;
-  const logoInside = branding.logoUrl
-    ? `<img class="brand-logo-sm" src="${esc(branding.logoUrl)}" alt="" />`
-    : `<span class="brand-mark">${icon("pos")}</span>`;
-  const card = (s) => `
-    <button type="button" class="style-card ${s.key === chosen ? "is-selected" : ""}" data-style="${s.key}">
-      <span class="style-preview"><span class="brand-logo-wrap logo-style-${s.key}">${logoInside}</span></span>
-      <strong>${esc(s.label)}</strong>
-      <small class="muted">${esc(s.note)}</small>
-      ${s.key === current ? `<span class="badge ok">In use</span>` : ""}
-    </button>`;
-  body.innerHTML = `
+      <div class="style-grid">${MENU_STYLES.map(menuCard).join("")}</div>
+    </section>
     <section class="card">
       <div class="toolbar">
         <div>
@@ -1124,16 +1118,25 @@ async function viewLogoStyle(body) {
           <p class="muted small">How the logo at the top of the sidebar moves. Tap a style to choose it, then save to use it for everyone; the app reloads.</p>
         </div>
         <div class="grow"></div>
-        <button class="btn primary" type="button" id="ls-save" ${chosen === current ? "disabled" : ""}>${icon("check")}<span>Save style</span></button>
+        <button class="btn primary" type="button" id="ls-save" ${logoChosen === logoCurrent ? "disabled" : ""}>${icon("check")}<span>Save style</span></button>
       </div>
-      <div class="style-grid">${LOGO_STYLES.map(card).join("")}</div>
+      <div class="style-grid">${LOGO_STYLES.map(logoCard).join("")}</div>
     </section>`;
-  body.querySelectorAll(".style-card").forEach((c) => c.addEventListener("click", () => {
-    chosen = c.dataset.style;
-    body.querySelectorAll(".style-card").forEach((x) => x.classList.toggle("is-selected", x === c));
-    body.querySelector("#ls-save").disabled = chosen === current;
+
+  const [menuSec, logoSec] = body.querySelectorAll(":scope > section.card");
+  menuSec.querySelectorAll(".style-card").forEach((c) => c.addEventListener("click", () => {
+    menuChosen = c.dataset.style;
+    menuSec.querySelectorAll(".style-card").forEach((x) => x.classList.toggle("is-selected", x === c));
+    c.querySelector(".menu-btn").classList.toggle("is-open");
+    menuSec.querySelector("#bs-save").disabled = menuChosen === menuCurrent;
   }));
-  body.querySelector("#ls-save").addEventListener("click", (e) => withBusy(e.currentTarget, () => saveGeneral({ logoStyle: chosen }, "Logo style saved.")));
+  menuSec.querySelector("#bs-save").addEventListener("click", (e) => withBusy(e.currentTarget, () => saveGeneral({ menuStyle: menuChosen }, "Button style saved.")));
+  logoSec.querySelectorAll(".style-card").forEach((c) => c.addEventListener("click", () => {
+    logoChosen = c.dataset.style;
+    logoSec.querySelectorAll(".style-card").forEach((x) => x.classList.toggle("is-selected", x === c));
+    logoSec.querySelector("#ls-save").disabled = logoChosen === logoCurrent;
+  }));
+  logoSec.querySelector("#ls-save").addEventListener("click", (e) => withBusy(e.currentTarget, () => saveGeneral({ logoStyle: logoChosen }, "Logo style saved.")));
 }
 
 /* ───────── Role access ───────── */

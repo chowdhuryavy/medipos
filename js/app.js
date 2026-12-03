@@ -542,7 +542,7 @@ function openChangePassword() {
 /* ───────── shell (responsive: sidebar on desktop, bottom bar on phones) ───────── */
 
 // The phone menu button styles an admin can choose (Administration > Button style).
-const MENU_STYLE_KEYS = ["classic", "orbit", "pulse", "flip", "neon"];
+const MENU_STYLE_KEYS = ["classic", "orbit", "pulse", "flip", "neon", "logo-tile", "logo-spin", "logo-bounce", "logo-ring"];
 const LOGO_STYLE_KEYS = ["glow", "spin", "shine", "float"];
 
 // The admin-* keys are sub-permissions for Administration tabs. They are not screens, so they never appear in the menu or as a landing page.
@@ -595,6 +595,10 @@ function buildShell() {
   setState("app");
   const menuStyle = MENU_STYLE_KEYS.includes(settings.menuStyle) ? settings.menuStyle : "classic";
   const logoStyle = LOGO_STYLE_KEYS.includes(settings.logoStyle) ? settings.logoStyle : "glow";
+  // Logo button styles show the shop logo inside the menu button; the others show the four-square grid.
+  const menuInside = menuStyle.startsWith("logo-") && branding.logoUrl
+    ? `<span class="menu-logo"><img src="${esc(branding.logoUrl)}" alt="" /></span>`
+    : `<span class="menu-grid" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;
   const items = navItems();
   const tabs = items.length > MOBILE_MAX_TABS + 1 ? items.slice(0, MOBILE_MAX_TABS) : items;
   const more = items.length > MOBILE_MAX_TABS + 1;
@@ -623,7 +627,7 @@ function buildShell() {
       <div class="main">
         <header class="topbar">
           <button class="menu-btn menu-style-${menuStyle}" id="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar">
-            <span class="menu-grid" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            ${menuInside}
           </button>
           <div class="topbar-title"><strong class="topbar-shop">${esc(shopLabel(settings))}</strong><small id="page-title"></small></div>
           <div class="grow"></div>
