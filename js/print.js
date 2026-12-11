@@ -1,5 +1,6 @@
 import { esc, money, settings, session, openModal, icon } from "./core.js";
 import { branding } from "./branding.js";
+import { qrSvg } from "./qr.js";
 
 // Printing renders into #print-root; the print stylesheet shows only that element.
 const ROOT_ID = "print-root";
@@ -82,6 +83,17 @@ function thermalBody(sale) {
       ${sale.tendered != null ? row("Cash", money(sale.tendered), "t-b") + row("Change", money(Math.max(0, sale.change)), "t-b") : ""}
       <div class="t-dash"></div>
       <div class="t-center t-foot">${esc(settings.receiptFooter || "Thank you for your visit")}</div>
+      ${returnCode(sale, "t")}
+    </div>`;
+}
+
+// The return code at the foot of a bill: scanning it on the Returns screen opens this sale with its items.
+function returnCode(sale, kind) {
+  if (!sale.invoiceNo) return "";
+  return `
+    <div class="${kind}-return">
+      <div class="${kind}-qr">${qrSvg(sale.invoiceNo)}</div>
+      <div class="${kind}-return-txt"><strong>To return medicine</strong><span>Show this code at the counter. Invoice ${esc(sale.invoiceNo)}</span></div>
     </div>`;
 }
 
@@ -105,6 +117,7 @@ function invoiceBody(sale) {
       <div class="grand"><span>Total</span><span>${money(sale.total)}</span></div>
       ${sale.tendered != null ? `<div><span>Cash received</span><span>${money(sale.tendered)}</span></div><div><span>Change</span><span>${money(Math.max(0, sale.change))}</span></div>` : ""}
     </div>
+    ${returnCode(sale, "inv")}
     <p class="inv-sign">Received by ______________________</p>
     <p class="muted-print">${esc(settings.receiptFooter || "")}</p>`;
 }

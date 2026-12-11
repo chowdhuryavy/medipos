@@ -17,8 +17,10 @@ export function scanCode(onCode) {
   }
   openModal("Scan barcode", `
     <div class="scan-box">
-      <div class="scan-view" id="scan-view"></div>
-      <p class="muted small center">Hold the barcode inside the frame. It is read automatically.</p>
+      <div class="scan-view" id="scan-view">
+        <div class="scan-frame" aria-hidden="true"><span class="scan-line"></span></div>
+      </div>
+      <p class="muted small center">Hold the barcode or QR code inside the frame. It is read automatically.</p>
     </div>
     <div class="form-actions"><button type="button" class="btn ghost" data-stop>Close</button></div>`, (body, close) => {
     let done = false;
@@ -48,7 +50,9 @@ export function scanCode(onCode) {
         video.setAttribute("playsinline", "");
         video.muted = true;
         video.srcObject = stream;
-        document.getElementById("scan-view").appendChild(video);
+        // The picture goes under the frame and scan line, which sit on top of it.
+        const view = document.getElementById("scan-view");
+        view.insertBefore(video, view.firstChild);
         await video.play();
 
         // Built-in reader where it exists; otherwise our reader reads each frame.

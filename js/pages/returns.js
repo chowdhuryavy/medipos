@@ -5,6 +5,7 @@ import { money, esc, icon, toast, confirmBox, fmtDateTime, withBusy, todayISO } 
 import { autoSendToParty } from "../whatsapp-auto.js";
 import { post } from "../api.js";
 import { postWithVoucher } from "../journal.js";
+import { scanCode } from "../scanner.js";
 
 export async function render(el) {
   el.innerHTML = `
@@ -12,7 +13,10 @@ export async function render(el) {
       <h3>Find a sale</h3>
       <form id="rt-find" class="form-grid">
         <label class="span-2">Invoice number<input id="rt-inv" placeholder="e.g. INV-000123" autocomplete="off" /></label>
-        <div class="form-actions span-2"><button class="btn primary" type="submit">${icon("eye")}<span>Find sale</span></button></div>
+        <div class="form-actions span-2">
+          <button class="btn ghost" type="button" id="rt-scan">${icon("scan")}<span>Scan bill code</span></button>
+          <button class="btn primary" type="submit">${icon("eye")}<span>Find sale</span></button>
+        </div>
       </form>
     </section>
     <div id="rt-sale"></div>
@@ -24,6 +28,12 @@ export async function render(el) {
     e.preventDefault();
     showSale(el, el.querySelector("#rt-inv").value.trim());
   });
+  // The code printed at the foot of the bill: scanning it opens that sale with its items ready to return.
+  el.querySelector("#rt-scan").addEventListener("click", () => scanCode((code) => {
+    const invoiceNo = String(code || "").trim();
+    el.querySelector("#rt-inv").value = invoiceNo;
+    showSale(el, invoiceNo);
+  }));
   await showRecent(el);
 }
 
