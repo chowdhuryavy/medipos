@@ -51,6 +51,19 @@ const MOBILE_MAX_TABS = 4;
 const root = document.getElementById("app");
 initLang(root);
 let pendingMessage = "";
+// A start-up sign-out can reload the page, which would lose the reason. The note is kept for the sign-in page.
+const SIGNIN_NOTE_KEY = "medipos.signinNote";
+function endStartup() {
+  try { if (pendingMessage) sessionStorage.setItem(SIGNIN_NOTE_KEY, pendingMessage); } catch { /* storage unavailable */ }
+  return signOut(auth, "startup");
+}
+function takeSignInNote() {
+  try {
+    const note = sessionStorage.getItem(SIGNIN_NOTE_KEY) || "";
+    sessionStorage.removeItem(SIGNIN_NOTE_KEY);
+    return note;
+  } catch { return ""; }
+}
 let routeToken = 0;
 let lastLoggedPage = "";
 let clockTimer = null;
@@ -450,7 +463,7 @@ function showForcePasswordChange(user) {
       btn.disabled = false;
       if (err.code === "auth/requires-recent-login") {
         pendingMessage = "For security, sign in again and then change your password.";
-        return signOut(auth);
+        return signOut(auth, "reauth");
       }
       toast(err.message || "Could not update the password.", "error");
     }
@@ -924,7 +937,7 @@ async function handleAuthChange(user) {
   await (user ? brandingReady : Promise.race([brandingReady, new Promise((resolve) => setTimeout(resolve, 1500))]));
   showSplash(root, "Checking your session…");
   if (!user) {
-    showLogin(pendingMessage);
+    showLogin(pendingMessage || takeSignInNote());
     pendingMessage = "";
     // The shop name and logo come from the database; on a cold start they can arrive after the sign-in page.
     // Redraw the page once they arrive, unless the person has already started typing.
@@ -940,12 +953,12 @@ async function handleAuthChange(user) {
     const p = snap.exists() ? snap.data() : null;
     if (!p) {
       pendingMessage = `No staff profile found for this login. Create users/${user.uid} in Firestore (see README).`;
-      await signOut(auth);
+      await endStartup();
       return;
     }
     if (p.lockedAt) {
       pendingMessage = "This account is locked after too many wrong passwords. Ask an administrator to unlock it.";
-      await signOut(auth);
+      await endStartup();
       return;
     }
     // Load the saved role list first, so roles the admin created (not only the built-in ones) are recognised.
@@ -955,7 +968,7 @@ async function handleAuthChange(user) {
     });
     if (p.active !== true || !roles[p.role]) {
       pendingMessage = `Profile is inactive or has an unknown role ("${p.role ?? "none"}"). Check active = true and role = admin in Firestore.`;
-      await signOut(auth);
+      await endStartup();
       return;
     }
     // A correct sign-in clears any wrong-password count from earlier attempts.
@@ -991,6 +1004,6 @@ async function handleAuthChange(user) {
     // A slow connection shows a retry screen and keeps the session, so the person is not signed out by mistake.
     if (err.timeout) return showStartupError(err);
     pendingMessage = `Could not load your profile: ${err.message}`;
-    await signOut(auth);
+    await endStartup();
   }
 }
