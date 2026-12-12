@@ -67,7 +67,7 @@ function showList(body, state, refresh) {
           <span class="pb-num">${esc(p.phone)}</span>
         </div>
         <div class="pb-actions">
-          <a class="btn ghost sm" href="tel:${esc(tel)}"><span>Call</span></a>
+          <a class="icon-btn sm" href="tel:${esc(tel)}" aria-label="Call" title="Call">${icon("phone")}</a>
           ${canChat && phone ? `<a class="wa-logo-btn" href="#/whatsapp?chat=${esc(phone)}&name=${encodeURIComponent(p.name || "")}" aria-label="Open WhatsApp chat" title="WhatsApp">${icon("whatsapp")}</a>` : ""}
           ${canEditKind(p.kind) ? `<button class="icon-btn sm" data-edit="${esc(p.id)}" data-kind="${esc(p.kind)}" aria-label="Edit">${icon("edit")}</button>` : ""}
           ${canDeleteKind() ? `<button class="icon-btn sm hover-danger" data-del="${esc(p.id)}" data-kind="${esc(p.kind)}" aria-label="Delete">${icon("trash")}</button>` : ""}
