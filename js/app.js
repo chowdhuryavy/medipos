@@ -723,14 +723,14 @@ function buildShell() {
   side.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openAccountMenu(side); } });
 
   // The clock follows the shop's time zone (Admin → Shop & rules). Without one, it uses the device's time zone.
-  const shopZone = (() => {
+  const clockZone = (() => {
     const z = shopZone(settings, "");
     try { if (z) new Intl.DateTimeFormat([], { timeZone: z }); return z || undefined; } catch { return undefined; }
   })();
-  const clockFmt = new Intl.DateTimeFormat([], { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: shopZone });
+  const clockFmt = new Intl.DateTimeFormat([], { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: clockZone });
   const tick = () => {
     const text = clockFmt.format(new Date());
-    const title = shopZone || Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    const title = clockZone || Intl.DateTimeFormat().resolvedOptions().timeZone || "";
     const bizEl = document.getElementById("biz-date");
     if (bizEl) bizEl.textContent = `Business date ${dmy(todayISO())}`;
     const top = document.getElementById("clock");
