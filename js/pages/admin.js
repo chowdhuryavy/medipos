@@ -527,9 +527,9 @@ async function viewSettings(body) {
                 <select name="country"><option value="">Choose a country</option>${COUNTRIES.map(([c, n]) => `<option value="${c}" ${settings.country === c ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`
             : type === "dmy"
               ? `<label class="span-2">${esc(label)}
-                <span class="dmy-field"><input name="${k}" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" value="${esc(isoToDmySlash(settings[k]))}" />
-                  <button type="button" class="btn ghost sm" data-cal="${k}">${icon("calendar")}<span>Calendar</span></button>
-                  <input type="date" class="dmy-hidden" data-cal-input="${k}" value="${esc(settings[k] || "")}" tabindex="-1" aria-hidden="true" /></span></label>`
+                <span class="dmy-box"><input name="${k}" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" value="${esc(isoToDmySlash(settings[k]))}" />
+                  <span class="dmy-ico" aria-hidden="true">${icon("calendar")}</span>
+                  <input type="date" class="dmy-pick" data-cal-input="${k}" value="${esc(settings[k] || "")}" aria-label="Open calendar" /></span></label>`
             : type === "paper"
               ? `<label class="span-2">${esc(label)}
                 <select name="${k}">${PAPER_OPTIONS.map(([key, l]) => `<option value="${key}" ${(settings[k] || "ask") === key ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`
@@ -539,10 +539,6 @@ async function viewSettings(body) {
         <div class="form-actions"><button class="btn primary" type="submit">${icon("check")}<span>Save ${esc(title)}</span></button></div>
       </form>`, (host, close) => {
         const gf = host.querySelector("#gf");
-        gf.querySelectorAll("[data-cal]").forEach((b) => b.addEventListener("click", () => {
-          const inp = gf.querySelector(`[data-cal-input="${b.dataset.cal}"]`);
-          if (inp?.showPicker) inp.showPicker(); else inp?.click();
-        }));
         gf.querySelectorAll("[data-cal-input]").forEach((inp) => inp.addEventListener("change", () => {
           gf.querySelector(`[name="${inp.dataset.calInput}"]`).value = isoToDmySlash(inp.value);
         }));
