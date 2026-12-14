@@ -5,6 +5,10 @@ import { onAction, esc, money, icon, toast, confirmBox, openModal, todayISO, set
 import { post } from "../api.js";
 import { branding, shopNameFull } from "../branding.js";
 
+/** A day as DD/MM/YYYY, for display only. Stored and linked values stay as YYYY-MM-DD. */
+const slashDate = (iso) => { const [y, m, d] = String(iso || "").split("-"); return y ? `${d}/${m}/${y}` : ""; };
+
+
 const TABS = [["report", "End of day report", "reports"], ["process", "End of day process", "check"], ["months", "Closed months", "calendar"], ["log", "Reopen log", "history"]];
 const KINDS = [
   ["full", "Full end of day report"], ["sales", "Sales summary"], ["items", "Item sales and profit"], ["payments", "Payments"],
@@ -123,7 +127,7 @@ function reportView(el, view) {
 async function loadReport(el, date) {
   const box = el.querySelector("#nc-report");
   if (!box) return;
-  box.innerHTML = `<p class="muted">Loading the report for ${date}…</p>`;
+  box.innerHTML = `<p class="muted">Loading the report for ${slashDate(date)}…</p>`;
   try {
     const [rec, sales, returns, shifts] = await Promise.all([
       getDoc(doc(db, "nightCloses", date)).then((d) => (d.exists() ? d.data() : null)),
@@ -360,14 +364,13 @@ function processView(el, view) {
             : `<button class="btn primary sm" type="button" data-close="${d}" data-needs="nightclose:closeDay">${icon("check")}<span>End of day process</span></button>`;
           return `<li class="eod-row${isToday ? " is-today" : ""}">
             <div class="eod-day">
-              <strong>${d}</strong>
+              <strong>${slashDate(d)}</strong>
               <span class="eod-meta"><span class="pill ${st === "Closed" ? "ok" : ""}">${st}</span>${isToday ? `<span class="muted small">Today</span>` : ""}</span>
             </div>
             <div class="eod-figs">${rec
               ? `<span><small>Sales</small>${num(s.sales)}</span><span><small>Net</small>${money(s.net || 0)}</span>`
               : `<span class="muted small">Figures appear once the day is closed.</span>`}</div>
             <div class="eod-actions">
-              <button class="btn ghost sm" type="button" data-report="${d}">${icon("reports")}<span>Report</span></button>
               ${action}
             </div>
             ${lastText ? `<p class="eod-last muted small">${lastText}</p>` : ""}
@@ -375,7 +378,6 @@ function processView(el, view) {
         }).join("")}
       </ul>
     </section>`;
-  view.querySelectorAll("[data-report]").forEach((b) => b.addEventListener("click", () => { reportDate = b.dataset.report; showTab(el, "report"); }));
   view.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => openReview(el, b.dataset.close)));
   view.querySelectorAll("[data-reopen]").forEach((b) => b.addEventListener("click", () => reopenDay(el, b.dataset.reopen)));
 }
@@ -411,7 +413,7 @@ function monthsView(el, view) {
             <span class="muted small">${closed.length} closed${days.length > closed.length ? `, ${days.length - closed.length} reopened` : ""} · ${num(sales)} sales · Net ${money(net)}</span></summary>
           <ul class="eod-list">${days.sort((a, b) => (a.date < b.date ? 1 : -1)).map(({ date, rec }) => `
             <li class="eod-row">
-              <div class="eod-day"><strong>${date}</strong><span class="eod-meta"><span class="pill ${rec.status === "closed" ? "ok" : ""}">${rec.status === "closed" ? "Closed" : "Reopened"}</span></span></div>
+              <div class="eod-day"><strong>${slashDate(date)}</strong><span class="eod-meta"><span class="pill ${rec.status === "closed" ? "ok" : ""}">${rec.status === "closed" ? "Closed" : "Reopened"}</span></span></div>
               <div class="eod-figs">${rec.summary ? `<span><small>Sales</small>${num(rec.summary.sales)}</span><span><small>Net</small>${money(rec.summary.net || 0)}</span>` : ""}</div>
               <div class="eod-actions">
                 <button class="btn ghost sm" type="button" data-mreport="${date}">${icon("reports")}<span>Report</span></button>
@@ -488,14 +490,14 @@ function openReview(el, date) {
     { key: "audit", label: "Recording it in the audit log" },
   ];
   const fresh = () => STEPS.map((x) => ({ ...x, state: "pending", note: "" }));
-  openModal(`End of day process · ${date}`, `<div id="nc-review" class="form-grid"></div>`, (body, close) => {
+  openModal(`End of day process · ${slashDate(date)}`, `<div id="nc-review" class="form-grid"></div>`, (body, close) => {
     const box = body.querySelector("#nc-review");
     let st = fresh();
     const started = Date.now();
     let timer = null;
     const draw = (note = "", extra = "", actions = "") => {
       box.innerHTML = `
-        <h4 class="span-2">End of day process for ${esc(date)}</h4>
+        <h4 class="span-2">End of day process for ${esc(slashDate(date))}</h4>
         ${note ? `<p class="span-2 muted small">${note}</p>` : ""}
         <ol class="nc-progress span-2">${st.map((x) => `<li class="nc-step ${x.state}">
           <span class="nc-dot" aria-hidden="true">${x.state === "done" ? "✓" : x.state === "failed" ? "!" : x.state === "running" ? "…" : ""}</span>
@@ -510,7 +512,7 @@ function openReview(el, date) {
     const set = (key, state, note) => { const x = st.find((y) => y.key === key); if (x) { x.state = state; x.note = note || ""; } };
     const working = "The app is working through the day. Keep this window open until it finishes.";
     const start = async () => {
-      if (!(await confirmBox(`Run the end of day process for ${date}? If anything is still open or out of balance, the day will not close until it is fixed. When it closes, the day is frozen.`, { title: "End of day process", confirmText: "Run process" }))) return;
+      if (!(await confirmBox(`Run the end of day process for ${slashDate(date)}? If anything is still open or out of balance, the day will not close until it is fixed. When it closes, the day is frozen.`, { title: "End of day process", confirmText: "Run process" }))) return;
       st = fresh();
       st.slice(0, 5).forEach((x) => { x.state = "running"; });
       draw(working);
@@ -550,14 +552,21 @@ function openReview(el, date) {
         set("total", "done", `Sales ${num(r.summary?.sales)} · Net ${net}`);
         set("freeze", "done", "Frozen");
         set("audit", "done", "Saved");
-        draw(`Finished. Net ${net} for ${esc(date)}.`, "", `<button type="button" class="btn primary" data-cancel>Done</button>`);
-        toast(`${date} closed. Net ${net}.`, "success");
+        draw(`Finished. Net ${net} for ${esc(slashDate(date))}.`, "", `<button type="button" class="btn primary" data-cancel>Done</button>`);
+        toast(`${slashDate(date)} closed. Net ${net}.`, "success");
         await refresh(el);
       } catch (err) {
         clearInterval(timer);
         st.forEach((x) => { if (x.state === "running") x.state = "failed"; });
-        draw(`Not closed: ${esc(err.message)} Nothing was changed. Fix it and start the process again.`);
-        toast(err.message, "error");
+        // Each stop from the server gets a button to the screen that fixes it. The process comes back from that screen.
+        const msg = String(err.message || "");
+        let fix = "";
+        if (/cash shift/i.test(msg)) fix = `<a class="btn ghost sm" href="#/shift?back=nightclose|${esc(date)}">Go to Cash shift</a>`;
+        else if (/only up to today/i.test(msg)) fix = `<button class="btn ghost sm" type="button" data-months="1">Go to Closed months</button>`;
+        const list = `<ul class="nc-checks span-2"><li class="nc-check block"><div><strong>Fix first:</strong> ${esc(msg)}</div><div>${fix}</div></li></ul>`;
+        draw(`Not closed. Nothing was changed. Use the button to fix it, then start the process again.`, list);
+        box.querySelector("[data-months]")?.addEventListener("click", () => { close(); showTab(el, "months"); });
+        toast(msg, "error");
       }
     };
     draw("A closed day is frozen. Start the process to check the day. Anything still open or out of balance must be fixed before the day can close.", "", `<button type="button" class="btn ghost" data-cancel>Cancel</button><button type="button" class="btn primary" data-start>${icon("check")}<span>Start end of day process</span></button>`);
@@ -565,7 +574,7 @@ function openReview(el, date) {
 }
 
 function reopenDay(el, date) {
-  openModal(`Reopen ${date}`, `
+  openModal(`Reopen ${slashDate(date)}`, `
     <form id="nc-reopen" class="form-grid">
       <p class="muted small span-2">The day becomes editable again. Make the adjustments, then run the end of day process once more.</p>
       <label class="span-2">Reason for reopening<textarea name="reason" rows="2" required minlength="3" placeholder="e.g. wrong payment method on a sale"></textarea></label>
@@ -578,7 +587,7 @@ function reopenDay(el, date) {
       try {
         await post("/api/till", { action: "nightclose", op: "reopen", date, reason }, { secure: true });
         close();
-        toast(`${date} reopened. Run the end of day process again when the adjustments are done.`, "success");
+        toast(`${slashDate(date)} reopened. Run the end of day process again when the adjustments are done.`, "success");
         await refresh(el);
       } catch (err) {
         toast(err.message, "error");
