@@ -7,7 +7,7 @@ import { loadPolicy, consumeApproval } from "./approvals.js";
 import { needsApprovalFor } from "../js/approval-core.js";
 import { localNow } from "./report-job.js";
 import { notifyVoid } from "./whatsapp.js";
-import { assertDayOpen } from "./nightclose.js";
+import { assertDayOpen, businessDateOf } from "./nightclose.js";
 import { planReturn, applyAgg, summarize, returnJournal, refundSplits, fullyReturned, round2, ACCOUNTS } from "./till-calc.js";
 
 const DEFAULT_TZ = "Asia/Qatar";
@@ -77,7 +77,7 @@ export async function processReturn(staff, body) {
 
   const db = adminDb();
   const general = (await db.doc("settings/general").get()).data() || {};
-  const shopDate = localNow(new Date(), general.timezone || DEFAULT_TZ).date;
+  const shopDate = businessDateOf(new Date(), general, general.timezone || DEFAULT_TZ);
   const saleRef = db.collection("sales").doc(saleId);
   const aggRef = db.collection("saleReturns").doc(saleId);
   const counterRef = db.doc("counters/main");

@@ -6,6 +6,9 @@ import { db, doc, getDoc, setDoc, addDoc, collection, serverTimestamp, sessionId
    (settings/general and settings/roles) from Administration → Settings.   */
 
 export const DEFAULT_SETTINGS = {
+  // Automatic night run: when on, the business date changes at this time and the previous day is closed then.
+  nightRunEnabled: false,
+  nightRunTime: "02:00",
   shopName: "My Pharmacy",
   shopAddress: "",
   shopPhone: "",
@@ -354,7 +357,18 @@ export function kpiTone(label = "") {
 export const emptyNote = (title, text) => `<div class="empty-note"><strong>${esc(title)}</strong><p class="muted small">${esc(text)}</p></div>`;
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-export const todayISO = () => new Date().toLocaleDateString("en-CA");
+// The business date: the calendar date, but until the night run time it is still the previous day.
+export function businessDate(now = new Date(), cfg = settings) {
+  const calendar = now.toLocaleDateString("en-CA");
+  if (!cfg?.nightRunEnabled) return calendar;
+  const m = /^(\d{2}):(\d{2})$/.exec(String(cfg.nightRunTime || ""));
+  const runMinutes = m ? Number(m[1]) * 60 + Number(m[2]) : 120;
+  if (now.getHours() * 60 + now.getMinutes() >= runMinutes) return calendar;
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).toLocaleDateString("en-CA");
+}
+export const todayISO = () => businessDate(new Date());
+/** "2026-01-01" shown as "01.01.26". */
+export const dmy = (iso) => { const [y, m, d] = String(iso || "").split("-"); return y ? `${d}.${m}.${y.slice(2)}` : ""; };
 /** A Firestore timestamp's date in the shop's own clock, as "2026-12-14". */
 export const localDateOf = (ts) => (ts?.toDate ? ts.toDate() : new Date(ts)).toLocaleDateString("en-CA");
 /** Now, in the shop's own clock, as "2026-12-14 04:20". (toISOString would show UTC, three hours behind Qatar.) */

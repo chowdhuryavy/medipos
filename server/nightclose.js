@@ -3,7 +3,7 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "./firebase-admin.js";
 import { httpError } from "./errors.js";
-import { localNow } from "./report-job.js";
+import { localNow, previousDay } from "./report-job.js";
 
 const DEFAULT_TZ = "Asia/Qatar";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -50,7 +50,7 @@ export async function processNightClose(staff, body, canDo) {
   if (!DATE.test(date)) throw httpError(400, "Choose the day first.");
   const db = adminDb();
   const general = (await db.doc("settings/general").get()).data() || {};
-  const today = localNow(new Date(), general.timezone || DEFAULT_TZ).date;
+  const today = businessDateOf(new Date(), general, general.timezone || DEFAULT_TZ);
   if (date > today) throw httpError(400, "A day can be closed only up to today.");
   const ref = db.doc(`nightCloses/${date}`);
   const who = { by: staff.name, byUid: staff.uid };
@@ -82,4 +82,81 @@ export async function processNightClose(staff, body, canDo) {
     tx.set(db.collection("audit").doc(), { action: "nightclose.reopen", ...who, details: { date, reason }, at: FieldValue.serverTimestamp() });
     return { ok: true, date, status: "reopened" };
   });
+}
+
+/* ───────── Business date and automatic night run ───────── */
+
+const runMinutesOf = (general) => {
+  const m = /^(\d{2}):(\d{2})$/.exec(String(general.nightRunTime || ""));
+  return m ? Number(m[1]) * 60 + Number(m[2]) : 120;
+};
+
+/** The business date: the calendar date, but until the night run time it is still the previous day. */
+export function businessDateOf(now, general, tz) {
+  const { date, minutes } = localNow(now, tz);
+  if (!general.nightRunEnabled) return date;
+  return minutes >= runMinutesOf(general) ? date : previousDay(date);
+}
+
+async function notifyAdmins(db, title, body) {
+  await db.collection("notifications").add({ roles: ["admin"], kind: "nightrun", title, body, link: "nightclose", readBy: [], createdBy: "system", createdAt: FieldValue.serverTimestamp() });
+}
+
+/** Items the run cannot block on, recorded with the day so the admin can check them. */
+async function autoWarnings(db, target) {
+  const warnings = [];
+  const [bills, approvals, entries, shifts] = await Promise.all([
+    db.collection("openBills").limit(500).get(),
+    db.collection("approvals").where("status", "in", ["pending", "partly approved"]).get(),
+    db.collection("pendingEntries").where("status", "==", "pending").get(),
+    db.collection("shifts").where("date", "==", target).get(),
+  ]);
+  if (bills.size) warnings.push(`${bills.size} open bill(s) in the till`);
+  if (approvals.size) warnings.push(`${approvals.size} approval request(s) waiting`);
+  if (entries.size) warnings.push(`${entries.size} journal entr${entries.size === 1 ? "y" : "ies"} waiting for approval`);
+  for (const d of shifts.docs) {
+    const x = d.data();
+    if (x.status === "closed" && round2(x.difference) !== 0) warnings.push(`Cash difference ${round2(x.difference)} on ${x.openedBy || "a"} shift`);
+  }
+  return warnings;
+}
+
+/**
+ * Called by the scheduler. From the night run time, closes the previous business day automatically.
+ * It waits while a cash shift is still open (and tells the admin once), and it never closes a day someone reopened.
+ */
+export async function runAutoNightRun(now = new Date()) {
+  const db = adminDb();
+  const general = (await db.doc("settings/general").get()).data() || {};
+  if (!general.nightRunEnabled) return { skipped: "automatic night run is off" };
+  const tz = general.timezone || DEFAULT_TZ;
+  const { date, minutes } = localNow(now, tz);
+  if (minutes < runMinutesOf(general)) return { skipped: "before the run time" };
+  const target = previousDay(date);
+  const ref = db.doc(`nightCloses/${target}`);
+  const cur = await ref.get();
+  if (cur.exists && cur.data().status === "closed") return { ok: true, day: target, already: true };
+  if (cur.exists && cur.data().status === "reopened") return { skipped: `${target} was reopened by a person, so the automatic run waits for them` };
+
+  const open = await db.collection("shifts").where("status", "==", "open").limit(1).get();
+  if (!open.empty) {
+    const state = db.doc("settings/nightRunState");
+    if ((await state.get()).data()?.notifiedFor !== target) {
+      await state.set({ notifiedFor: target }, { merge: true });
+      await notifyAdmins(db, `Night run waiting for ${target}`, "A cash shift is still open, so the day has not closed yet. Close the shift, then the run will close the day on its next check.");
+    }
+    return { blocked: "open cash shifts", day: target };
+  }
+
+  const warnings = await autoWarnings(db, target);
+  const summary = await summarize(db, target);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (snap.exists && snap.data().status === "closed") return;
+    const history = [...((snap.exists && snap.data().history) || []), { action: "closed", at: new Date().toISOString(), by: "Automatic night run", byUid: "", warnings }];
+    tx.set(ref, { date: target, status: "closed", summary, closedAt: FieldValue.serverTimestamp(), by: "Automatic night run", byUid: "", history });
+  });
+  await notifyAdmins(db, `Night run closed ${target}`, `Net ${summary.net}. ${warnings.length ? `To check: ${warnings.join("; ")}.` : "Nothing was left open."}`);
+  await db.collection("audit").add({ action: "nightclose.auto", by: "Automatic night run", byUid: "", details: { date: target, net: summary.net, warnings }, at: FieldValue.serverTimestamp() });
+  return { ok: true, day: target, net: summary.net, warnings: warnings.length };
 }

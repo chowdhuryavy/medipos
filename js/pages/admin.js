@@ -306,6 +306,10 @@ const FIELDS = [
     ["receiptFooter", "Receipt footer message", "text"],
     ["emailFooter", "Footer line in emails", "text"],
   ]],
+  ["Automatic night run", [
+    ["nightRunEnabled", "Run the night close automatically at the time below", "bool"],
+    ["nightRunTime", "Night run time, 24-hour (e.g. 02:00). The business date changes at this time and the previous day is closed then.", "text"],
+  ]],
   ["Money & tax", [
     ["currency", "Currency code (e.g. QAR, SAR, USD, AED, BDT)", "text"],
     ["currencySymbol", "Currency symbol shown on screens and receipts (e.g. ৳, ر.ق, $) — leave empty to use the code", "text"],

@@ -3130,3 +3130,6 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 .nc-step.running .nc-dot { border-color: #0f766e; color: #0f766e; animation: nc-pulse 1s infinite; }
 .nc-step.failed .nc-dot { background: #dc2626; border-color: #dc2626; color: #fff; }
 @keyframes nc-pulse { 50% { opacity: .35; } }
+
+/* Business date in the top bar. */
+.biz-date { font-size: 12px; color: var(--muted, #64748b); white-space: nowrap; }

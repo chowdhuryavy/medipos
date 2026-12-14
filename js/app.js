@@ -9,7 +9,7 @@ import { startUpdateWatch } from "./updates.js";
 import { firebaseConfig, APP_NAME, APP_VERSION } from "./config.js";
 import { designCredit } from "./credit.js";
 import { startIdleLogout, stopIdleLogout } from "./idle.js";
-import { session, roles, settings, whatsapp, icon, esc, can, loadSettings, DEFAULT_ROLES, openModal, toast, confirmBox, alertBox, withTimeout, gateButtons } from "./core.js";
+import { session, roles, settings, whatsapp, icon, esc, can, loadSettings, DEFAULT_ROLES, openModal, toast, confirmBox, alertBox, withTimeout, gateButtons, todayISO, dmy } from "./core.js";
 import { startNotifications, toggleNotifications, runStockChecks } from "./notifications.js";
 import "./scanner.js";
 
@@ -686,6 +686,7 @@ function buildShell() {
           </button>
           <div class="topbar-title"><strong class="topbar-shop">${esc(shopLabel(settings))}</strong><small id="page-title"></small></div>
           <div class="grow"></div>
+          <span class="biz-date" id="biz-date" title="Business date: sales and shifts are recorded on this date until the night run"></span>
           <span class="clock" id="clock"></span>
           <button class="icon-btn bell-btn" id="bell-btn" type="button" aria-label="Notifications" title="Notifications">${icon("bell")}<span class="bell-count" id="bell-count" hidden></span></button>
           <button class="icon-btn" id="theme-btn" aria-label="Toggle dark mode">${icon(document.documentElement.dataset.theme === "dark" ? "sun" : "moon")}</button>
@@ -729,6 +730,8 @@ function buildShell() {
   const tick = () => {
     const text = clockFmt.format(new Date());
     const title = shopZone || Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    const bizEl = document.getElementById("biz-date");
+    if (bizEl) bizEl.textContent = `Business date ${dmy(todayISO())}`;
     const top = document.getElementById("clock");
     if (top) { top.textContent = text; top.title = title; }
   };

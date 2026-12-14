@@ -1,7 +1,7 @@
 // Night close, in three tabs: End of day report (view, preview, print), End of day process (close and reopen days,
 // with a review first), and Reopen log (every reopening, with its reason).
 import { db, collection, doc, getDoc, getDocs, query, where, orderBy, limit } from "../firebase.js";
-import { esc, money, icon, toast, confirmBox, openModal, todayISO, settings } from "../core.js";
+import { esc, money, icon, toast, confirmBox, openModal, todayISO, settings, dmy } from "../core.js";
 import { post } from "../api.js";
 
 const TABS = [["report", "End of day report", "reports"], ["process", "End of day process", "check"], ["log", "Reopen log", "history"]];
@@ -30,6 +30,7 @@ export async function render(el) {
   reportDate = today;
   el.innerHTML = `
     <div class="tabs" role="tablist">${TABS.map(([k, l, i], n) => `<button class="tab${n === 0 ? " active" : ""}" role="tab" data-nctab="${k}">${icon(i)}<span>${l}</span></button>`).join("")}</div>
+    <p class="muted small">Business date ${dmy(today)}${settings.nightRunEnabled ? ` · automatic night run at ${esc(settings.nightRunTime)}` : " · automatic night run is off"}</p>
     <div id="nc-view"><p class="muted">Loading…</p></div>`;
   el.querySelectorAll("[data-nctab]").forEach((b) => b.addEventListener("click", () => showTab(el, b.dataset.nctab)));
   const loaded = await loadCloses(el);

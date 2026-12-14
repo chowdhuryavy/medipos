@@ -1,6 +1,6 @@
 // Offline shell. Caches the app's own files so the app can open without a connection.
 // Business data is never cached here: it lives in Firestore, and API calls are never stored.
-const VERSION = "medipos-shell-v3";
+const VERSION = "medipos-shell-v4";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(["/", "/index.html"]).catch(() => {})));
@@ -31,19 +31,14 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // Scripts, styles and images: answer from the saved copy at once (fast repeat loads), and refresh it in the background.
-  // A new release is picked up on the next load after it is deployed.
+  // Scripts, styles and images: network first, so a reload always runs the newest release (otherwise an old copy
+  // runs, the update check sees the newer version, and the update notice comes back). The saved copy is used only offline.
   e.respondWith(
-    caches.open(VERSION).then((cache) =>
-      cache.match(e.request).then((cached) => {
-        const refresh = fetch(e.request)
-          .then((res) => {
-            if (res.ok) cache.put(e.request, res.clone());
-            return res;
-          })
-          .catch(() => cached);
-        return cached || refresh;
-      }),
-    ),
+    fetch(e.request)
+      .then((res) => {
+        if (res.ok) caches.open(VERSION).then((c) => c.put(e.request, res.clone()));
+        return res;
+      })
+      .catch(() => caches.match(e.request)),
   );
 });
