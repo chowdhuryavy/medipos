@@ -3121,3 +3121,12 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
   .nc-print-area { position: absolute; left: 0; top: 0; width: 100%; }
   .nc-filter, .back-banner, .sidebar, .topbar { display: none !important; }
 }
+
+/* Night close: progress of the end of day process. */
+.nc-progress { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+.nc-step { display: flex; gap: 10px; align-items: center; }
+.nc-dot { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--line, #cbd5e1); font-size: 12px; flex: none; }
+.nc-step.done .nc-dot { background: #16a34a; border-color: #16a34a; color: #fff; }
+.nc-step.running .nc-dot { border-color: #0f766e; color: #0f766e; animation: nc-pulse 1s infinite; }
+.nc-step.failed .nc-dot { background: #dc2626; border-color: #dc2626; color: #fff; }
+@keyframes nc-pulse { 50% { opacity: .35; } }

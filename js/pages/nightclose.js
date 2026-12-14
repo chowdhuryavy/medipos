@@ -280,14 +280,40 @@ function openReview(el, date) {
     }));
     run.addEventListener("click", async () => {
       run.disabled = true;
+      const steps = [
+        { label: "Checked the day's open items", state: "done" },
+        { label: "Totalling the day's sales, returns and voids, and freezing the day", state: "running" },
+        { label: "Saving the day and recording it in the audit log", state: "pending" },
+      ];
+      const started = Date.now();
+      const show = (note = "") => {
+        box.innerHTML = `
+          <h4 class="span-2">Running the end of day process for ${esc(date)}</h4>
+          <ol class="nc-progress span-2">${steps.map((st) => `<li class="nc-step ${st.state}">
+            <span class="nc-dot" aria-hidden="true">${st.state === "done" ? "✓" : st.state === "failed" ? "!" : st.state === "running" ? "…" : ""}</span>
+            <span>${esc(st.label)}${st.state === "running" ? ` <span class="muted small">· working (${Math.round((Date.now() - started) / 1000)}s)</span>` : ""}</span>
+          </li>`).join("")}</ol>
+          ${note ? `<p class="span-2 muted small">${esc(note)}</p>` : ""}
+          <div class="form-actions span-2"><button type="button" class="btn ghost" data-cancel>Close this window</button></div>`;
+        box.querySelector("[data-cancel]").addEventListener("click", close);
+      };
+      show("The day is being totalled on the server. Keep this window open until it finishes.");
+      const timer = setInterval(() => { if (box.isConnected && steps[1].state === "running") show("The day is being totalled on the server. Keep this window open until it finishes."); }, 1000);
       try {
         const warnings = warns.map((c) => c.title);
         const r = await post("/api/till", { action: "nightclose", op: "close", date, warnings }, { secure: true });
-        close();
+        clearInterval(timer);
+        steps[1].state = "done";
+        steps[2].state = "done";
+        show(`Finished. Net ${money(r.summary?.net || 0)} for ${date}.`);
         toast(`${date} closed. Net ${money(r.summary?.net || 0)}.`, "success");
         await refresh(el);
+        setTimeout(() => close(), 900);
       } catch (err) {
-        run.disabled = false;
+        clearInterval(timer);
+        steps[1].state = "failed";
+        steps[2].state = "pending";
+        show(`Not closed: ${err.message} Nothing was changed. Fix it and run the process again.`);
         toast(err.message, "error");
       }
     });
