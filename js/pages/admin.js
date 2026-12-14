@@ -4,6 +4,7 @@ import { VERSION } from "../version.js";
 import { waitForLiveVersion } from "../updates.js";
 import { viewWhatsAppGroup } from "../admin-whatsapp.js";
 import { viewHardware } from "../admin-hardware.js";
+import { viewApprovalPolicy } from "../admin-approvals.js";
 
 import {
   auth, db, initializeApp, deleteApp, getAuth, createUserWithEmailAndPassword, signOut,
@@ -30,7 +31,7 @@ import { REPORTS } from "../report-tables.js";
 
 const TAB_PAGE = {
   users: "admin-staff", locked: "admin-staff", settings: "admin-settings", versions: "admin-settings", health: "admin-settings", buttons: "admin-settings",
-  emailtest: "admin-email", lists: "admin-lists", discounts: "admin-discounts", roles: "admin-roles", branding: "admin-branding", hardware: "admin-settings",
+  emailtest: "admin-email", lists: "admin-lists", discounts: "admin-discounts", roles: "admin-roles", branding: "admin-branding", hardware: "admin-settings", approvals: "admin-settings",
   reports: "admin-reports", backup: "admin-backup", reset: "admin-reset", integrations: "admin-integrations", whatsapp: "admin-integrations", audit: "admin-audit",
 };
 const TABS = [
@@ -51,6 +52,7 @@ const TABS = [
   ["whatsapp", "WhatsApp", "send"],
   ["buttons", "Button style", "menu"],
   ["hardware", "Printer & cash drawer", "menu"],
+  ["approvals", "Approvals & limits", "accounting"],
   ["audit", "Activity log", "search"],
 ];
 const PAGE_NAMES = {
@@ -67,7 +69,7 @@ const PAGE_NAMES = {
 // A screen shows only when the person may view it in the matrix (the administrator may see all).
 const GROUPS = [
   { key: "staff", label: "Staff & access", icon: "userPlus", tabs: ["users", "locked", "roles"] },
-  { key: "shop", label: "Shop setup", icon: "building", tabs: ["settings", "lists", "discounts", "branding", "buttons", "hardware"] },
+  { key: "shop", label: "Shop setup", icon: "building", tabs: ["settings", "lists", "discounts", "branding", "buttons", "hardware", "approvals"] },
   { key: "mail", label: "Email & reports", icon: "mail", tabs: ["emailtest", "reports", "backup", "integrations"] },
   { key: "system", label: "System", icon: "shield", tabs: ["versions", "health", "audit", "reset"] },
   { key: "whatsapp", label: "WhatsApp", icon: "whatsapp", tabs: ["whatsapp"] },
@@ -85,7 +87,7 @@ export async function render(el) {
     <div id="adm-body"></div>`;
   const sub = el.querySelector("#adm-sub");
   const body = el.querySelector("#adm-body");
-  const views = { hardware: viewHardware, users: viewUsers, locked: viewLocked, settings: viewSettings, versions: viewVersions, health: viewHealth, emailtest: viewEmailTest, lists: viewLists, discounts: viewDiscounts, roles: viewRoles, branding: viewBranding, reports: viewScheduledReports, backup: viewBackup, integrations: viewIntegrations, whatsapp: viewWhatsAppGroup, audit: viewAudit, buttons: viewButtonStyle, reset: viewReset };
+  const views = { hardware: viewHardware, approvals: viewApprovalPolicy, users: viewUsers, locked: viewLocked, settings: viewSettings, versions: viewVersions, health: viewHealth, emailtest: viewEmailTest, lists: viewLists, discounts: viewDiscounts, roles: viewRoles, branding: viewBranding, reports: viewScheduledReports, backup: viewBackup, integrations: viewIntegrations, whatsapp: viewWhatsAppGroup, audit: viewAudit, buttons: viewButtonStyle, reset: viewReset };
   const go = async (tab) => {
     sub.querySelectorAll("[data-tab]").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
     body.innerHTML = `<div class="skeleton"></div>`;
@@ -304,7 +306,6 @@ const FIELDS = [
     ["currency", "Currency code (e.g. QAR, SAR, USD, AED, BDT)", "text"],
     ["currencySymbol", "Currency symbol shown on screens and receipts (e.g. ৳, ر.ق, $) — leave empty to use the code", "text"],
     ["defaultVatRate", "Default VAT %", "number"],
-    ["maxDiscountPct", "Maximum discount % cashiers can give", "number"],
     ["allowCreditSales", "Allow sales on account (credit)", "bool"],
     ["allowPriceChange", "Let cashiers raise prices (lowest price is always enforced)", "bool"],
   ]],

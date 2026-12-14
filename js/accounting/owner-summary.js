@@ -18,7 +18,7 @@ export async function viewOwnerSummary(body) {
     safe(getDocs(query(collection(db, "batches"), where("remaining", ">", 0), limit(3000)))),
     safe(getDocs(query(collection(db, "customers"), limit(1000)))),
     safe(getDocs(query(collection(db, "suppliers"), limit(1000)))),
-    safe(getDocs(query(collection(db, "pendingEntries"), where("status", "==", "pending"), limit(100)))),
+    safe(getDocs(query(collection(db, "approvals"), where("kind", "==", "journal"), where("status", "in", ["pending", "partly approved"]), limit(100)))),
   ]);
 
   const today = todayISO();

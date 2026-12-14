@@ -3,6 +3,7 @@
 // Rows can be ticked one by one, or all shown rows at once with the top box, and then voided or deleted together.
 import { db, collection, doc, getDoc, getDocs, addDoc, deleteDoc, query, orderBy, limit, serverTimestamp, runTransaction, increment } from "../firebase.js";
 import { post } from "../api.js";
+import { withApproval } from "../approval-flow.js";
 import { esc, icon, toast, openModal, money, fmtDateTime, calcTotals, round2, audit, session, confirmBox, settings, buildJournal, todayISO, onSubmit, canAct, fieldError } from "../core.js";
 import { reserveJv, writeVoucher } from "../journal.js";
 import { unitsOf } from "../packs.js";
@@ -257,8 +258,7 @@ const canDeleteSale = () => session.role === "admin";
  * customer balance and the journal entry. With reopen, its items also go back onto a check in Open bills, to change and
  * charge again. The server refuses a reopen of a sale that already has returns, so only whole sales are reopened.
  */
-export async function voidSale(saleId, reason, { reopen = false, approver } = {}) {
-  if (!approver?.approverEmail || !approver?.approverPassword) throw new Error("An administrator must approve this.");
+export async function voidSale(saleId, reason, { reopen = false } = {}) {
   const saleRef = doc(db, "sales", saleId);
   const snap = await getDoc(saleRef);
   if (!snap.exists()) throw new Error("This sale is no longer there.");
@@ -287,10 +287,10 @@ export async function voidSale(saleId, reason, { reopen = false, approver } = {}
   }
 
   // The server reverses everything that was sold and returns the journal number.
-  const r = await post("/api/till", {
-    action: "return", kind: "void", saleId, lines: [], reason,
-    approverEmail: approver.approverEmail, approverPassword: approver.approverPassword,
-  }, { secure: true });
+  // A void or reopen needs an approval when the rules say so; the approver approves it from the Approvals page.
+  const r = await withApproval(reopen ? "reopen" : "void", { saleId, reason }, (approvalId) => post("/api/till", {
+    action: "return", kind: "void", saleId, lines: [], reason, reopen, approvalId,
+  }, { secure: true }));
 
   await addDoc(collection(db, "voidedBills"), {
     source: reopen ? "closed sale (reopened)" : "closed sale", ref: s.invoiceNo, reason, total: Number(s.total) || 0,
@@ -313,9 +313,7 @@ function askReason(title, onOk, { confirmText = "Void" } = {}) {
   openModal(title, `
     <form id="rs-form" class="form-grid">
       <label class="span-2">Reason<textarea name="reason" required rows="2" minlength="3" placeholder="Why is this being changed?"></textarea></label>
-      <label>Administrator email<input name="approverEmail" type="email" autocomplete="off" required /></label>
-      <label>Administrator password<input name="approverPassword" type="password" autocomplete="new-password" required /></label>
-      <p class="muted small span-2">An administrator must approve every void and reopen. Their password is checked on the server.</p>
+      <p class="muted small span-2">A void or reopen may need an approval, set by the administrator. If it does, you wait for it on screen.</p>
       <div class="form-actions span-2"><button type="button" class="btn ghost" data-cancel>Back</button><button class="btn primary" type="submit">${esc(confirmText)}</button></div>
     </form>`, (mb, close) => {
     mb.querySelector("[data-cancel]").addEventListener("click", close);
@@ -323,8 +321,7 @@ function askReason(title, onOk, { confirmText = "Void" } = {}) {
       const fd = new FormData(e.target);
       const reason = String(fd.get("reason") || "").trim();
       if (reason.length < 3) return fieldError(e.target, "reason", "Write the reason (at least 3 letters).");
-      const approver = { approverEmail: String(fd.get("approverEmail") || "").trim(), approverPassword: String(fd.get("approverPassword") || "") };
-      await onOk(reason, approver);
+      await onOk(reason);
       close();
     });
   }, { stack: true });
@@ -351,8 +348,8 @@ async function closedTab(body, ctx = {}) {
           // A voided bill is skipped; the rest are voided one by one with the same reason.
           const todo = rows.filter((s) => s.status !== "voided");
           if (!todo.length) return toast("The selected bills are already voided.", "info");
-          askReason(`Void ${plural(todo.length, "closed bill")}`, async (reason, approver) => {
-            const res = await eachRow(todo, (s) => voidSale(s.id, reason, { approver }));
+          askReason(`Void ${plural(todo.length, "closed bill")}`, async (reason) => {
+            const res = await eachRow(todo, (s) => voidSale(s.id, reason));
             bulkToast("voided. Stock and journal entries reversed", res);
             body._sel = new Set();
             await reload();
@@ -375,17 +372,17 @@ async function closedTab(body, ctx = {}) {
       }));
       c.querySelectorAll("[data-void-sale]").forEach((b) => b.addEventListener("click", () => {
         const sale = list.find((x) => x.id === b.dataset.voidSale);
-        askReason(`Void ${sale.invoiceNo || "closed bill"}`, async (reason, approver) => {
-          try { await voidSale(sale.id, reason, { approver }); toast("Closed bill voided. Stock and journal entry reversed.", "success"); }
+        askReason(`Void ${sale.invoiceNo || "closed bill"}`, async (reason) => {
+          try { await voidSale(sale.id, reason); toast("Closed bill voided. Stock and journal entry reversed.", "success"); }
           catch (err) { toast(err.message, "error"); }
           await reload();
         });
       }));
       c.querySelectorAll("[data-reopen-sale]").forEach((b) => b.addEventListener("click", () => {
         const sale = list.find((x) => x.id === b.dataset.reopenSale);
-        askReason(`Reopen ${sale.invoiceNo || "closed bill"}`, async (reason, approver) => {
+        askReason(`Reopen ${sale.invoiceNo || "closed bill"}`, async (reason) => {
           try {
-            const r = await voidSale(sale.id, reason, { reopen: true, approver });
+            const r = await voidSale(sale.id, reason, { reopen: true });
             toast(`${r.invoiceNo} is open again. Find it under Open bills.`, "success");
           } catch (err) { toast(err.message, "error"); }
           await reload();

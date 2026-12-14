@@ -258,7 +258,7 @@ function loginSide() {
   return `
   <aside class="login-side" aria-hidden="true">
     <div class="shop3d">
-      <video class="scene-video" src="img/pharmacy-loop.mp4" autoplay muted loop playsinline preload="metadata" aria-hidden="true"></video>
+      <video class="scene-video" src="img/pharmacy-loop.mp4" autoplay muted loop playsinline preload="none" aria-hidden="true"></video>
       <div class="shop3d-sign">
         <svg viewBox="0 0 1482 833" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <rect x="470" y="12" width="540" height="${signH}" rx="14" fill="#0b4f4a" fill-opacity=".92"/>
@@ -278,12 +278,14 @@ function loginSide() {
   </aside>`;
 }
 
-function showLogin(message = "", tone = "error") {
+function showLogin(message = "", tone = "error", prefillEmail = "") {
   setState("login");
+  // On phones the brand panel (and its 3 MB video) is not built at all: the sign-in form is all that is needed.
+  const wide = window.matchMedia("(min-width: 901px)").matches;
   root.innerHTML = `
-    <section class="login-screen has-side">
+    <section class="login-screen${wide ? " has-side" : ""}">
       <div class="login-art" aria-hidden="true"><span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span></div>
-      ${loginSide()}
+      ${wide ? loginSide() : ""}
       <div class="login-card">
         ${logoHtml(icon("pos"))}
         <h1>${esc(branding.appName || "Health Dose Pharmacy")}${branding.shopNameBn ? `<span class="login-bn">${esc(String(branding.shopNameBn).trim())}</span>` : ""}</h1>
@@ -291,7 +293,7 @@ function showLogin(message = "", tone = "error") {
         ${message ? `<div class="alert ${tone === "ok" ? "ok" : ""}" role="alert">${esc(message)}</div>` : ""}
         <form id="login-form" novalidate class="login-form">
           <label class="field"><span class="field-label">Email</span>
-            <span class="input-wrap">${icon("mail")}<input type="email" name="email" inputmode="email" autocomplete="username" placeholder="Email" required /></span></label>
+            <span class="input-wrap">${icon("mail")}<input type="email" name="email" inputmode="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(prefillEmail)}" placeholder="Email" required /></span></label>
           <label class="field"><span class="field-label">Password</span>
             <span class="input-wrap">${icon("lock")}<input type="password" name="password" autocomplete="current-password" placeholder="Password" required />
               <button type="button" class="eye" id="eye-login" aria-label="Show password">${icon("eye")}</button></span></label>
@@ -321,12 +323,23 @@ function showLogin(message = "", tone = "error") {
     btn.disabled = true;
     btn.classList.add("loading");
     btn.querySelector("span").textContent = "Signing in…";
+    // On a slow mobile connection, say so instead of leaving the button spinning with no explanation.
+    const slow = setTimeout(() => toast("Still signing in. This can take a moment on a slow connection.", "info"), 12000);
     try {
       await signInWithEmailAndPassword(auth, email, password);
+      clearTimeout(slow);
       startSessionLog("login");
     } catch (err) {
+      clearTimeout(slow);
       const wrong = ["auth/invalid-credential", "auth/wrong-password", "auth/user-not-found"].includes(err?.code);
-      showLogin(wrong ? await countWrongPassword(email) : friendlyError(err));
+      // Show the message at once and keep what was typed; the lock check runs in the background.
+      showLogin(wrong ? "Wrong email or password." : friendlyError(err), "error", email);
+      if (wrong) {
+        countWrongPassword(email).then((msg) => {
+          const alert = document.querySelector(".login-card .alert");
+          if (alert && msg !== "Wrong email or password.") alert.textContent = msg;
+        }).catch(() => {});
+      }
     }
   });
 }

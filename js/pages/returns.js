@@ -4,6 +4,7 @@ import { db, collection, doc, getDoc, getDocs, query, where, orderBy, limit } fr
 import { money, esc, icon, toast, confirmBox, fmtDateTime, withBusy, todayISO } from "../core.js";
 import { autoSendToParty } from "../whatsapp-auto.js";
 import { post } from "../api.js";
+import { withApproval } from "../approval-flow.js";
 import { postWithVoucher } from "../journal.js";
 import { openCashDrawer } from "../hardware.js";
 import { scanCode } from "../scanner.js";
@@ -80,8 +81,6 @@ async function showSale(el, invoiceNo) {
       </table></div>
       <form id="rt-form" class="form-grid">
         <label class="span-2">Reason<input name="reason" minlength="3" required placeholder="e.g. wrong strength, damaged pack" /></label>
-        <label>Administrator email<input name="approverEmail" type="email" autocomplete="off" required /></label>
-        <label>Administrator password<input name="approverPassword" type="password" autocomplete="new-password" required /></label>
         <div class="form-actions span-2">
           <button class="btn ghost" type="button" id="rt-void-sel" ${hasService || voided ? "disabled" : ""}>${icon("x")}<span>Void selected items</span></button>
           <button class="btn ghost" type="button" id="rt-void" ${hasService || voided ? "disabled" : ""}>${icon("x")}<span>Void whole sale</span></button>
@@ -92,13 +91,11 @@ async function showSale(el, invoiceNo) {
 
   const form = out.querySelector("#rt-form");
   const reasonOf = () => String(form.elements.reason.value || "").trim();
-  const approverOf = () => ({ approverEmail: form.elements.approverEmail.value.trim(), approverPassword: form.elements.approverPassword.value });
   const after = async (r, what) => {
     toast(`${what} saved. ${r.jvNo} posted. Refund ${money(r.refund)}.`, "success");
     // A refund that comes partly or wholly from cash opens the drawer, when the cash drawer is set up.
     const paidCash = (sale.payments || []).some((p) => p.key === "cash" && Number(p.amount) > 0);
     if (paidCash && Number(r.refund) > 0) openCashDrawer(`${what} ${sale.invoiceNo || ""}`).catch((err) => toast(`Cash drawer did not open: ${err.message}`, "error"));
-    form.elements.approverPassword.value = "";
     await showSale(el, invoiceNo);
     await showRecent(el);
   };
@@ -112,7 +109,7 @@ async function showSale(el, invoiceNo) {
     if (reasonOf().length < 3) return toast("Write the reason (at least 3 letters).", "error");
     const btn = form.querySelector("button[type=submit]");
     withBusy(btn, async () => {
-      const r = await postWithVoucher(() => post("/api/till", { action: "return", kind: "return", saleId: sale.id, lines, reason: reasonOf(), ...approverOf() }, { secure: true }), (x) => x.jvNo);
+      const r = await postWithVoucher(() => withApproval("return", { saleId: sale.id, reason: reasonOf() }, (approvalId) => post("/api/till", { action: "return", kind: "return", saleId: sale.id, lines, reason: reasonOf(), approvalId }, { secure: true })), (x) => x.jvNo);
       await after(r, "Return");
       if (sale.customerId) {
         const cust = (await getDoc(doc(db, "customers", sale.customerId))).data();
@@ -121,7 +118,7 @@ async function showSale(el, invoiceNo) {
     }).catch((err) => toast(err.message, "error"));
   });
 
-  // Void the selected items, or the whole remaining sale. Both need a reason, a confirmation and the approver's password.
+  // Void the selected items, or the whole remaining sale. Both need a reason and a confirmation. If an approval is needed, you wait for it on screen.
   const selectedLines = () => [...out.querySelectorAll(".rt-q")]
     .map((i) => ({ index: Number(i.dataset.q), qty: Number(i.value) || 0 }))
     .filter((l) => l.qty > 0);
@@ -136,7 +133,7 @@ async function showSale(el, invoiceNo) {
     if (!ok) return;
     const btn = out.querySelector(btnId);
     withBusy(btn, async () => {
-      const r = await postWithVoucher(() => post("/api/till", { action: "return", kind: "void", saleId: sale.id, lines, reason: reasonOf(), ...approverOf() }, { secure: true }), (x) => x.jvNo);
+      const r = await postWithVoucher(() => withApproval("void", { saleId: sale.id, reason: reasonOf() }, (approvalId) => post("/api/till", { action: "return", kind: "void", saleId: sale.id, lines, reason: reasonOf(), approvalId }, { secure: true })), (x) => x.jvNo);
       await after(r, "Void");
     }).catch((err) => toast(err.message, "error"));
   };

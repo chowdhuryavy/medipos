@@ -21,7 +21,8 @@ import { viewSegmentMatrix } from "../accounting/segment-matrix.js";
 import { viewSearch } from "../accounting/search.js";
 import { viewBankRec } from "../accounting/bank-rec.js";
 import { viewRecurring } from "../accounting/recurring.js";
-import { viewApprovals, approvalThreshold, needsApproval, sendForApproval } from "../accounting/approvals.js";
+import { viewApprovals, sendForApproval } from "../accounting/approvals.js";
+import { loadPolicy, journalNeedsApproval } from "../approval-policy.js";
 import { viewAgeing } from "../accounting/ageing.js";
 import { viewTaxSummary } from "../accounting/tax-summary.js";
 import { viewAttachments } from "../accounting/attachments.js";
@@ -817,8 +818,8 @@ async function openManualEntry(accounts, reload) {
         }
         const journal = buildJournal({ date: String(f.get("date")), memo: String(f.get("memo")), ref: String(f.get("ref") || ""), lines });
         // Above the approval threshold, staff without Accounting edit rights send the entry to an approver instead of posting it.
-        if (needsApproval(journal.debit, await approvalThreshold())) {
-          await sendForApproval({ date: journal.date, memo: journal.memo, ref: journal.ref || "", lines, amount: journal.debit });
+        if (journalNeedsApproval(journal.debit, await loadPolicy())) {
+          await sendForApproval(journal.lines, { date: journal.date, memo: journal.memo, ref: journal.ref || "" });
           toast("Sent for approval. An approver will post it.", "info");
           close();
           reload();

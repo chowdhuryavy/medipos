@@ -12,11 +12,17 @@ export async function post(path, body = {}, { secure = false } = {}) {
   try {
     res = await fetch(path, { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout?.(25000) });
   } catch (err) {
-    if (err?.name === "TimeoutError") throw new Error("The server is taking too long. Check your internet and try again.");
+    if (err?.name === "TimeoutError") throw new Error("The server did not reply in time. Try again. If it keeps happening, tell the administrator.");
     throw new Error("No connection. Check your internet and try again.");
   }
   let data = {};
   try { data = await res.json(); } catch { /* empty body */ }
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status}).`);
+  if (!res.ok) {
+    // The server may add details (for example "approvalRequired"); they travel with the error.
+    const err = new Error(data.error || `Request failed (${res.status}).`);
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
   return data;
 }

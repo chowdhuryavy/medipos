@@ -7,6 +7,8 @@ import { billTab } from "./bills.js";
 import { onAction, onSubmit, isPostable, fieldError } from "../core.js";
 import { printReceipt, choosePrint } from "../print.js";
 import { afterSaleHardware } from "../hardware.js";
+import { loadPolicy, discountNeedsApproval } from "../approval-policy.js";
+import { requestAndWait } from "../approval-flow.js";
 import {
   session, settings, paymentMethod, money, esc, icon, toast, openModal, alertBox, todayISO, calcTotals,
   buildJournal, allocateFEFO, audit, round2, ACCOUNTS, can,
@@ -1190,8 +1192,9 @@ export async function render(el) {
     // A discount above the cashier limit needs an administrator to approve it first.
     let approvalId = null;
     const storedPct = Math.ceil((t.goods.effectivePct || 0) * 100) / 100;
-    if (storedPct > settings.maxDiscountPct) {
-      try { approvalId = await askDiscountApproval(storedPct); } catch (err) { return toast(err.message, "error"); }
+    const policy = await loadPolicy();
+    if (discountNeedsApproval(storedPct, policy)) {
+      try { approvalId = await requestAndWait("discount", { pct: storedPct }); } catch (err) { return toast(err.message, "error"); }
     }
     const btn = $("#p-charge");
     btn.disabled = true;
@@ -1295,39 +1298,6 @@ export async function render(el) {
   if (resumeId) resumeBill(resumeId);
 }
 
-// Asks an administrator to approve a discount. The server checks their password and returns a short-lived approval.
-function askDiscountApproval(pct) {
-  return new Promise((resolve, reject) => {
-    openModal("Manager approval needed", `
-      <p class="muted small">This discount (${pct}%) is above the limit for cashiers (${settings.maxDiscountPct}%). An administrator must approve it with their own email and password.</p>
-      <form id="da-form" class="form-grid">
-        <label class="span-2">Administrator email<input name="email" type="email" autocomplete="off" required /></label>
-        <label class="span-2">Administrator password<input name="password" type="password" autocomplete="off" required /></label>
-        <div class="form-actions span-2">
-          <button class="btn ghost" type="button" id="da-cancel">Cancel</button>
-          <button class="btn primary" type="submit">Approve</button>
-        </div>
-      </form>`, (host, close) => {
-      const form = host.querySelector("#da-form");
-      host.querySelector("#da-cancel").addEventListener("click", () => { close(); reject(new Error("Discount cancelled.")); });
-      onSubmit(form, async (e) => {
-        e.preventDefault();
-        const f = new FormData(form);
-        try {
-          const r = await post("/api/till", { action: "discount-approval", discountPct: pct, approverEmail: f.get("email"), approverPassword: f.get("password") }, { secure: true });
-          close();
-          toast(`Discount approved by ${r.approvedBy}`, "success");
-          resolve(r.approvalId);
-        } catch (err) {
-          toast(err.message, "error");
-        }
-      });
-    });
-  });
-}
-
-/* Runs the whole sale atomically: stock in pieces (FEFO batches), lowest-price check, service fees and transfers,
-   invoice number, one balanced journal, customer balance. */
 async function completeSale({ lines, billDisc = null, payments, customer, tendered = null, changeDue = 0, approvalId = null, checkSeq = null }) {
   const method = payments[0].method;
   const today = todayISO();

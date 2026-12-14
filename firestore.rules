@@ -89,6 +89,69 @@ service cloud.firestore {
     function canWrite(area) {
       return can(area, 'add') || can(area, 'edit') || can(area, 'delete');
     }
+    // Approval rules set by the administrator (settings/approvals). Two separate sections:
+    // discount (POS) and journal (Accounting manual entries). Each has its own exempt and approver lists.
+    function approvalPolicy() {
+      return exists(/databases/$(database)/documents/settings/approvals)
+        ? get(/databases/$(database)/documents/settings/approvals).data : {};
+    }
+    function discountPolicy() {
+      return approvalPolicy().get('discount', {});
+    }
+    function journalPolicy() {
+      return approvalPolicy().get('journal', {});
+    }
+    // Discount limit for this sale screen: the saved limit, else the older Shop setup value.
+    function discountLimit() {
+      return discountPolicy().get('limitPct', get(/databases/$(database)/documents/settings/general).data.get('maxDiscountPct', 100));
+    }
+    function discountExempt() {
+      return myProfile().role in discountPolicy().get('exemptRoles', [])
+        || request.auth.uid in discountPolicy().get('exemptUids', []);
+    }
+    // Approval helpers. The server makes the same decisions; these rules stop the browser from skipping them.
+    // Who may approve each kind of request, from settings/approvals. Admins always may.
+    // With no approver set: only admins approve, except manual journal entries, where Accounting edit rights decide.
+    function sectionOf(k) {
+      return approvalPolicy().get(k, {});
+    }
+    function isApproverFor(k) {
+      return isAdmin()
+        || myProfile().role in sectionOf(k).get('approverRoles', [])
+        || request.auth.uid in sectionOf(k).get('approverUids', [])
+        || (k == 'journal' && size(sectionOf(k).get('approverRoles', [])) + size(sectionOf(k).get('approverUids', [])) == 0 && can('accounting', 'edit'));
+    }
+    function anyApprover() {
+      return isApproverFor('discount') || isApproverFor('void') || isApproverFor('return') || isApproverFor('reopen') || isApproverFor('journal');
+    }
+    // Manual journal entries: the exemption, the threshold, and the single approver who may post directly.
+    function journalExempt() {
+      return myProfile().role in journalPolicy().get('exemptRoles', [])
+        || request.auth.uid in journalPolicy().get('exemptUids', []);
+    }
+    function journalNeedsApproval(debit) {
+      return journalPolicy().get('threshold', 0) > 0 && debit > journalPolicy().get('threshold', 0)
+        && !journalExempt()
+        && !(journalPolicy().get('requiredApprovals', 1) == 1 && isApproverFor('journal'));
+    }
+    // A complete journal approval for this exact amount, not used before.
+    function journalApprovalOk(id, debit) {
+      return id != null && exists(/databases/$(database)/documents/approvals/$(id))
+        && get(/databases/$(database)/documents/approvals/$(id)).data.kind == 'journal'
+        && get(/databases/$(database)/documents/approvals/$(id)).data.status == 'approved'
+        && !('usedAt' in get(/databases/$(database)/documents/approvals/$(id)).data)
+        && get(/databases/$(database)/documents/approvals/$(id)).data.payload.amount == debit;
+    }
+    // A complete discount approval given to this cashier, for at least this discount, not expired, not used.
+    function discountApprovalOk(id, pct) {
+      return id != null && exists(/databases/$(database)/documents/approvals/$(id))
+        && get(/databases/$(database)/documents/approvals/$(id)).data.kind == 'discount'
+        && get(/databases/$(database)/documents/approvals/$(id)).data.status == 'approved'
+        && get(/databases/$(database)/documents/approvals/$(id)).data.requestedByUid == request.auth.uid
+        && get(/databases/$(database)/documents/approvals/$(id)).data.payload.pct >= pct
+        && get(/databases/$(database)/documents/approvals/$(id)).data.expiresAt > request.time
+        && !('usedAt' in get(/databases/$(database)/documents/approvals/$(id)).data);
+    }
 
     // ───── staff ─────
     match /users/{uid} {
@@ -174,20 +237,13 @@ service cloud.firestore {
       // A discount above the cashier limit (settings/general.maxDiscountPct) needs an administrator's approval:
       // an approvals/{id} record made for this same cashier, for at least this discount, and not yet expired.
       allow create: if can('pos', 'add') && (
-        request.resource.data.discountPct <= get(/databases/$(database)/documents/settings/general).data.get('maxDiscountPct', 100)
-        || (request.resource.data.get('approvalId', null) != null
-          && exists(/databases/$(database)/documents/approvals/$(request.resource.data.approvalId))
-          && get(/databases/$(database)/documents/approvals/$(request.resource.data.approvalId)).data.kind == 'discount'
-          && get(/databases/$(database)/documents/approvals/$(request.resource.data.approvalId)).data.requestedBy == request.auth.uid
-          && get(/databases/$(database)/documents/approvals/$(request.resource.data.approvalId)).data.pct >= request.resource.data.discountPct
-          && get(/databases/$(database)/documents/approvals/$(request.resource.data.approvalId)).data.expiresAt > request.time
-          && !('usedAt' in get(/databases/$(database)/documents/approvals/$(request.resource.data.approvalId)).data))
+        request.resource.data.discountPct <= discountLimit()
+        || discountExempt()
+        || discountApprovalOk(request.resource.data.get('approvalId', null), request.resource.data.discountPct)
       );
       // Voiding or reopening a closed sale (staff with the till) only changes its status and void fields.
       // Voids are written by the server only (it checks the administrator's password), so the till cannot set voided here.
-      allow update: if isAdmin() || (can('pos', 'add') && resource.data.get('status', 'closed') != 'voided'
-        && request.resource.data.get('status', '') != 'voided'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'voidReason', 'voidedBy', 'voidedAt', 'voidedJv', 'reopened']));
+      allow update: if isAdmin();
       // Deleting a sale leaves its stock and journal entries in place, so only an administrator may do it.
       allow delete: if isAdmin();
     }
@@ -204,14 +260,16 @@ service cloud.firestore {
     }
     // Discount approvals: written by the server only.
     match /approvals/{id} {
-      // Written by the server only. The cashier who asked reads it, and the reset can read and clear old approvals.
-      allow read: if can('admin-reset', 'delete') || can('admin-audit', 'view') || (can('pos', 'add') && resource.data.requestedBy == request.auth.uid);
-      allow delete: if can('admin-reset', 'delete');
+      // Created and given by the server only. The requester and the approvers read them.
+      allow read: if can('admin-reset', 'delete') || can('admin-audit', 'view')
+        || (isActive() && (resource.data.requestedByUid == request.auth.uid || anyApprover()));
       allow create: if false;
-      // A sale marks its approval used, once, in the same transaction that writes the sale.
-      allow update: if can('pos', 'add') && resource.data.requestedBy == request.auth.uid
-        && !('usedAt' in resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedAt', 'usedBySale']);
+      allow delete: if can('admin-reset', 'delete');
+      // A complete approval is used once: by the discount's sale, or by the journal entry that posts it, in the same transaction.
+      allow update: if isActive() && resource.data.status == 'approved' && !('usedAt' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedAt', 'usedBySale', 'usedJv'])
+        && ((resource.data.kind == 'discount' && resource.data.requestedByUid == request.auth.uid && can('pos', 'add'))
+            || (resource.data.kind == 'journal' && (can('accounting', 'add') || isApproverFor('journal'))));
     }
     match /purchases/{id} {
       match /bills/{bid} {
@@ -246,13 +304,16 @@ service cloud.firestore {
       // reversal link and status change (when it is reversed or numbered).
       // A voucher has at least two lines (debit and credit).
       allow create: if (can('accounting', 'add') || can('pos', 'add') || can('purchasing', 'add') || can('purchasing', 'edit')
-        || can('partners', 'add') || can('inventory', 'add'))
+        || can('partners', 'add') || can('inventory', 'add') || (isActive() && anyApprover()))
         && request.resource.data.jvNo is string
         && request.resource.data.lines is list && request.resource.data.lines.size() >= 2
         // Once an accounting range is set, a voucher may only be dated in an open month (periods/range.from to .to).
         && (!exists(/databases/$(database)/documents/periods/range)
             || (request.resource.data.date.slice(0, 7) >= get(/databases/$(database)/documents/periods/range).data.get('from', '0000-01')
-                && request.resource.data.date.slice(0, 7) <= get(/databases/$(database)/documents/periods/range).data.get('to', '9999-12')));
+                && request.resource.data.date.slice(0, 7) <= get(/databases/$(database)/documents/periods/range).data.get('to', '9999-12')))
+        // A manual entry above the threshold needs its approval from the queue, unless the person is exempt or the single approver.
+        && (request.resource.data.get('type', 'manual') != 'manual' || !journalNeedsApproval(request.resource.data.debit)
+            || journalApprovalOk(request.resource.data.get('approvalId', null), request.resource.data.debit));
       // Reversals and numbering are made by Accounting, or by the server for voids and returns (which skip these rules).
       allow update: if can('accounting', 'edit')
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['jvNo', 'status', 'reversedBy']);
@@ -365,9 +426,12 @@ service cloud.firestore {
 
     // Manual entries waiting for approval. The requester can see and create their own; an approver can post or reject.
     match /pendingEntries/{id} {
-      allow read: if can('accounting', 'view') || (isActive() && resource.data.requestedByUid == request.auth.uid) || isAdmin();
+      allow read: if can('accounting', 'view') || (isActive() && resource.data.requestedByUid == request.auth.uid) || (isActive() && anyApprover()) || isAdmin();
       allow create: if isActive() && request.resource.data.requestedByUid == request.auth.uid;
-      allow update: if can('accounting', 'edit') || isAdmin();
+      // An approver may only record approvals or a rejection: the amount, lines and narration cannot be changed here.
+      allow update: if (isActive() && anyApprover() && resource.data.requestedByUid != request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['approvals', 'status', 'approvedBy', 'approvedAt', 'jvNo', 'rejectedBy', 'rejectedAt']))
+        || isAdmin();
       allow delete: if can('admin-reset', 'delete');
     }
 
@@ -379,7 +443,13 @@ service cloud.firestore {
       allow update: if false;
     }
 
-    // Approval threshold for manual entries (one document).
+    // Approval rules (Admin → Approvals & limits): discount limit and exemptions, journal threshold and approvers.
+    match /settings/approvals {
+      allow read: if isActive();
+      allow write: if can('admin-settings', 'edit') || isAdmin();
+    }
+
+    // Approval threshold for manual entries (one document). Kept for older data; the rules now live in settings/approvals.
     match /settings/accountingApprovals {
       allow read: if isActive();
       allow write: if can('accounting', 'edit') || isAdmin();

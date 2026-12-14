@@ -1,5 +1,6 @@
 import { handle, httpError, requireAdmin } from "../server/http.js";
-import { tillStaff, processReturn, approveDiscount, staffActs } from "../server/till.js";
+import { tillStaff, processReturn, staffActs } from "../server/till.js";
+import { createRequest, actOnRequest } from "../server/approvals.js";
 import { loadWaConfig, handshake, sendMessage, broadcast, markRead, signatureOk, handleWebhook, sendImage } from "../server/whatsapp.js";
 import { adminDb } from "../server/firebase-admin.js";
 import { storeBills, openBill } from "../server/bills.js";
@@ -7,7 +8,7 @@ import { checkSalePrices } from "../server/price-check.js";
 import { normalizePhone } from "../js/whatsapp-docs.js";
 
 // One endpoint for till actions and WhatsApp. It stays a single function because the Hobby plan allows 12 per deployment.
-//   POST /api/till                      till actions (return, discount-approval) and WhatsApp staff actions (send, broadcast, read)
+//   POST /api/till                      till actions (return, approval-request, approval-act) and WhatsApp staff actions (send, broadcast, read)
 //   POST /api/till  action "test"       administrator: connection and webhook check
 //   GET  /api/till?whatsapp=hook        Meta verifies the webhook address
 //   POST /api/till?whatsapp=hook        Meta delivers messages and delivery updates (signed with the app secret)
@@ -75,7 +76,9 @@ const dispatch = handle(async (req) => {
   }
   const staff = await tillStaff(req);
   if (action === "return") return processReturn(staff, req.body);
-  if (action === "discount-approval") return approveDiscount(staff, req.body);
+  const canDo = (page, act) => staffActs(staff, page, act).then(() => true, () => false);
+  if (action === "approval-request") return createRequest(staff, req.body, canDo);
+  if (action === "approval-act") return actOnRequest(staff, req.body, canDo);
   if (action === "bill") return storeBills(staff, req.body);
   if (action === "bill-open") return openBill(staff, req.body);
   if (action === "quote") return checkSalePrices(staff, req.body);

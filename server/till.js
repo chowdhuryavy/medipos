@@ -1,13 +1,13 @@
 // Till actions that must not run in the browser: returns, voids and discount approvals.
 // Each one checks the signed-in cashier's permissions and an administrator's password on the server.
-import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { FieldValue } from "firebase-admin/firestore";
 import { adminAuth, adminDb } from "./firebase-admin.js";
 import { httpError } from "./errors.js";
-import { firebaseConfig } from "../js/config.js";
+import { loadPolicy, consumeApproval } from "./approvals.js";
+import { needsApprovalFor } from "../js/approval-core.js";
 import { localNow } from "./report-job.js";
 import { planReturn, applyAgg, summarize, returnJournal, refundSplits, fullyReturned, round2, ACCOUNTS } from "./till-calc.js";
 
-export const DISCOUNT_APPROVAL_SECONDS = 300;
 const DEFAULT_TZ = "Asia/Qatar";
 
 /** The signed-in staff member, checked the same way the app checks it: active, password changed, sign-in code done. */
@@ -55,34 +55,6 @@ export async function staffCan(staff, page, writeArea) {
   if (writeArea && !writes.includes(writeArea)) throw httpError(403, "Your role does not allow this.");
 }
 
-/**
- * Checks an administrator's email and password with Firebase Auth, without signing anyone in here.
- * Only an active administrator who does not need an email sign-in code can approve.
- */
-export async function verifyApprover(email, password) {
-  const e = String(email || "").trim().toLowerCase();
-  const p = String(password || "");
-  if (!e || !p) throw httpError(400, "Enter the administrator's email and password to approve this.");
-  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${firebaseConfig.apiKey}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: e, password: p, returnSecureToken: false }),
-  });
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    if (String(body.error?.message || "").includes("TOO_MANY_ATTEMPTS")) throw httpError(429, "Too many attempts. Wait a few minutes and try again.");
-    throw httpError(401, "The administrator's email or password is wrong.");
-  }
-  const { localId } = await res.json();
-  const profile = (await adminDb().doc(`users/${localId}`).get()).data();
-  if (!profile || profile.active !== true || profile.role !== "admin") throw httpError(403, "Only an active administrator can approve this.");
-  if (profile.mustChangePassword === true) throw httpError(403, "That administrator must change their temporary password first.");
-  if (profile.requireOtp === true) {
-    throw httpError(403, "That administrator uses an email sign-in code, which cannot be checked for approvals. Turn off the sign-in code for this administrator in Users, or use another administrator.");
-  }
-  return { uid: localId, name: profile.name || e };
-}
-
 /** Records a return or a void. Stock and money go back in one transaction, and the journal gets a numbered reversal. */
 export async function processReturn(staff, body) {
   await staffCan(staff, "returns", "pos");
@@ -91,7 +63,8 @@ export async function processReturn(staff, body) {
   if (reason.length < 3) throw httpError(400, "Write the reason for this (at least 3 letters).");
   const saleId = String(body.saleId || "");
   if (!saleId) throw httpError(400, "Choose the sale first.");
-  const approver = await verifyApprover(body.approverEmail, body.approverPassword);
+  const policy = await loadPolicy();
+  const approverInfo = { uid: "", name: "" };
 
   const db = adminDb();
   const general = (await db.doc("settings/general").get()).data() || {};
@@ -165,6 +138,14 @@ export async function processReturn(staff, body) {
     }
 
     const totals = summarize(plan);
+    // A return or void above the limit, or any reopen, needs a complete approval for this sale and amount.
+    const approvalKind = kind === "void" && body.reopen === true ? "reopen" : kind;
+    if (needsApprovalFor(approvalKind, totals.total, policy, { uid: staff.uid, role: staff.profile.role, accountingEdit: false })) {
+      if (!body.approvalId) throw httpError(409, "An approval is needed before this can be done.", { approvalRequired: true, approvalKind, amount: totals.total });
+      const used = await consumeApproval(tx, body.approvalId, approvalKind, (pl) => pl.saleId === saleId && Number(pl.amount) >= totals.total);
+      approverInfo.uid = (used.approvals || []).at(-1)?.uid || "";
+      approverInfo.name = (used.approvals || []).map((x) => x.name).join(", ");
+    }
     const nextAgg = applyAgg(agg, plan);
     const nextJv = (Number(counter.data()?.jv) || 0) + 1;
     const jvNo = `JV-${String(nextJv).padStart(6, "0")}`;
@@ -198,35 +179,17 @@ export async function processReturn(staff, body) {
       net: totals.net, vat: totals.vat, total: totals.total, cogs: totals.cogs,
       paymentKey: sale.payment || "", paymentAccount, customerId: sale.customerId || null, customerName: sale.customerName || "Walk-in",
       reason, jvNo, journalId: jvRef.id,
-      staffUid: staff.uid, staffName: staff.name, approverUid: approver.uid, approverName: approver.name,
+      staffUid: staff.uid, staffName: staff.name, approverUid: approverInfo.uid, approverName: approverInfo.name,
       shop, createdAt: FieldValue.serverTimestamp(),
     });
     tx.set(aggRef, nextAgg);
     tx.update(saleRef, { status: newStatus, returnedTotal: nextAgg.refunded, updatedAt: FieldValue.serverTimestamp() });
     tx.set(db.collection("audit").doc(), {
       action: kind === "void" ? "sale.void" : "sale.return", by: staff.name, byUid: staff.uid,
-      details: { invoiceNo: sale.invoiceNo, total: totals.total, approvedBy: approver.name, jvNo, reason },
+      details: { invoiceNo: sale.invoiceNo, total: totals.total, approvedBy: approverInfo.name, jvNo, reason },
       at: FieldValue.serverTimestamp(),
     });
-    return { ok: true, returnId: retRef.id, jvNo, refund: totals.total, status: newStatus, approvedBy: approver.name };
+    return { ok: true, returnId: retRef.id, jvNo, refund: totals.total, status: newStatus, approvedBy: approverInfo.name };
   });
 }
 
-/** Records that an administrator approved a discount above the staff limit. The sale must use it within a few minutes. */
-export async function approveDiscount(staff, body) {
-  await staffCan(staff, "pos", "pos");
-  const pct = Number(body.discountPct);
-  if (!(pct > 0 && pct <= 100)) throw httpError(400, "Enter a discount between 0 and 100.");
-  const approver = await verifyApprover(body.approverEmail, body.approverPassword);
-  const ref = adminDb().collection("approvals").doc();
-  await ref.set({
-    kind: "discount", pct, requestedBy: staff.uid, requestedByName: staff.name,
-    approverUid: approver.uid, approverName: approver.name,
-    createdAt: FieldValue.serverTimestamp(),
-    expiresAt: Timestamp.fromMillis(Date.now() + DISCOUNT_APPROVAL_SECONDS * 1000),
-  });
-  await adminDb().collection("audit").add({
-    action: "discount.approved", by: staff.name, byUid: staff.uid, details: { pct, approvedBy: approver.name }, at: FieldValue.serverTimestamp(),
-  });
-  return { approvalId: ref.id, expiresInSeconds: DISCOUNT_APPROVAL_SECONDS, approvedBy: approver.name };
-}
