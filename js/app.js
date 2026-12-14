@@ -606,7 +606,8 @@ function navItems() {
 // Sidebar sections: pages are grouped by what people do with them. Pages not listed here go under "More".
 const NAV_GROUPS = [
   ["Today", ["dashboard", "livetoday", "alerts"]],
-  ["Sell", ["pos", "bills", "shift", "returns", "prescriptions", "nightclose"]],
+  ["Sell", ["pos", "bills", "shift", "returns", "prescriptions"]],
+  ["Night close", ["nightclose"]],
   ["Stock", ["inventory", "import", "cyclecount", "reorder", "expiryactions", "purchasing"]],
   ["Customers & suppliers", ["partners", "phonebook"]],
   ["WhatsApp", ["whatsapp", "deliveries", "refill"]],

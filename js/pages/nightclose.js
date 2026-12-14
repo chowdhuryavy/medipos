@@ -1,8 +1,12 @@
-// Night close: each day has an End of day report (shown on this page) and an End of day process (closes the day).
-// A closed day is frozen until someone with Reopen day reopens it, which needs a reason.
+// Night close, in three tabs: End of day report (view, preview, print), End of day process (close and reopen days,
+// with a review first), and Reopen log (every reopening, with its reason).
 import { db, collection, doc, getDoc, getDocs, query, where, orderBy, limit } from "../firebase.js";
 import { esc, money, icon, toast, confirmBox, openModal, todayISO, settings } from "../core.js";
 import { post } from "../api.js";
+
+const TABS = [["report", "End of day report", "reports"], ["process", "End of day process", "check"], ["log", "Reopen log", "history"]];
+const KINDS = [["full", "Full end of day report"], ["sales", "Sales"], ["returns", "Returns and voids"], ["shifts", "Cash shifts"], ["methods", "Payment methods"]];
+const kindLabel = (k) => KINDS.find((x) => x[0] === k)?.[1] || "Report";
 
 const shiftDay = (iso, n) => {
   const d = new Date(`${iso}T00:00:00`);
@@ -12,90 +16,91 @@ const shiftDay = (iso, n) => {
 const statusOf = (rec) => (rec?.status === "closed" ? "Closed" : rec?.status === "reopened" ? "Reopened" : "Open");
 const num = (v) => Number(v) || 0;
 const methodLabel = (k) => settings.paymentMethods?.find((m) => m.key === k)?.label || k || "Other";
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+// State for this screen.
+let today = "";
+let closes = new Map();
+let active = "report";
+let reportDate = "";
+let current = null;
 
 export async function render(el) {
-  const today = todayISO();
+  today = todayISO();
+  reportDate = today;
   el.innerHTML = `
-    <section class="card">
-      <header class="card-head"><h3>${icon("calendar")}<span>Night close</span></h3></header>
-      <p class="muted small">End of day report shows that day's sales, returns, voids and cash shifts. End of day process closes the day: it then freezes its sales, returns, voids and cash shifts until someone with Reopen day reopens it, which needs a reason. Close the cash shift first.</p>
-      <div id="nc-body"><p class="muted">Loading…</p></div>
-    </section>
+    <div class="tabs" role="tablist">${TABS.map(([k, l, i], n) => `<button class="tab${n === 0 ? " active" : ""}" role="tab" data-nctab="${k}">${icon(i)}<span>${l}</span></button>`).join("")}</div>
+    <div id="nc-view"><p class="muted">Loading…</p></div>`;
+  el.querySelectorAll("[data-nctab]").forEach((b) => b.addEventListener("click", () => showTab(el, b.dataset.nctab)));
+  const loaded = await loadCloses(el);
+  if (!loaded) return;
+  // Coming back from a fix: open the review for that day, and clear the address so a reload does not open it again.
+  const params = new URLSearchParams(location.hash.split("?")[1] || "");
+  if (params.get("review") === "1" && params.get("date")) {
+    history.replaceState(null, "", "#/nightclose");
+    showTab(el, "process");
+    openReview(el, params.get("date"));
+    return;
+  }
+  showTab(el, "report");
+}
+
+async function loadCloses(el) {
+  try {
+    const snap = await getDocs(query(collection(db, "nightCloses"), orderBy("date", "desc"), limit(60)));
+    closes = new Map(snap.docs.map((d) => [d.id, d.data()]));
+    return true;
+  } catch (err) {
+    el.querySelector("#nc-view").innerHTML = `<p class="muted">${esc(err.message)}</p>`;
+    return false;
+  }
+}
+
+/** Reloads the day records and redraws the tab that is open. */
+async function refresh(el) {
+  await loadCloses(el);
+  showTab(el, active);
+}
+
+function showTab(el, tab) {
+  active = tab;
+  el.querySelectorAll("[data-nctab]").forEach((b) => b.classList.toggle("active", b.dataset.nctab === tab));
+  const view = el.querySelector("#nc-view");
+  if (tab === "report") return reportView(el, view);
+  if (tab === "process") return processView(el, view);
+  return logView(view);
+}
+
+/* ───────── End of day report ───────── */
+
+function reportView(el, view) {
+  view.innerHTML = `
     <section class="card">
       <header class="card-head"><h3>${icon("reports")}<span>End of day report</span></h3></header>
       <div class="nc-filter">
-        <label>Report date<input type="date" id="nc-date" value="${today}" max="${today}" /></label>
+        <label>Report date<input type="date" id="nc-date" value="${reportDate}" max="${today}" /></label>
         <label>Report<select id="nc-kind">${KINDS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></label>
         <button class="btn ghost sm" type="button" id="nc-preview">${icon("reports")}<span>Preview</span></button>
         <button class="btn primary sm" type="button" id="nc-print">${icon("print")}<span>Print</span></button>
       </div>
       <div id="nc-report" class="nc-print-area"><p class="muted">Loading the report…</p></div>
     </section>`;
-  let closes = new Map();
-  try {
-    const snap = await getDocs(query(collection(db, "nightCloses"), orderBy("date", "desc"), limit(60)));
-    closes = new Map(snap.docs.map((d) => [d.id, d.data()]));
-  } catch (err) {
-    el.querySelector("#nc-body").innerHTML = `<p class="muted">${esc(err.message)}</p>`;
-    return;
-  }
-  const days = Array.from({ length: 15 }, (_, i) => shiftDay(today, -i));
-  el.querySelector("#nc-body").innerHTML = `
-    <div class="table-wrap"><table class="table">
-      <thead><tr><th>Day</th><th>Status</th><th class="r">Sales</th><th class="r">Gross</th><th class="r">Returns</th><th class="r">Voids</th><th class="r">Net</th><th>Last action</th><th></th></tr></thead>
-      <tbody>${days.map((d) => {
-        const rec = closes.get(d);
-        const st = statusOf(rec);
-        const s = rec?.summary || {};
-        const last = rec?.history?.at(-1);
-        const lastText = last ? `${last.action === "closed" ? "Closed" : "Reopened"} by ${esc(last.by || "")}${last.reason ? ` · ${esc(last.reason)}` : ""}` : "";
-        const process = st === "Closed"
-          ? `<button class="btn ghost sm" type="button" data-reopen="${d}" data-needs="nightclose:reopenDay">${icon("arrowLeft")}<span>Reopen day</span></button>`
-          : `<button class="btn primary sm" type="button" data-close="${d}" data-needs="nightclose:closeDay">${icon("check")}<span>End of day process</span></button>`;
-        return `<tr data-day-row="${d}">
-          <td data-label="Day"><strong>${d}</strong>${d === today ? ` <span class="muted small">today</span>` : ""}</td>
-          <td data-label="Status"><span class="pill ${st === "Closed" ? "ok" : ""}">${st}</span></td>
-          <td data-label="Sales" class="r">${rec ? num(s.sales) : "—"}</td>
-          <td data-label="Gross" class="r">${rec ? money(s.gross || 0) : "—"}</td>
-          <td data-label="Returns" class="r">${rec ? money(s.returns || 0) : "—"}</td>
-          <td data-label="Voids" class="r">${rec ? money(s.voids || 0) : "—"}</td>
-          <td data-label="Net" class="r">${rec ? money(s.net || 0) : "—"}</td>
-          <td data-label="Last action" class="small">${lastText}</td>
-          <td class="r row-actions"><button class="btn ghost sm" type="button" data-report="${d}" aria-expanded="false">${icon("reports")}<span>End of day report</span></button>${process}</td>
-        </tr>`;
-      }).join("")}</tbody>
-    </table></div>`;
-
-  const dateInput = el.querySelector("#nc-date");
-  const showDay = (day) => {
-    dateInput.value = day;
-    loadReport(el, day);
-    el.querySelector("#nc-report").scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-  el.querySelectorAll("[data-report]").forEach((b) => b.addEventListener("click", () => showDay(b.dataset.report)));
-  dateInput.addEventListener("change", () => {
-    const v = dateInput.value;
-    if (!v || v > today) { dateInput.value = today; return loadReport(el, today); }
-    loadReport(el, v);
+  view.querySelector("#nc-date").addEventListener("change", (e) => {
+    const v = e.target.value;
+    reportDate = !v || v > today ? today : v;
+    e.target.value = reportDate;
+    loadReport(el, reportDate);
   });
-  el.querySelector("#nc-kind").addEventListener("change", () => drawReport(el));
-  el.querySelector("#nc-preview").addEventListener("click", () => openPreview(el));
-  el.querySelector("#nc-print").addEventListener("click", () => window.print());
-  loadReport(el, today);
-  el.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => openReview(el, b.dataset.close)));
-  // Coming back from a fix: reopen the review for that day.
-  const params = new URLSearchParams(location.hash.split("?")[1] || "");
-  if (params.get("review") === "1" && params.get("date")) {
-    // Clear the address first, so a reload (for example the app update reload) does not open the review again.
-    history.replaceState(null, "", "#/nightclose");
-    openReview(el, params.get("date"));
-  }
-  el.querySelectorAll("[data-reopen]").forEach((b) => b.addEventListener("click", () => reopenDay(el, b.dataset.reopen)));
+  view.querySelector("#nc-kind").addEventListener("change", () => drawReport(el));
+  view.querySelector("#nc-preview").addEventListener("click", () => openPreview(el));
+  view.querySelector("#nc-print").addEventListener("click", () => window.print());
+  loadReport(el, reportDate);
 }
 
-/** Loads the report for one day into the report panel. Today is the default; any earlier day can be chosen. */
+/** Loads one day's records into the report. */
 async function loadReport(el, date) {
   const box = el.querySelector("#nc-report");
+  if (!box) return;
   box.innerHTML = `<p class="muted">Loading the report for ${date}…</p>`;
   try {
     const [rec, sales, returns, shifts] = await Promise.all([
@@ -104,7 +109,7 @@ async function loadReport(el, date) {
       getDocs(query(collection(db, "returns"), where("date", "==", date))),
       getDocs(query(collection(db, "shifts"), where("date", "==", date))),
     ]);
-    if (!el.isConnected || el.querySelector("#nc-date")?.value !== date) return;
+    if (el.querySelector("#nc-date")?.value !== date) return;
     current = { date, rec, sales: sales.docs.map((d) => d.data()), returns: returns.docs.map((d) => d.data()), shifts: shifts.docs.map((d) => d.data()) };
     drawReport(el);
   } catch (err) {
@@ -112,15 +117,10 @@ async function loadReport(el, date) {
   }
 }
 
-/** The report types on the page. One selector chooses which one is shown, previewed or printed. */
-const KINDS = [["full", "Full end of day report"], ["sales", "Sales"], ["returns", "Returns and voids"], ["shifts", "Cash shifts"], ["methods", "Payment methods"]];
-const kindLabel = (k) => KINDS.find((x) => x[0] === k)?.[1] || "Report";
-let current = null;
-
 function drawReport(el) {
   const box = el.querySelector("#nc-report");
-  if (!current) return;
-  box.innerHTML = reportHtml(el.querySelector("#nc-kind").value, current);
+  const kind = el.querySelector("#nc-kind")?.value || "full";
+  if (box && current) box.innerHTML = reportHtml(kind, current);
 }
 
 function openPreview(el) {
@@ -167,7 +167,64 @@ function reportHtml(kind, d) {
   return `<div class="nc-report"><h4>${kindLabel(kind)} · ${date}${status}</h4>${saved}${parts.join("")}</div>`;
 }
 
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+/* ───────── End of day process ───────── */
+
+function processView(el, view) {
+  view.innerHTML = `
+    <section class="card">
+      <header class="card-head"><h3>${icon("check")}<span>End of day process</span></h3></header>
+      <p class="muted small">Closing a day freezes its sales, returns, voids and cash shifts until someone with Reopen day reopens it, which needs a reason. Each close is checked first: open cash shifts, open bills, cash differences, and approvals or journal entries still waiting.</p>
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>Day</th><th>Status</th><th class="r">Sales</th><th class="r">Gross</th><th class="r">Returns</th><th class="r">Voids</th><th class="r">Net</th><th>Last action</th><th></th></tr></thead>
+        <tbody>${Array.from({ length: 15 }, (_, i) => shiftDay(today, -i)).map((d) => {
+          const rec = closes.get(d);
+          const st = statusOf(rec);
+          const s = rec?.summary || {};
+          const last = rec?.history?.at(-1);
+          const lastText = last ? `${last.action === "closed" ? "Closed" : "Reopened"} by ${esc(last.by || "")}${last.reason ? ` · ${esc(last.reason)}` : ""}` : "";
+          const process = st === "Closed"
+            ? `<button class="btn ghost sm" type="button" data-reopen="${d}" data-needs="nightclose:reopenDay">${icon("arrowLeft")}<span>Reopen day</span></button>`
+            : `<button class="btn primary sm" type="button" data-close="${d}" data-needs="nightclose:closeDay">${icon("check")}<span>End of day process</span></button>`;
+          return `<tr>
+            <td data-label="Day"><strong>${d}</strong>${d === today ? ` <span class="muted small">today</span>` : ""}</td>
+            <td data-label="Status"><span class="pill ${st === "Closed" ? "ok" : ""}">${st}</span></td>
+            <td data-label="Sales" class="r">${rec ? num(s.sales) : "—"}</td>
+            <td data-label="Gross" class="r">${rec ? money(s.gross || 0) : "—"}</td>
+            <td data-label="Returns" class="r">${rec ? money(s.returns || 0) : "—"}</td>
+            <td data-label="Voids" class="r">${rec ? money(s.voids || 0) : "—"}</td>
+            <td data-label="Net" class="r">${rec ? money(s.net || 0) : "—"}</td>
+            <td data-label="Last action" class="small">${lastText}</td>
+            <td class="r row-actions"><button class="btn ghost sm" type="button" data-report="${d}">${icon("reports")}<span>End of day report</span></button>${process}</td>
+          </tr>`;
+        }).join("")}</tbody>
+      </table></div>
+    </section>`;
+  view.querySelectorAll("[data-report]").forEach((b) => b.addEventListener("click", () => { reportDate = b.dataset.report; showTab(el, "report"); }));
+  view.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => openReview(el, b.dataset.close)));
+  view.querySelectorAll("[data-reopen]").forEach((b) => b.addEventListener("click", () => reopenDay(el, b.dataset.reopen)));
+}
+
+/* ───────── Reopen log ───────── */
+
+function logView(view) {
+  const rows = [];
+  for (const [date, rec] of closes) {
+    for (const h of rec.history || []) {
+      if (h.action === "reopened") rows.push({ date, by: h.by, at: h.at, reason: h.reason });
+    }
+  }
+  rows.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  view.innerHTML = `
+    <section class="card">
+      <header class="card-head"><h3>${icon("history")}<span>Reopen log</span></h3></header>
+      <p class="muted small">Every day that was reopened, who reopened it and why.</p>
+      ${rows.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Day</th><th>Reopened by</th><th>When</th><th>Reason</th></tr></thead><tbody>${rows.map((r) => `<tr>
+        <td>${esc(r.date)}</td><td>${esc(r.by || "")}</td><td>${esc(new Date(r.at).toLocaleString())}</td><td>${esc(r.reason || "")}</td></tr>`).join("")}</tbody></table></div>`
+        : `<p class="muted">No day has been reopened.</p>`}
+    </section>`;
+}
+
+/* ───────── Review before closing ───────── */
 
 /** Everything still open for a day: shifts, open bills, cash differences, approvals and journal entries waiting. */
 async function collectChecks(date) {
@@ -212,14 +269,14 @@ function openReview(el, date) {
         <button class="btn primary" type="button" id="nc-run">${icon("check")}<span>Run end of day process</span></button></div>`;
     const run = box.querySelector("#nc-run");
     const accept = box.querySelector("#nc-accept");
-    const refresh = () => { run.disabled = blocking.length > 0 || (warns.length > 0 && !accept?.checked); };
-    accept?.addEventListener("change", refresh);
-    refresh();
+    const refreshButton = () => { run.disabled = blocking.length > 0 || (warns.length > 0 && !accept?.checked); };
+    accept?.addEventListener("change", refreshButton);
+    refreshButton();
     box.querySelector("[data-cancel]").addEventListener("click", close);
     box.querySelectorAll("[data-view-report]").forEach((b) => b.addEventListener("click", () => {
       close();
-      const btn = el.querySelector(`[data-report="${date}"]`);
-      if (btn && !el.querySelector(`[data-report-row="${date}"]`)) btn.click();
+      reportDate = date;
+      showTab(el, "report");
     }));
     run.addEventListener("click", async () => {
       run.disabled = true;
@@ -227,9 +284,8 @@ function openReview(el, date) {
         const warnings = warns.map((c) => c.title);
         const r = await post("/api/till", { action: "nightclose", op: "close", date, warnings }, { secure: true });
         close();
-        history.replaceState(null, "", "#/nightclose");
         toast(`${date} closed. Net ${money(r.summary?.net || 0)}.`, "success");
-        render(el);
+        await refresh(el);
       } catch (err) {
         run.disabled = false;
         toast(err.message, "error");
@@ -253,7 +309,7 @@ function reopenDay(el, date) {
         await post("/api/till", { action: "nightclose", op: "reopen", date, reason }, { secure: true });
         close();
         toast(`${date} reopened. Run the end of day process again when the adjustments are done.`, "success");
-        render(el);
+        await refresh(el);
       } catch (err) {
         toast(err.message, "error");
       }

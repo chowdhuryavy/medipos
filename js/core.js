@@ -95,7 +95,7 @@ export const DEFAULT_ROLES = {
 
 // Every screen the Administrator gets, always: the built-in list, the screens that were added later, and all of Administration.
 // Nothing saved for the admin (a role matrix or a personal access list) can take these away.
-export const ADMIN_SCREENS = [...new Set([...DEFAULT_ROLES.admin.pages, "import", "activity", "prescriptions", "salesreports", ...ADMIN_PAGES])];
+export const ADMIN_SCREENS = [...new Set([...DEFAULT_ROLES.admin.pages, "import", "activity", "prescriptions", "salesreports", "nightclose", ...ADMIN_PAGES])];
 
 // Filled by loadSettings() from settings/roles in Firestore; edited by the admin.
 export const roles = structuredClone(DEFAULT_ROLES);
