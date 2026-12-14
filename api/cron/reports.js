@@ -23,7 +23,8 @@ export default async function handler(req, res) {
     const nightRun = await runAutoNightRun(new Date()).catch((err) => ({ error: err.message }));
     const results = await runDueSchedules(new Date());
     const backup = await runDueBackup(new Date());
-    const bills = await runBillCopies();
+    // A failure here (for example a missing Firestore index) must not stop the WhatsApp and price jobs below.
+    const bills = await runBillCopies().catch((err) => ({ error: err.message }));
     const whatsapp = await runDailyWhatsApp(new Date()).catch((err) => ({ error: err.message }));
     const priceAudit = await runPriceAudit(new Date()).catch((err) => ({ error: err.message }));
     return res.status(200).json({ ok: true, nightRun, ran: results.length, results, backup, bills, whatsapp, priceAudit });

@@ -1,7 +1,7 @@
 import { shopZone, dateIn, minutesIn, shiftISO, stampIn } from "./timezones.js";
 import { DEFAULT_EMAIL_FOOTER, DEFAULT_OTP_MINUTES } from "./email-defaults.js";
 import { db, doc, getDoc, setDoc, addDoc, collection, serverTimestamp, sessionId } from "./firebase.js";
-import { businessDateFrom, clampToStart } from "./business-date.js";
+import { businessDateFrom, clampToStart, isDay } from "./business-date.js";
 
 /* ───────────────────────── admin-editable settings ─────────────────────────
    Defaults live here. The admin overrides them in Firestore
@@ -378,6 +378,8 @@ export function businessDate(now = new Date(), cfg = settings) {
   const zone = shopZoneNow(cfg);
   const fromRecords = dayStatus ? businessDateFrom(dayStatus) : null;
   if (fromRecords) return clampToStart(fromRecords, cfg?.operationStart);
+  // No day closed since the operation start date: the start date is still the business date.
+  if (isDay(cfg?.operationStart)) return cfg.operationStart;
   const calendar = dateIn(now, zone);
   if (!cfg?.nightRunEnabled || minutesIn(now, zone) >= runMinutesFor(cfg)) return clampToStart(calendar, cfg?.operationStart);
   return clampToStart(shiftISO(calendar, -1), cfg?.operationStart);

@@ -99,7 +99,11 @@ export async function currentBusinessDate(db, general, now = new Date()) {
   const snap = await db.collection("nightCloses").where("date", ">=", shiftISO(calendar, -RECORD_WINDOW_DAYS)).get();
   const map = new Map();
   snap.forEach((d) => map.set(d.id, d.data().status));
-  return clampToStart(businessDateFrom(map) || businessDateOf(now, general, tz), general.operationStart);
+  const fromRecords = businessDateFrom(map);
+  if (fromRecords) return clampToStart(fromRecords, general.operationStart);
+  // No day closed since the operation start date: the start date is still the business date.
+  if (isDay(general.operationStart)) return general.operationStart;
+  return businessDateOf(now, general, tz);
 }
 
 /** The business date: the calendar date, but until the night run time it is still the previous day (clock fallback). */
@@ -143,20 +147,23 @@ export async function runAutoNightRun(now = new Date()) {
   const tz = shopZone(general);
   const { date, minutes } = localNow(now, tz);
   if (minutes < runMinutesOf(general)) return { skipped: "before the run time" };
-  const target = previousDay(date);
-  if (isDay(general.operationStart) && target < general.operationStart) return { skipped: `${target} is before the operation start date` };
-  // An older day that nobody has closed is left for a person to close; the run never skips over it.
-  const business = await currentBusinessDate(db, general, now);
-  if (business < target) return { skipped: `${business} is still open, so the run waits for a person to close it` };
+  const state = db.doc("settings/nightRunState");
+  const st = (await state.get()).data() || {};
+  // One day is closed per night: the business date, once for each calendar date.
+  if (st.lastRunFor === date) return { skipped: "already ran tonight" };
+  const target = await currentBusinessDate(db, general, now);
+  if (target >= date) return { skipped: "the business date is today, so there is nothing to close" };
   const ref = db.doc(`nightCloses/${target}`);
   const cur = await ref.get();
-  if (cur.exists && cur.data().status === "closed") return { ok: true, day: target, already: true };
+  if (cur.exists && cur.data().status === "closed") {
+    await state.set({ lastRunFor: date }, { merge: true });
+    return { ok: true, day: target, already: true };
+  }
   if (cur.exists && cur.data().status === "reopened") return { skipped: `${target} was reopened by a person, so the automatic run waits for them` };
 
   const open = await db.collection("shifts").where("status", "==", "open").limit(1).get();
   if (!open.empty) {
-    const state = db.doc("settings/nightRunState");
-    if ((await state.get()).data()?.notifiedFor !== target) {
+    if (st.notifiedFor !== target) {
       await state.set({ notifiedFor: target }, { merge: true });
       await notifyAdmins(db, `Night run waiting for ${target}`, "A cash shift is still open, so the day has not closed yet. Close the shift, then the run will close the day on its next check.");
     }
@@ -171,6 +178,7 @@ export async function runAutoNightRun(now = new Date()) {
     const history = [...((snap.exists && snap.data().history) || []), { action: "closed", at: new Date().toISOString(), by: "Automatic night run", byUid: "", warnings }];
     tx.set(ref, { date: target, status: "closed", summary, closedAt: FieldValue.serverTimestamp(), by: "Automatic night run", byUid: "", history });
   });
+  await state.set({ lastRunFor: date }, { merge: true });
   await notifyAdmins(db, `Night run closed ${target}`, `Net ${summary.net}. ${warnings.length ? `To check: ${warnings.join("; ")}.` : "Nothing was left open."}`);
   await db.collection("audit").add({ action: "nightclose.auto", by: "Automatic night run", byUid: "", details: { date: target, net: summary.net, warnings }, at: FieldValue.serverTimestamp() });
   return { ok: true, day: target, net: summary.net, warnings: warnings.length };
