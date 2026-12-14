@@ -15,6 +15,11 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: "Not allowed." });
   }
   try {
+    // The frequent outside scheduler calls this with ?only=nightrun: it runs only the automatic night run,
+    // so the daily emails, backups and WhatsApp jobs are not repeated every few minutes.
+    if (req.query?.only === "nightrun") {
+      return res.status(200).json({ ok: true, nightRun: await runAutoNightRun(new Date()) });
+    }
     const nightRun = await runAutoNightRun(new Date()).catch((err) => ({ error: err.message }));
     const results = await runDueSchedules(new Date());
     const backup = await runDueBackup(new Date());
