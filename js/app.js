@@ -49,16 +49,16 @@ const PAGES = {
 const PAGE_TITLE = { ...PAGES, pos: "Point of Sale", partners: "Customers & Suppliers", admin: "Administration" };
 const PAGE_ICON = {
   dashboard: "dashboard", pos: "cart", bills: "receipt", shift: "clock", import: "upload", activity: "history",
-  reorder: "refresh", expiryactions: "alert", aging: "reports", vat: "reports", alerts: "alert", staffsessions: "users", deliveries: "whatsapp", approvals: "check", livetoday: "dashboard", branches: "partners", refill: "whatsapp", cyclecount: "sync",
+  reorder: "refresh", expiryactions: "calendar", aging: "wallet", vat: "file", alerts: "alert", staffsessions: "users", deliveries: "send", approvals: "check", livetoday: "sun", branches: "building", refill: "bell", cyclecount: "sync",
   prescriptions: "pill", whatsapp: "whatsapp", phonebook: "phone", inventory: "inventory", purchasing: "truck",
-  partners: "partners", accounting: "accounting", reports: "chart", salesreports: "currency", returns: "refresh", admin: "admin",
+  partners: "partners", accounting: "accounting", reports: "chart", salesreports: "currency", returns: "arrowLeft", admin: "admin",
 };
 // Each sidebar page has its own colour: a coloured tile behind its white icon.
 const PAGE_COLOR = {
   dashboard: "#0ea5e9", pos: "#22c55e", bills: "#f97316", shift: "#6366f1", import: "#a855f7", activity: "#64748b",
-  reorder: "#0d9488", expiryactions: "#b45309", aging: "#7c3aed", vat: "#0369a1", alerts: "#dc2626", staffsessions: "#475569", deliveries: "#25D366", approvals: "#16a34a", livetoday: "#2563eb", branches: "#0f766e", refill: "#25D366", cyclecount: "#ca8a04",
+  reorder: "#0d9488", expiryactions: "#b45309", aging: "#db2777", vat: "#0369a1", alerts: "#dc2626", staffsessions: "#475569", deliveries: "#25D366", approvals: "#16a34a", livetoday: "#38bdf8", branches: "#0f766e", refill: "#f59e0b", cyclecount: "#a16207",
   prescriptions: "#ec4899", whatsapp: "#25D366", phonebook: "#14b8a6", inventory: "#ca8a04", purchasing: "#65a30d",
-  partners: "#2563eb", accounting: "#7c3aed", reports: "#78716c", salesreports: "#c026d3", returns: "#dc2626", admin: "#1e3a8a",
+  partners: "#2563eb", accounting: "#7c3aed", reports: "#78716c", salesreports: "#c026d3", returns: "#be123c", admin: "#1e3a8a",
 };
 const MOBILE_MAX_TABS = 4;
 
