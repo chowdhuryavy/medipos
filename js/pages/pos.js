@@ -6,6 +6,7 @@ import { post } from "../api.js";
 import { billTab } from "./bills.js";
 import { onAction, onSubmit, isPostable, fieldError } from "../core.js";
 import { printReceipt, choosePrint } from "../print.js";
+import { afterSaleHardware } from "../hardware.js";
 import {
   session, settings, paymentMethod, money, esc, icon, toast, openModal, alertBox, todayISO, calcTotals,
   buildJournal, allocateFEFO, audit, round2, ACCOUNTS, can,
@@ -1176,6 +1177,16 @@ export async function render(el) {
     if (hasServices && payRows.length > 1) return toast("A bill with services takes one payment method", "error");
     const tendered = plan.cashGiven > 0 ? plan.cashGiven : null;
     const changeDue = plan.change;
+    // The server checks every line's price against the price list in the database before anything is saved.
+    // This needs a connection, so a sale cannot be saved offline until the prices can be checked.
+    try {
+      await post("/api/till", {
+        action: "quote",
+        lines: lines.map((l) => ({ kind: l.kind, id: l.id, name: l.name, unit: l.unit, unitKey: l.unitKey, qty: l.qty, listPrice: l.listPrice, price: l.price })),
+      }, { secure: true });
+    } catch (err) {
+      return toast(navigator.onLine ? err.message : "You are offline. Connect to the internet to check prices before saving a sale.", "error");
+    }
     // A discount above the cashier limit needs an administrator to approve it first.
     let approvalId = null;
     const storedPct = Math.ceil((t.goods.effectivePct || 0) * 100) / 100;
@@ -1189,6 +1200,9 @@ export async function render(el) {
       const customer = customers.find((c) => c.id === st.customerId) || null;
       const sale = await postWithVoucher(() => completeSale({ lines, billDisc: st.billDisc, payments: payRows, customer, tendered, changeDue, approvalId, checkSeq: st.checkSeq }), (r) => r.jvNo);
       await audit("sale", { invoiceNo: sale.invoiceNo, total: sale.total, payment: method.key, services: sale.serviceCount });
+      // Cash drawer and USB receipt printer, if set up. Runs in the background and never blocks the sale.
+      const cashApplied = payRows.filter((r) => r.method?.key === "cash").reduce((s, r) => s + (Number(r.applied) || 0), 0);
+      afterSaleHardware({ ...sale, tendered, change: changeDue }, cashApplied).catch(() => {});
       for (const l of lines) if (!isService(l)) byId[l.id].stock = (Number(byId[l.id].stock) || 0) - l.pieces;
       Object.assign(floats, sale.floatBalances || {});
       if (st.openId) { await quietWrites.deleteDoc(doc(db, "openBills", st.openId)).catch(() => {}); st.openId = null; }
@@ -1421,6 +1435,12 @@ async function completeSale({ lines, billDisc = null, payments, customer, tender
       v.floatKey = k;
     }
 
+    // An on-account sale is read against the customer's credit limit (0 means no limit) before any write.
+    let creditCustomer = null;
+    if (method.credit && customer) {
+      const cs = await tx.get(doc(db, "customers", customer.id));
+      creditCustomer = cs.exists() ? cs.data() : null;
+    }
     const goods = calcTotals(priced, 0, billDisc);
     // Each line's price after its own and the shared bill discount must still reach the lowest price.
     for (const gl of goods.lines) {
@@ -1433,6 +1453,11 @@ async function completeSale({ lines, billDisc = null, payments, customer, tender
     const transfersOut = round2(services.filter((v) => v.serviceType === "cashout").reduce((s, v) => s + v.transfer, 0));
     const saleTotal = round2(goods.total + feesTotal);
     const saleNet = round2(goods.net + feesTotal);
+    if (creditCustomer) {
+      const limit = Number(creditCustomer.creditLimit) || 0;
+      const owed = round2((Number(creditCustomer.balance) || 0) + saleTotal);
+      if (limit > 0 && owed > limit + 0.005) throw new Error(`${customer.name} would go over the credit limit of ${money(limit)} (owed ${money(owed)} with this sale). Take a payment first, or raise the limit.`);
+    }
     const collect = round2(saleTotal + transfersIn - transfersOut);
     const cogsTotal = round2(cogs);
     const priceExtra = round2(priced.reduce((s, l) => s + Math.max(0, l.price - l.listPrice) * l.qty, 0));
@@ -1486,6 +1511,7 @@ async function completeSale({ lines, billDisc = null, payments, customer, tender
       invoiceNo, date: today,
       customerId: customer?.id || null,
       customerName: customer?.name || "Walk-in",
+      branch: session.branch || settings.shopName || "",
       items,
       subtotal: goods.subtotal, discount: goods.discount, discountPct: storedPct,
       billDiscount: billDisc ? { name: billDisc.name || "", mode: billDisc.mode, value: Number(billDisc.value) || 0, reference: billDisc.reference || "" } : null,

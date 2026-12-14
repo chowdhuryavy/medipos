@@ -1,5 +1,5 @@
 import { esc, icon, money, settings, session, todayISO, daysAgoISO } from "../core.js";
-import { db, collection, getDocs, query, orderBy, limit } from "../firebase.js";
+import { db, collection, getDocs, query, where, orderBy, limit } from "../firebase.js";
 import { branding, shopLabel } from "../branding.js";
 import { printThermal } from "../print.js";
 
@@ -62,16 +62,18 @@ async function load(el) {
 }
 
 async function fetchRange(from, to) {
-  const [salesSnap, voidSnap] = await Promise.all([
+  const [salesSnap, voidSnap, retSnap] = await Promise.all([
     getDocs(query(collection(db, "sales"), orderBy("createdAt", "desc"), limit(LOAD_LIMIT))).catch(() => ({ docs: [] })),
     getDocs(query(collection(db, "voidedBills"), orderBy("createdAt", "desc"), limit(500))).catch(() => ({ docs: [] })),
+    getDocs(query(collection(db, "returns"), where("date", ">=", from), where("date", "<=", to))).catch(() => ({ docs: [] })),
   ]);
+  const returns = retSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
   const sales = salesSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((s) => s.date >= from && s.date <= to);
   const voids = voidSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((v) => {
     const day = dayOf(v.createdAt);
     return day >= from && day <= to;
   });
-  return { sales, voids, from, to, truncated: salesSnap.docs.length >= LOAD_LIMIT };
+  return { sales, voids, returns, from, to, truncated: salesSnap.docs.length >= LOAD_LIMIT };
 }
 
 function paint(el) {
@@ -128,10 +130,16 @@ function buildReport(key, data) {
 
 function daily(data, live) {
   const total = (arr, f) => arr.reduce((a, s) => a + (Number(f(s)) || 0), 0);
-  const revenue = total(live, (s) => s.total);
+  // Revenue is shown without VAT, and partial returns on sales that are still live are taken off.
+  // A voided sale is already left out above, and its void record is not counted again.
+  const liveIds = new Set(live.map((s) => s.id));
+  const partRet = (data.returns || []).filter((r) => r.type !== "void" && liveIds.has(r.saleId));
+  const retNet = total(partRet, (r) => r.net);
+  const retVat = total(partRet, (r) => r.vat);
+  const revenue = Math.round((total(live, (s) => s.net) - retNet) * 100) / 100;
   const discount = total(live, (s) => s.discount);
   const subtotal = total(live, (s) => s.subtotal);
-  const vat = total(live, (s) => s.vat);
+  const vat = Math.round((total(live, (s) => s.vat) - retVat) * 100) / 100;
   const fees = total(live, (s) => s.serviceFees);
   const pay = {};
   live.forEach((s) => {
@@ -146,10 +154,11 @@ function daily(data, live) {
     ${row("Bills", live.length, true)}
     ${row("Sales before discount", money(subtotal))}
     ${row("Discount", "− " + money(discount), true)}
+    ${retNet ? row("Returns (before VAT)", "− " + money(retNet), true) : ""}
     ${row("VAT", money(vat))}
     ${fees ? row("Service fees", money(fees)) : ""}
     ${dash()}
-    ${row("REVENUE", money(revenue), "t-big")}
+    ${row("REVENUE (excl. VAT)", money(revenue), "t-big")}
     ${dash()}
     <div class="t-b">Payments</div>
     ${Object.entries(pay).map(([k, v]) => row(esc(k), money(v), true)).join("") || row("No payments", "")}
@@ -222,7 +231,7 @@ function cashiers(live) {
     const k = s.cashier || "—";
     const m = map[k] || (map[k] = { name: k, bills: 0, revenue: 0, discount: 0 });
     m.bills += 1;
-    m.revenue += Number(s.total) || 0;
+    m.revenue += Number(s.net) || 0; // net sales, excluding VAT; returns are not deducted per cashier
     m.discount += Number(s.discount) || 0;
   });
   const rows = Object.values(map).sort((a, b) => b.revenue - a.revenue);

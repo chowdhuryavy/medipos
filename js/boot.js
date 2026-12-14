@@ -24,3 +24,6 @@ setTimeout(() => {
 // Load the app. A failure to load it shows its real message on this screen.
 import "./required-marks.js";
 import("./app.js").catch(showBootError);
+
+// Offline shell: the app files are cached so the app opens without a connection. Business data is never cached here.
+if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));

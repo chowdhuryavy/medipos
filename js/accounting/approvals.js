@@ -55,6 +55,8 @@ export async function viewApprovals(body) {
       if (ap) {
         const row = rows.find((r) => r.id === ap.dataset.approve);
         if (!row || row.status !== "pending") return;
+        // Nobody approves their own entry: the person who asked for it cannot post it.
+        if (row.requestedByUid && row.requestedByUid === session.uid) return toast("You cannot approve an entry you requested. Another accountant must approve it.", "error");
         try {
           const jvNo = await postJournalEntry({ date: row.date, memo: row.memo, ref: row.ref || "", lines: row.lines }, "journal.approved");
           await updateDoc(doc(db, "pendingEntries", row.id), { status: "approved", jvNo, approvedBy: session.name || "", approvedAt: serverTimestamp() });

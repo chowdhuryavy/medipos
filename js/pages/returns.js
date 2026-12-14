@@ -5,6 +5,7 @@ import { money, esc, icon, toast, confirmBox, fmtDateTime, withBusy, todayISO } 
 import { autoSendToParty } from "../whatsapp-auto.js";
 import { post } from "../api.js";
 import { postWithVoucher } from "../journal.js";
+import { openCashDrawer } from "../hardware.js";
 import { scanCode } from "../scanner.js";
 
 export async function render(el) {
@@ -94,6 +95,9 @@ async function showSale(el, invoiceNo) {
   const approverOf = () => ({ approverEmail: form.elements.approverEmail.value.trim(), approverPassword: form.elements.approverPassword.value });
   const after = async (r, what) => {
     toast(`${what} saved. ${r.jvNo} posted. Refund ${money(r.refund)}.`, "success");
+    // A refund that comes partly or wholly from cash opens the drawer, when the cash drawer is set up.
+    const paidCash = (sale.payments || []).some((p) => p.key === "cash" && Number(p.amount) > 0);
+    if (paidCash && Number(r.refund) > 0) openCashDrawer(`${what} ${sale.invoiceNo || ""}`).catch((err) => toast(`Cash drawer did not open: ${err.message}`, "error"));
     form.elements.approverPassword.value = "";
     await showSale(el, invoiceNo);
     await showRecent(el);

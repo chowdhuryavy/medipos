@@ -85,7 +85,8 @@ export async function viewBankRec(body) {
     const stmtTotal = round2(statement.reduce((s, x) => s + x.amount, 0));
     const bookTotal = round2(book.filter((b) => b.date >= from && b.date <= to).reduce((s, x) => s + x.amount, 0));
     const diff = round2(stmtTotal - bookTotal);
-    const clean = unmatchedStatement.length === 0 && bookInside.length === 0;
+    // Reconciled only when every line matches AND the statement and book totals agree to the cent.
+    const clean = unmatchedStatement.length === 0 && bookInside.length === 0 && Math.abs(diff) < 0.005;
     const table = (title, rows, cols) => rows.length ? `<h4>${esc(title)}</h4><table class="stack-mobile"><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>` : "";
     out.innerHTML = `
       ${errors.length ? `<p class="badge warn">${errors.length} line(s) skipped: ${esc(errors[0])}</p>` : ""}

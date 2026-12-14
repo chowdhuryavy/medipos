@@ -193,7 +193,7 @@ export async function processReturn(staff, body) {
       by: staff.name, byUid: staff.uid, createdAt: FieldValue.serverTimestamp(),
     });
     tx.set(retRef, {
-      type: kind, saleId, invoiceNo: sale.invoiceNo, date: shopDate,
+      type: kind, saleId, invoiceNo: sale.invoiceNo, date: shopDate, refunds,
       lines: plan.map((p) => ({ index: p.index, name: p.name, productId: p.productId, qty: p.qty, pieces: p.pieces, net: p.net, vat: p.vat, total: p.total, cogs: p.cogs })),
       net: totals.net, vat: totals.vat, total: totals.total, cogs: totals.cogs,
       paymentKey: sale.payment || "", paymentAccount, customerId: sale.customerId || null, customerName: sale.customerName || "Walk-in",

@@ -268,13 +268,15 @@ async function postPurchase({ supplier, invoiceNo, date, payment, dueDate, lines
       // Quantity and cost are in the unit the buyer chose (box, strip…). Stock is kept in pieces.
       const u = unitByKey(p, l.unit);
       const packs = Number(l.qty);
+      if (!(Number.isInteger(packs) && packs > 0)) throw new Error(`${p.name}: quantity must be a whole number above zero`);
+      if (!(Number(l.cost) >= 0)) throw new Error(`${p.name}: cost cannot be negative`);
       const unitCost = round2(Number(l.cost) || 0);
       const qty = toPieces(u, packs);
-      const cost = Math.round((unitCost / u.size) * 10000) / 10000; // cost per piece
+      const cost = unitCost / u.size; // cost per piece, not rounded, so the stock value equals the invoice
       const oldStock = live[l.productId].stock;
       const oldCost = live[l.productId].cost;
       const newStock = oldStock + qty;
-      const newCost = newStock ? Math.round(((oldStock * oldCost + qty * cost) / newStock) * 10000) / 10000 : cost;
+      const newCost = newStock ? (oldStock * oldCost + qty * cost) / newStock : cost;
       live[l.productId].stock = newStock;
       live[l.productId].cost = newCost;
       const lineNet = round2(packs * unitCost);

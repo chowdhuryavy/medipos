@@ -2,7 +2,7 @@
 // Posting is a button press, not a background job, so each post is visible and checked against the open periods.
 import { db, collection, doc, getDocs, query, orderBy, addDoc, updateDoc, deleteDoc, serverTimestamp } from "../firebase.js";
 import { esc, money, toast, icon, canAct, todayISO, round2, confirmBox, isPostable, session } from "../core.js";
-import { loadAccounts, addMonthsISO } from "./shared.js";
+import { loadAccounts } from "./shared.js";
 import { postJournalEntry } from "./post-entry.js";
 
 const EVERY = { monthly: 1, quarterly: 3, yearly: 12 };
@@ -63,9 +63,10 @@ export async function viewRecurring(body) {
     try {
       if (f.debit === f.credit) throw new Error("The debit and credit accounts must be different.");
       if (!(amount > 0)) throw new Error("Enter an amount above zero.");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(f.start || ""))) throw new Error("Choose the first date.");
       await addDoc(collection(db, "recurringEntries"), {
         name: String(f.name).trim(), memo: String(f.memo).trim(), debit: f.debit, credit: f.credit, amount,
-        every: f.every, nextDate: f.start, active: true, createdBy: session.name || "", createdAt: serverTimestamp(),
+        every: f.every, nextDate: f.start, anchorDay: Number(String(f.start).slice(8, 10)), active: true, createdBy: session.name || "", createdAt: serverTimestamp(),
       });
       toast("Template added", "success");
       e.target.reset();
@@ -91,7 +92,7 @@ export async function viewRecurring(body) {
             lines: [{ account: t.debit, debit: t.amount }, { account: t.credit, credit: t.amount }],
           }, "journal.recurring");
           posted++;
-          date = addMonthsISO(date, EVERY[t.every] || 1);
+          date = nextRunDate(date, EVERY[t.every] || 1, t.anchorDay);
         }
         await updateDoc(doc(db, "recurringEntries", t.id), { nextDate: date });
       } catch (err) {
@@ -120,4 +121,13 @@ export async function viewRecurring(body) {
     }
   });
   load();
+}
+
+/** The next run date. A monthly entry keeps the day it started on (31 goes to the last day of a short month, then back to 31). */
+export function nextRunDate(date, months, anchorDay) {
+  const day = Number(anchorDay) || Number(String(date).slice(8, 10));
+  const [y, m] = date.split("-").map(Number);
+  const target = new Date(Date.UTC(y, m - 1 + months, 1));
+  const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  return `${target.getUTCFullYear()}-${String(target.getUTCMonth() + 1).padStart(2, "0")}-${String(Math.min(day, last)).padStart(2, "0")}`;
 }

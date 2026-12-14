@@ -4,10 +4,28 @@ import { db, collection, doc, getDocs, addDoc, updateDoc, deleteDoc, query, wher
 import { session, settings, money, esc, icon, toast, audit, onSubmit, confirmBox, canWrite, canAct, todayISO } from "../core.js";
 import { autoSendToStaff } from "../whatsapp-auto.js";
 import { printHtml } from "../print.js";
+import { openCashDrawer } from "../hardware.js";
 
 const num = (v) => Number(v) || 0;
 const round2 = (n) => Math.round(n * 100) / 100;
 const when = (ts) => (ts?.toDate ? ts.toDate().toLocaleString([], { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" }) : "");
+
+// Cash that reached the drawer from one sale: the cash part of its payments (change already taken out).
+// Older sales without a payments list fall back to their first payment method.
+export function cashOfSale(s) {
+  if (Array.isArray(s.payments) && s.payments.length) {
+    return round2(s.payments.filter((p) => p.key === "cash").reduce((t, p) => t + num(p.amount), 0));
+  }
+  return s.payment === "cash" ? num(s.collect ?? s.total) : 0;
+}
+// Cash that left the drawer for one return or void: the part refunded from the cash account.
+// Older returns without a refund split fall back to their payment method.
+export function cashOfReturn(r) {
+  if (Array.isArray(r.refunds)) {
+    return round2(r.refunds.filter((x) => x.account === "1000").reduce((t, x) => t + num(x.amount), 0));
+  }
+  return r.paymentKey === "cash" ? num(r.total) : 0;
+}
 
 // Cash taken and cash paid back since the shift opened. Reads only the time range, so no extra index is needed.
 async function figures(openedAt) {
@@ -16,10 +34,8 @@ async function figures(openedAt) {
     getDocs(query(collection(db, "sales"), where("createdAt", ">=", since))),
     getDocs(query(collection(db, "returns"), where("createdAt", ">=", since))),
   ]);
-  const cashIn = round2(sales.docs.map((d) => d.data()).filter((s) => s.payment === "cash")
-    .reduce((t, s) => t + num(s.collect ?? s.total), 0));
-  const cashRefunds = round2(returns.docs.map((d) => d.data()).filter((r) => r.paymentKey === "cash")
-    .reduce((t, r) => t + num(r.total), 0));
+  const cashIn = round2(sales.docs.map((d) => cashOfSale(d.data())).reduce((t, v) => t + v, 0));
+  const cashRefunds = round2(returns.docs.map((d) => cashOfReturn(d.data())).reduce((t, v) => t + v, 0));
   const salesTotal = round2(sales.docs.map((d) => d.data()).reduce((t, s) => t + num(s.total), 0));
   return { cashIn, cashRefunds, bills: sales.size, salesTotal };
 }
@@ -42,8 +58,8 @@ async function shiftReport(s) {
     byMethod.set(k, g);
   }
   const sum = (arr, f) => round2(arr.reduce((t, x) => t + f(x), 0));
-  const cashSales = sum(sales.filter((x) => x.payment === "cash"), (x) => num(x.collect ?? x.total));
-  const cashRefunds = sum(returns.filter((r) => r.paymentKey === "cash"), (r) => num(r.total));
+  const cashSales = sum(sales, cashOfSale);
+  const cashRefunds = sum(returns, cashOfReturn);
   const isOpen = s.status === "open";
   const expected = round2(num(s.openingCash) + cashSales - cashRefunds);
   const counted = isOpen ? null : num(s.countedCash);
@@ -180,6 +196,18 @@ export async function render(el) {
     render(el);
   });
 
+  el.querySelector("#sh-drawer")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const reason = String(new FormData(e.target).get("reason") || "").trim();
+    if (!reason) return toast("Write the reason for opening the drawer", "error");
+    try {
+      await openCashDrawer(`No sale: ${reason}`);
+      toast("Drawer opened and logged", "success");
+      e.target.reset();
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  });
   const close = el.querySelector("#sh-close");
   if (close) {
     const counted = el.querySelector("#sh-counted");
@@ -244,6 +272,10 @@ function openCard(s, canAct) {
         <div class="form-actions"><button class="btn primary" type="submit">${icon("check")}<span>Close shift</span></button></div>
       </form>` : `<p class="muted small">Only a cashier or administrator can close the shift.</p>`}
       <div class="form-actions"><button class="btn ghost" type="button" data-report="${esc(s.id)}">${icon("print")}<span>Print report so far</span></button></div>
+      ${canAct("pos", "add") ? `<form id="sh-drawer" class="stack">
+        <label>Open the cash drawer with no sale (reason is required and is logged)<input name="reason" maxlength="120" required placeholder="e.g. change for a customer" /></label>
+        <div class="form-actions"><button class="btn ghost" type="submit">${icon("cart")}<span>Open drawer</span></button></div>
+      </form>` : ""}
     </section>`;
 }
 

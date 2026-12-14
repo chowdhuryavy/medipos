@@ -481,7 +481,7 @@ function openStock({ products, batches, preId, reload }) {
         if (mode === "in") {
           const expiry = String(fd.get("expiry") || "");
           if (!expiry) return fieldError(form, "expiry", "An expiry date is required");
-          const costPerPiece = round4((Number(fd.get("cost")) || 0) / u.size);
+          const costPerPiece = (Number(fd.get("cost")) || 0) / u.size; // not rounded: the stock value must equal the journal
           jvNo = await postWithVoucher(() => receiveStock({ productId, pieces, cost: costPerPiece, expiry, batchNo: String(fd.get("batchNo") || "") }));
         } else {
           const ids = batches.filter((b) => b.productId === productId).map((b) => b.id);
@@ -507,7 +507,7 @@ export async function receiveStock({ productId, pieces, cost, expiry, batchNo })
     const oldStock = Number(p.stock) || 0;
     const oldCost = Number(p.costPrice) || 0;
     const newStock = oldStock + pieces;
-    const newCost = round4((oldStock * oldCost + pieces * cost) / newStock);
+    const newCost = (oldStock * oldCost + pieces * cost) / newStock;
     const value = round2(pieces * cost);
     const jvNo = value > 0 ? await reserveJv(tx) : null;
     tx.update(pRef, { stock: newStock, costPrice: newCost, updatedAt: serverTimestamp() });
@@ -527,7 +527,7 @@ export async function receiveStock({ productId, pieces, cost, expiry, batchNo })
   return jvNo;
 }
 
-async function writeOff({ productId, pieces, reason, batchIds }) {
+export async function writeOff({ productId, pieces, reason, batchIds }) {
   const pRef = doc(db, "products", productId);
   const jvNo = await runTransaction(db, async (tx) => {
     const snap = await tx.get(pRef);

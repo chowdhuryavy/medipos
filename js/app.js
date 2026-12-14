@@ -23,6 +23,18 @@ const PAGES = {
   import: "Import products",
   activity: "Staff activity",
   prescriptions: "Prescriptions",
+  reorder: "Reorder",
+  expiryactions: "Expiry actions",
+  aging: "Customer aging",
+  vat: "VAT summary",
+  alerts: "Alerts",
+  staffsessions: "Staff sessions",
+  deliveries: "WhatsApp deliveries",
+  approvals: "Approval queue",
+  livetoday: "Live today",
+  branches: "Branches",
+  refill: "Refill reminders",
+  cyclecount: "Cycle count",
   whatsapp: "WhatsApp",
   phonebook: "Phonebook",
   inventory: "Inventory",
@@ -37,12 +49,14 @@ const PAGES = {
 const PAGE_TITLE = { ...PAGES, pos: "Point of Sale", partners: "Customers & Suppliers", admin: "Administration" };
 const PAGE_ICON = {
   dashboard: "dashboard", pos: "cart", bills: "receipt", shift: "clock", import: "upload", activity: "history",
+  reorder: "refresh", expiryactions: "alert", aging: "reports", vat: "reports", alerts: "alert", staffsessions: "users", deliveries: "whatsapp", approvals: "check", livetoday: "dashboard", branches: "partners", refill: "whatsapp", cyclecount: "sync",
   prescriptions: "pill", whatsapp: "whatsapp", phonebook: "phone", inventory: "inventory", purchasing: "truck",
   partners: "partners", accounting: "accounting", reports: "chart", salesreports: "currency", returns: "refresh", admin: "admin",
 };
 // Each sidebar page has its own colour: a coloured tile behind its white icon.
 const PAGE_COLOR = {
   dashboard: "#0ea5e9", pos: "#22c55e", bills: "#f97316", shift: "#6366f1", import: "#a855f7", activity: "#64748b",
+  reorder: "#0d9488", expiryactions: "#b45309", aging: "#7c3aed", vat: "#0369a1", alerts: "#dc2626", staffsessions: "#475569", deliveries: "#25D366", approvals: "#16a34a", livetoday: "#2563eb", branches: "#0f766e", refill: "#25D366", cyclecount: "#ca8a04",
   prescriptions: "#ec4899", whatsapp: "#25D366", phonebook: "#14b8a6", inventory: "#ca8a04", purchasing: "#65a30d",
   partners: "#2563eb", accounting: "#7c3aed", reports: "#78716c", salesreports: "#c026d3", returns: "#dc2626", admin: "#1e3a8a",
 };
@@ -568,9 +582,9 @@ function navItems() {
 
 // Sidebar sections: pages are grouped by what people do with them. Pages not listed here go under "More".
 const NAV_GROUPS = [
-  ["Sell", ["dashboard", "pos", "bills", "shift", "prescriptions", "whatsapp"]],
-  ["Stock & parties", ["inventory", "import", "purchasing", "partners", "phonebook"]],
-  ["Money & reports", ["accounting", "reports"]],
+  ["Sell", ["dashboard", "livetoday", "pos", "bills", "shift", "prescriptions", "refill", "whatsapp"]],
+  ["Stock & parties", ["inventory", "cyclecount", "reorder", "expiryactions", "import", "purchasing", "partners", "phonebook"]],
+  ["Money & reports", ["accounting", "approvals", "branches", "aging", "vat", "alerts", "staffsessions", "deliveries", "reports"]],
 ];
 // Administration is not listed here, so it sits in "More" with Returns.
 // Groups kept at the bottom of the sidebar, under the other pages.
@@ -988,7 +1002,7 @@ async function handleAuthChange(user) {
       await setDoc(doc(db, "settings", "roles"), structuredClone(DEFAULT_ROLES));
       await loadSettings();
     }
-    Object.assign(session, { uid: user.uid, name: p.name || user.email, email: user.email, role: p.role, access: p.access || null });
+    Object.assign(session, { uid: user.uid, name: p.name || user.email, email: user.email, role: p.role, access: p.access || null, branch: p.branch || "" });
     // Keep the loading scene on screen long enough to be seen, even on a fast connection.
     await new Promise((r) => setTimeout(r, Math.max(0, 1200 - (Date.now() - splashShownAt))));
     buildShell();

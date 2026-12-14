@@ -86,17 +86,17 @@ export const WRITE_AREAS = ["pos", "inventory", "purchasing", "partners", "accou
 // Administration is split into one screen per area, so each can be ticked in the matrix.
 export const ADMIN_PAGES = ["admin-staff", "admin-settings", "admin-lists", "admin-discounts", "admin-roles", "admin-branding", "admin-email", "admin-reports", "admin-backup", "admin-integrations", "admin-audit", "admin-reset"];
 export const DEFAULT_ROLES = {
-  admin:       { label: "Administrator", pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "purchasing", "partners", "accounting", "reports", "whatsapp", "phonebook", "admin", ...ADMIN_PAGES], write: [...WRITE_AREAS] },
-  pharmacist:  { label: "Pharmacist",    pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "purchasing", "partners", "reports", "whatsapp", "phonebook"], write: ["pos", "inventory", "purchasing", "partners"] },
+  admin:       { label: "Administrator", pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "purchasing", "partners", "accounting", "reports", "whatsapp", "phonebook", "reorder", "expiryactions", "aging", "vat", "alerts", "staffsessions", "deliveries", "approvals", "livetoday", "branches", "refill", "cyclecount", "admin", ...ADMIN_PAGES], write: [...WRITE_AREAS] },
+  pharmacist:  { label: "Pharmacist",    pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "reorder", "expiryactions", "purchasing", "partners", "reports", "whatsapp", "deliveries", "livetoday", "refill", "cyclecount", "phonebook"], write: ["pos", "inventory", "purchasing", "partners"] },
   cashier:     { label: "Cashier",       pages: ["dashboard", "pos", "bills", "shift", "returns", "partners", "phonebook"], write: ["pos", "partners"] },
-  storekeeper: { label: "Storekeeper",   pages: ["inventory", "purchasing", "partners", "phonebook"], write: ["inventory", "purchasing"] },
-  accountant:  { label: "Accountant",    pages: ["dashboard", "accounting", "reports", "purchasing", "partners", "phonebook"], write: ["accounting"] },
+  storekeeper: { label: "Storekeeper",   pages: ["inventory", "cyclecount", "purchasing", "partners", "phonebook"], write: ["inventory", "purchasing"] },
+  accountant:  { label: "Accountant",    pages: ["dashboard", "accounting", "reports", "aging", "vat", "purchasing", "partners", "phonebook"], write: ["accounting"] },
 };
 
 // Filled by loadSettings() from settings/roles in Firestore; edited by the admin.
 export const roles = structuredClone(DEFAULT_ROLES);
 
-export const session = { uid: null, name: "", email: "", role: null, access: null };
+export const session = { uid: null, name: "", email: "", role: null, access: null, branch: "" };
 // A person's own screens and areas (set by an administrator) replace the role's lists; null means the role's lists apply.
 export const effectivePages = () => session.access?.pages ?? roles[session.role]?.pages ?? [];
 export const effectiveWrite = () => session.access?.write ?? roles[session.role]?.write ?? [];

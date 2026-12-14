@@ -28,15 +28,22 @@ export async function viewCustomerLedger(body) {
     if (!id) { out.innerHTML = ""; return; }
     out.innerHTML = `<div class="skeleton"></div>`;
     const c = cust.find((x) => x.id === id);
-    const [salesSnap, recSnap] = await Promise.all([
+    const [salesSnap, recSnap, retSnap] = await Promise.all([
       getDocs(query(collection(db, "sales"), where("customerId", "==", id), limit(1000))),
       getDocs(query(collection(db, "customerReceipts"), where("customerId", "==", id), limit(1000))),
+      getDocs(query(collection(db, "returns"), where("customerId", "==", id), limit(1000))),
     ]);
     const charges = salesSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
       .filter((s) => paymentMethod(s.payment)?.credit)
       .map((s) => ({ date: String(s.date || (s.createdAt ? localDateOf(s.createdAt) : "")), kind: "charge", ref: s.invoiceNo || "", amount: round2(Number(s.saleTotal ?? s.total) || 0) }));
-    const receipts = recSnap.docs.map((d) => d.data())
-      .map((r) => ({ date: String(r.date || ""), kind: "receipt", ref: r.jvNo || "", amount: round2(Number(r.amount) || 0) }));
+    // Returns and voids on account reduce what the customer owes, the same as a receipt. Voided sales stay as charges,
+    // and their void record reduces the balance, so the two cancel out.
+    const returnsOnAccount = retSnap.docs.map((d) => d.data()).filter((r) => r.paymentKey === "credit")
+      .map((r) => ({ date: String(r.date || ""), kind: "return", ref: r.jvNo || "", amount: round2(Number(r.total) || 0) }));
+    const receipts = [
+      ...recSnap.docs.map((d) => d.data()).map((r) => ({ date: String(r.date || ""), kind: "receipt", ref: r.jvNo || "", amount: round2(Number(r.amount) || 0) })),
+      ...returnsOnAccount,
+    ];
     const rows = [...charges, ...receipts].sort((a, b) => a.date.localeCompare(b.date));
     let running = 0;
     const lines = rows.map((r) => { running = round2(running + (r.kind === "charge" ? r.amount : -r.amount)); return { ...r, running }; });

@@ -70,6 +70,7 @@ export async function viewSupplierReturns(body) {
     }));
     try {
       if (!f.supplier) throw new Error("Choose a supplier.");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(f.date || ""))) throw new Error("Choose the date of the return.");
       if (!lines.length || lines.some((l) => !l.productId || !l.batchId || l.qty <= 0)) throw new Error("Each line needs an item, a batch and pieces above zero.");
       const supplier = suppliers.find((s) => s.id === f.supplier);
       const srCounter = doc(db, "counters", "supplierReturns");
@@ -88,9 +89,14 @@ export async function viewSupplierReturns(body) {
           if (b.productId !== l.productId) throw new Error("The batch does not belong to that item.");
           if (l.qty > (Number(b.remaining) || 0)) throw new Error(`${p.name}: only ${Number(b.remaining) || 0} pieces left in batch ${b.batchNo || l.batchId}.`);
           if (l.qty > (Number(p.stock) || 0)) throw new Error(`${p.name}: stock is ${Number(p.stock) || 0}.`);
-          return { ...l, name: p.name, cost: Number(b.cost) || 0, batchNo: b.batchNo || l.batchId, value: round2(l.qty * (Number(b.cost) || 0)), pRef: prodRefs[i], bRef: batchRefs[i], p, b };
+          const value = round2(l.qty * (Number(b.cost) || 0));
+          // The VAT claimed on this stock when it was bought is reversed too (at the product's VAT rate).
+          const vat = round2(value * (Number(p.vatRate) || 0) / 100);
+          return { ...l, name: p.name, cost: Number(b.cost) || 0, batchNo: b.batchNo || l.batchId, value, vat, gross: round2(value + vat), pRef: prodRefs[i], bRef: batchRefs[i], p, b };
         });
-        const total = round2(priced.reduce((s, x) => s + x.value, 0));
+        const total = round2(priced.reduce((s, x) => s + x.gross, 0));
+        const vatTotal = round2(priced.reduce((s, x) => s + x.vat, 0));
+        const netTotal = round2(total - vatTotal);
         if (f.settle === "owed" && total > owed + 0.005) throw new Error(`The return (${money(total)}) is more than the ${money(owed)} owed to this supplier. Choose a cash refund for the rest.`);
         const seq = ((srSnap.exists() && srSnap.data().sr) || 0) + 1;
         const srNo = `SR-${String(seq).padStart(6, "0")}`;
@@ -107,13 +113,14 @@ export async function viewSupplierReturns(body) {
           ref: srNo,
           lines: [
             { account: f.settle === "owed" ? ACCOUNTS.AP : ACCOUNTS.CASH, debit: total },
-            { account: ACCOUNTS.INVENTORY, credit: total },
+            { account: ACCOUNTS.INVENTORY, credit: netTotal },
+            ...(vatTotal > 0 ? [{ account: ACCOUNTS.VAT_INPUT, credit: vatTotal }] : []),
           ],
         }), jvNo, "return");
         tx.set(doc(collection(db, "supplierReturns")), {
           srNo, supplierId: supplier.id, supplierName: supplier.name, date: f.date, settle: f.settle, reason: f.reason || "",
           items: priced.map((x) => ({ productId: x.productId, name: x.name, batchNo: x.batchNo, pieces: x.qty, cost: x.cost, value: x.value })),
-          total, jvNo, by: session.name || "", byUid: session.uid || "", createdAt: serverTimestamp(),
+          total, netTotal, vatTotal, jvNo, by: session.name || "", byUid: session.uid || "", createdAt: serverTimestamp(),
         });
         return { srNo, total, jvNo };
       });

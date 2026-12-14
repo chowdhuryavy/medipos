@@ -537,6 +537,9 @@ async function viewJournal(body) {
 // other records are not changed, so use it for test data or a voucher entered by mistake.
 async function deleteVoucher(v, reload) {
   if (!v) return;
+  if (["sale", "purchase", "receipt", "payment", "return", "void", "reversal"].includes(v.type)) {
+    return toast(`${v.jvNo || "This voucher"} moved stock or a balance. Reverse it instead of deleting it.`, "error");
+  }
   const ok = await confirmBox(`Delete voucher ${v.jvNo || "(no number)"}? It is removed from the journal and every report. Stock and sales are not changed.`, { title: "Delete voucher", confirmText: "Delete", tone: "error" });
   if (!ok) return;
   try {
@@ -1303,11 +1306,13 @@ function openExpenseForm(expenseAccounts, accounts, reload) {
       const category = expenseCategories(expenseAccounts).find((c) => c.account === account)?.name || accName;
       const paidFromName = payMethods.find((m) => m.account === method)?.label || method;
       if (!(amount > 0)) return fieldError(e.target, "amount", "Enter an amount above 0");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(f.get("date") || ""))) return fieldError(e.target, "date", "Choose the date of the expense");
       try {
         const expRef = doc(collection(db, "expenses"));
         const bills = await readBillsFrom(e.target);
         const jvNo = await postWithVoucher(async () => {
           return runTransaction(db, async (tx) => {
+          await assertPeriodsOpen([String(f.get("date"))], (r) => tx.get(r));
           const jvNo = await reserveJv(tx);
           tx.set(expRef, {
             date: String(f.get("date")), amount, account, accountName: accName, category,

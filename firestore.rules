@@ -152,7 +152,11 @@ service cloud.firestore {
       allow update: if can('partners', 'edit')
         // A sale on account only raises the balance; payments and reversals are made by Accounting or the server.
         || (can('pos', 'edit') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'updatedAt'])
-            && request.resource.data.get('balance', 0) >= resource.data.get('balance', 0))
+            && request.resource.data.get('balance', 0) >= resource.data.get('balance', 0)
+            // A sale on account may not take the customer over their credit limit (0 means no limit).
+            && (resource.data.get('creditLimit', 0) == 0
+                || request.resource.data.get('balance', 0) <= resource.data.get('creditLimit', 0)
+                || request.resource.data.get('balance', 0) <= resource.data.get('balance', 0)))
         || (can('admin-reset', 'delete') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'updatedAt']));
       allow delete: if can('partners', 'delete');
     }
@@ -201,7 +205,7 @@ service cloud.firestore {
     // Discount approvals: written by the server only.
     match /approvals/{id} {
       // Written by the server only. The cashier who asked reads it, and the reset can read and clear old approvals.
-      allow read: if can('admin-reset', 'delete') || (can('pos', 'add') && resource.data.requestedBy == request.auth.uid);
+      allow read: if can('admin-reset', 'delete') || can('admin-audit', 'view') || (can('pos', 'add') && resource.data.requestedBy == request.auth.uid);
       allow delete: if can('admin-reset', 'delete');
       allow create: if false;
       // A sale marks its approval used, once, in the same transaction that writes the sale.
@@ -244,12 +248,18 @@ service cloud.firestore {
       allow create: if (can('accounting', 'add') || can('pos', 'add') || can('purchasing', 'add') || can('purchasing', 'edit')
         || can('partners', 'add') || can('inventory', 'add'))
         && request.resource.data.jvNo is string
-        && request.resource.data.lines is list && request.resource.data.lines.size() >= 2;
+        && request.resource.data.lines is list && request.resource.data.lines.size() >= 2
+        // Once an accounting range is set, a voucher may only be dated in an open month (periods/range.from to .to).
+        && (!exists(/databases/$(database)/documents/periods/range)
+            || (request.resource.data.date.slice(0, 7) >= get(/databases/$(database)/documents/periods/range).data.get('from', '0000-01')
+                && request.resource.data.date.slice(0, 7) <= get(/databases/$(database)/documents/periods/range).data.get('to', '9999-12')));
       // Reversals and numbering are made by Accounting, or by the server for voids and returns (which skip these rules).
       allow update: if can('accounting', 'edit')
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['jvNo', 'status', 'reversedBy']);
       // Deleting a voucher (for example test data) follows the Delete action on Accounting.
-      allow delete: if can('accounting', 'delete');
+      // Only an administrator deletes, and never a voucher that moved stock or a balance (those are reversed instead).
+      allow delete: if isAdmin()
+        && !(resource.data.get('type', '') in ['sale', 'purchase', 'receipt', 'payment', 'return', 'void', 'reversal']);
     }
     match /expenses/{id} {
       match /bills/{bid} {
@@ -448,6 +458,11 @@ service cloud.firestore {
       // Daily backup email settings: follows Daily backup in the matrix. The server reads it with full rights.
       allow read: if can('admin-backup', 'view');
       allow write: if can('admin-backup', 'edit');
+    }
+    // Receipt printer and cash drawer settings. Every till reads them; only the administrator (settings) changes them.
+    match /settings/hardware {
+      allow read: if isActive();
+      allow write: if can('admin-settings', 'edit');
     }
     match /settings/integrations {
       // Holds the Google Sheets secret: follows Integrations in the matrix. Email keys are NOT stored here any more.

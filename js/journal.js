@@ -38,6 +38,11 @@ export async function reverseVoucher(id, reason) {
     if (!v.jvNo) throw new Error("This entry has no JV number yet. Number the existing entries first.");
     if (v.status === "reversed") throw new Error(`${v.jvNo} was already reversed by ${v.reversedBy}.`);
     if (v.reverses) throw new Error("A reversal cannot be reversed. Post a new entry instead.");
+    // Entries that moved stock or a customer or supplier balance are reversed from their own screen, which restores those too.
+    const MOVES_STOCK_OR_BALANCE = new Set(["sale", "purchase", "receipt", "payment", "return", "void", "reversal"]);
+    if (MOVES_STOCK_OR_BALANCE.has(v.type) || /^(Stock in|Stock out|Write-off|Cycle count|Purchase |Sale |Return |Void |Receipt from |Payment to )/i.test(v.memo || "")) {
+      throw new Error(`${v.jvNo} moved stock or a customer or supplier balance, so it cannot be reversed here. Use Returns for a sale, Supplier returns for a purchase, or the stock screen for stock.`);
+    }
     // Both the original's month and the reversal's month (today) must be open. Reads come before any write.
     await assertPeriodsOpen([v.date, todayISO()], (r) => tx.get(r));
     const jvNo = await reserveJv(tx);

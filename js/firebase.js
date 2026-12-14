@@ -101,6 +101,8 @@ function showSaving() {
   }
   savePill.classList.add("show");
 }
+export function pendingWrites() { return writesPending; }
+
 function writeDone() {
   writesPending = Math.max(0, writesPending - 1);
   if (writesPending === 0) {
