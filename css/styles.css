@@ -1195,6 +1195,15 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--da
 .mx-add { color: #047857; font-weight: 700; font-size: 12px; }
 .mx-rm { color: #be123c; font-weight: 700; font-size: 12px; }
 .mx-same { color: var(--muted); font-size: 12px; }
+.mx-state { min-width: 118px; min-height: 36px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface, #fff); font: inherit; font-size: 13px; padding: 4px 8px; }
+.mx-state.mx-allow { border-color: #047857; color: #047857; font-weight: 700; }
+.mx-state.mx-deny { border-color: #be123c; color: #be123c; font-weight: 700; }
+.mx-state:disabled { opacity: .6; }
+.profile-link { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.profile-link strong { text-decoration: underline; text-underline-offset: 3px; }
+.sa-remove-box { display: grid; gap: 6px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+.sa-remove { color: #be123c; border-color: #be123c; justify-self: start; }
+.profile-link:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
 
 /* ───────── one loading screen: logo in a round badge, ring turning around it ───────── */
 .round-stage { position: relative; width: 150px; height: 150px; display: grid; place-items: center; }

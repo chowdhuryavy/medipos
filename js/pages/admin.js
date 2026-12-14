@@ -63,6 +63,9 @@ const PAGE_NAMES = {
   "admin-branding": "Admin · Branding", "admin-email": "Admin · Email settings and test", "admin-reports": "Admin · Scheduled reports",
   "admin-backup": "Admin · Daily backup", "admin-integrations": "Admin · Integrations", "admin-audit": "Admin · Activity log",
   "admin-reset": "Admin · Reset transactions",
+  bills: "Bills", reorder: "Reorder", expiryactions: "Expiry actions", aging: "Customer aging", vat: "VAT summary", alerts: "Alerts",
+  staffsessions: "Staff sessions", deliveries: "WhatsApp deliveries", approvals: "Approval queue", livetoday: "Live today", branches: "Branches",
+  refill: "Refill reminders", cyclecount: "Cycle count", salesreports: "Sales reports",
 };
 
 // Administration is grouped: each group is one main tab, and its screens are navigation tabs inside it.
@@ -139,7 +142,7 @@ async function renderStaffCard(host, reload) {
         <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead>
         <tbody>
           ${users.map((u, i) => `<tr class="row-in" style="--i:${i}">
-            <td data-label="Name"><strong>${esc(u.name)}</strong></td>
+            <td data-label="Name"><button type="button" class="profile-link" data-profile="${esc(u.id)}" aria-label="Open profile of ${esc(u.name)}"><strong>${esc(u.name)}</strong></button></td>
             <td data-label="Email">${esc(u.email)}</td>
             <td data-label="Role"><span class="badge">${esc(roles[u.role]?.label || u.role)}</span>${u.requireOtp ? ' <span class="badge warn">Email code</span>' : ""}</td>
             <td data-label="Status"><span class="badge ${u.active ? "ok" : "danger"}">${u.active ? "Active" : "Disabled"}</span></td>
@@ -156,6 +159,7 @@ async function renderStaffCard(host, reload) {
   onDelegated(host, async (e) => {
     const b = e.target.closest("button");
     if (!b) return;
+    if (b.dataset.profile) return openStaffAccess(b.dataset.profile, reload);
     if (b.dataset.edit) return openStaffAccess(b.dataset.edit, reload);
     if (b.dataset.deleteUser) {
       const u = users.find((x) => x.id === b.dataset.deleteUser);
@@ -1499,6 +1503,9 @@ const ACCESS_ICON = {
   "admin-staff": "partners", "admin-settings": "admin", "admin-lists": "accounting", "admin-discounts": "accounting", "admin-roles": "shield",
   "admin-branding": "admin", "admin-email": "send", "admin-reports": "reports", "admin-backup": "download", "admin-integrations": "send",
   "admin-audit": "activity", "admin-reset": "shield",
+  bills: "receipt", reorder: "refresh", expiryactions: "alert", aging: "reports", vat: "reports", alerts: "alert",
+  staffsessions: "users", deliveries: "send", approvals: "check", livetoday: "dashboard", branches: "partners", refill: "send", cyclecount: "sync",
+  salesreports: "currency", returns: "refresh",
 };
 const AREA_ICON = { pos: "cart", inventory: "inventory", purchasing: "purchase", partners: "partners", accounting: "accounting" };
 // What each screen lets someone do, shown under its name in the permission matrix.
@@ -1530,6 +1537,20 @@ const PAGE_DESC = {
   "admin-integrations": "Google Sheets and email keys",
   "admin-audit": "Read the activity log",
   "admin-reset": "Delete all transactions for testing",
+  bills: "Open and held bills kept by the till until they are closed or voided",
+  reorder: "Products at or below their reorder level, to order again",
+  expiryactions: "Products near expiry, and the action to take on each (for example write off)",
+  aging: "Customer balances by how long they have been owed",
+  vat: "VAT summary for a chosen period",
+  alerts: "Stock, expiry and other alerts",
+  staffsessions: "Sign-in sessions of staff members",
+  deliveries: "WhatsApp delivery messages and their status",
+  approvals: "Requests waiting for you, your own requests, and posting approved journal entries",
+  livetoday: "Today's sales and activity, updating as they happen",
+  branches: "Branch list and branch figures",
+  refill: "Reminders for refills that are due",
+  cyclecount: "Stock counts that check the shelf against the system",
+  salesreports: "Sales reports for a chosen period",
 };
 const AREA_DESC = {
   pos: "Sales, customer balances and wallet floats",
@@ -1584,9 +1605,17 @@ function renderStaffAccess(root, u, { close, reload }) {
 
   // Permission matrix: one row per screen. Columns: View, Add, Edit, Delete, Print. Add, Edit and Delete apply only to screens with a data area.
   const matrixHtml = () => {
+    // Role = whatever the role gives; Allow and Deny override it for this person only.
     const cell = (p, act) => {
       if (!actOn(p, act)) return `<td class="c"><span class="mx-dot">—</span></td>`;
-      return `<td class="c mx-me"><label class="mx-toggle"><input type="checkbox" data-pact="${p}" data-act="${act}" ${hasAct(p, act) ? "checked" : ""} ${isAdminRole() ? "disabled" : ""} aria-label="${esc(ACT_LABEL[act])} ${esc(PAGE_NAMES[p])} for this person" /><span></span></label></td>`;
+      const has = hasAct(p, act);
+      const inRole = (roleActions(st.role)[p] || []).includes(act);
+      const mode = isAdminRole() || has === inRole ? "role" : has ? "allow" : "deny";
+      return `<td class="c mx-me"><select class="mx-state mx-${mode}" data-pact="${p}" data-act="${act}" aria-label="${esc(ACT_LABEL[act])} ${esc(PAGE_NAMES[p])} for this person" ${isAdminRole() ? "disabled" : ""}>
+        <option value="role" ${mode === "role" ? "selected" : ""}>Role: ${inRole ? "yes" : "no"}</option>
+        <option value="allow" ${mode === "allow" ? "selected" : ""}>Allow</option>
+        <option value="deny" ${mode === "deny" ? "selected" : ""}>Deny</option>
+      </select></td>`;
     };
     const rows = VISIBLE_KEYS().map((p) => {
       const desc = PAGE_DESC[p] || "";
@@ -1659,6 +1688,10 @@ function renderStaffAccess(root, u, { close, reload }) {
             <div id="sa-roles">${roleCardsHtml()}</div>
             <label class="sa-switch-row"><input type="checkbox" id="sa-standard" ${st.custom ? "" : "checked"} ${isAdminRole() ? "disabled" : ""} />
               <span><strong>Use the role's standard access</strong><small>Untick to choose what this person may do.</small></span></label>
+            ${isSelf || isAdminRole() ? "" : `<div class="sa-remove-box">
+              <button type="button" class="btn ghost sa-remove" id="sa-remove-all">${icon("x")}<span>Remove all access and turn off account</span></button>
+              <small class="muted">Clears every screen and action and turns the account off. Save changes to apply. To restore access later, tick screens again and turn the account back on.</small>
+            </div>`}
           </section>
         </div>
 
@@ -1686,6 +1719,14 @@ function renderStaffAccess(root, u, { close, reload }) {
     root.querySelector("#sa-name").addEventListener("input", (e) => { st.name = e.target.value; });
     root.querySelector("#sa-active").addEventListener("change", (e) => { st.active = e.target.checked; });
     root.querySelector("#sa-otp").addEventListener("change", (e) => { st.requireOtp = e.target.checked; });
+    root.querySelector("#sa-remove-all")?.addEventListener("click", () => {
+      st.custom = true;
+      st.actions = {};
+      st.active = false;
+      root.querySelector("#sa-active").checked = false;
+      refreshTiles();
+      toast("All access removed and the account is off. Save changes to apply.", "info");
+    });
     root.querySelector("#sa-standard").addEventListener("change", (e) => {
       st.custom = !e.target.checked;
       if (!st.custom) st.actions = roleActions(st.role);
@@ -1696,13 +1737,16 @@ function renderStaffAccess(root, u, { close, reload }) {
       if (!st.custom) st.actions = roleActions(st.role);
       refreshTiles();
     }));
-    // One tick on one screen and one action. Acting needs View; removing View removes everything on that screen.
+    // One choice on one screen and one action. Allow or Deny needs View: denying View removes everything on that screen.
     root.querySelectorAll("[data-pact]").forEach((c) => c.addEventListener("change", (e) => {
       st.custom = true;
       const p = e.target.dataset.pact;
       const act = e.target.dataset.act;
+      const mode = e.target.value;
+      const roleHas = (roleActions(st.role)[p] || []).includes(act);
+      const want = mode === "role" ? roleHas : mode === "allow";
       const cur = new Set(st.actions[p] || []);
-      if (e.target.checked) {
+      if (want) {
         cur.add(act);
         if (act !== "view") cur.add("view");
       } else if (act === "view") {
@@ -1719,7 +1763,7 @@ function renderStaffAccess(root, u, { close, reload }) {
       if (!name) throw new Error("Give them a name.");
       if (isSelf && st.role !== "admin") throw new Error("You cannot remove your own admin access.");
       if (isSelf && !st.active) throw new Error("You cannot disable your own account.");
-      if (!isAdminRole() && st.custom && screensOn() === 0) throw new Error("Give them at least one screen.");
+      if (!isAdminRole() && st.custom && st.active && screensOn() === 0) throw new Error("Give them at least one screen, or turn the account off.");
       // The screen list and the area list are derived from the actions, so older checks keep working.
       // Any Administration area needs the Administration screen itself to open.
       if (Object.keys(st.actions).some((p) => p.startsWith("admin-") && (st.actions[p] || []).includes("view")) && !(st.actions.admin || []).includes("view")) st.actions.admin = ["view", ...(st.actions.admin || [])];
@@ -1727,7 +1771,10 @@ function renderStaffAccess(root, u, { close, reload }) {
       const write = [...new Set(Object.keys(AREA_OF_PAGE)
         .filter((p) => (st.actions[p] || []).some((a) => AREA_ACTS.includes(a)))
         .map((p) => AREA_OF_PAGE[p]))];
-      const access = st.custom && !isAdminRole() ? { pages, write, actions: structuredClone(st.actions) } : null;
+      const roleLists = roleActions(st.role);
+      const allPages = new Set([...Object.keys(st.actions), ...Object.keys(roleLists)]);
+      const differs = [...allPages].some((p) => JSON.stringify([...(st.actions[p] || [])].sort()) !== JSON.stringify([...(roleLists[p] || [])].sort()));
+      const access = st.custom && differs && !isAdminRole() ? { pages, write, actions: structuredClone(st.actions) } : null;
       await updateDoc(doc(db, "users", uid), {
         name, active: st.active, requireOtp: st.requireOtp, role: st.role, access, updatedAt: serverTimestamp(),
       });
