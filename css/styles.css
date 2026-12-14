@@ -3224,3 +3224,5 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 .cc-bar > span { display: block; height: 100%; width: 0; background: #0f766e; transition: width .25s ease; }
 .cc-count { display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end; }
 .list-check { width: 18px; height: 18px; }
+.linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--text, #0f172a); cursor: pointer; text-align: left; }
+.linkish:hover { text-decoration: underline; }
