@@ -3210,3 +3210,17 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 
 /* In-app report sheet: white paper panel inside the End of day report page. */
 .nc-main .nc-report.rp { background: #fff; border: 1px solid var(--line, #e2e8f0); border-radius: 12px; padding: 22px 24px; }
+
+/* ───── Working lists: search, sort, filter chips and progress (cycle count, reorder, expiry, refill) ───── */
+.list-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 10px 0 8px; }
+.list-tools input[type="search"], .list-tools select { min-height: 40px; border: 1px solid var(--border); border-radius: 10px; padding: 0 12px; background: var(--surface); font: inherit; }
+.list-tools input[type="search"] { flex: 1 1 200px; min-width: 0; }
+.fchip-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 12px; }
+.fchip { border: 1px solid var(--border); background: var(--surface); color: var(--text, #0f172a); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.fchip b { font-variant-numeric: tabular-nums; margin-left: 4px; }
+.fchip.active { background: #0f766e; border-color: #0f766e; color: #fff; }
+.cc-progress { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
+.cc-bar { flex: 1; height: 8px; border-radius: 999px; background: var(--border, #e2e8f0); overflow: hidden; }
+.cc-bar > span { display: block; height: 100%; width: 0; background: #0f766e; transition: width .25s ease; }
+.cc-count { display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end; }
+.list-check { width: 18px; height: 18px; }
