@@ -85,7 +85,11 @@ export async function render(el) {
   el.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => openReview(el, b.dataset.close)));
   // Coming back from a fix: reopen the review for that day.
   const params = new URLSearchParams(location.hash.split("?")[1] || "");
-  if (params.get("review") === "1" && params.get("date")) openReview(el, params.get("date"));
+  if (params.get("review") === "1" && params.get("date")) {
+    // Clear the address first, so a reload (for example the app update reload) does not open the review again.
+    history.replaceState(null, "", "#/nightclose");
+    openReview(el, params.get("date"));
+  }
   el.querySelectorAll("[data-reopen]").forEach((b) => b.addEventListener("click", () => reopenDay(el, b.dataset.reopen)));
 }
 
