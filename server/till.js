@@ -5,7 +5,7 @@ import { adminAuth, adminDb } from "./firebase-admin.js";
 import { httpError } from "./errors.js";
 import { firebaseConfig } from "../js/config.js";
 import { localNow } from "./report-job.js";
-import { planReturn, applyAgg, summarize, returnJournal, fullyReturned, round2, ACCOUNTS } from "./till-calc.js";
+import { planReturn, applyAgg, summarize, returnJournal, refundSplits, fullyReturned, round2, ACCOUNTS } from "./till-calc.js";
 
 export const DISCOUNT_APPROVAL_SECONDS = 300;
 const DEFAULT_TZ = "Asia/Qatar";
@@ -137,8 +137,9 @@ export async function processReturn(staff, body) {
     for (const p of plan) for (const r of p.restores) {
       if (!batchSnaps[r.batchId]) batchSnaps[r.batchId] = await tx.get(db.collection("batches").doc(r.batchId));
     }
+    const refunds = refundSplits(summarize(plan).total, sale, paymentAccount);
     // Every account this return posts to must be active.
-    for (const code of [ACCOUNTS.SALES, ACCOUNTS.VAT_PAYABLE, ACCOUNTS.INVENTORY, ACCOUNTS.COGS, paymentAccount]) {
+    for (const code of [ACCOUNTS.SALES, ACCOUNTS.VAT_PAYABLE, ACCOUNTS.INVENTORY, ACCOUNTS.COGS, ...refunds.map((r) => r.account)]) {
       const aSnap2 = await tx.get(db.collection("accounts").doc(code));
       if (!aSnap2.exists) throw httpError(400, `Account ${code} does not exist in the chart of accounts.`);
       const acc = aSnap2.data();
@@ -168,7 +169,7 @@ export async function processReturn(staff, body) {
     const nextJv = (Number(counter.data()?.jv) || 0) + 1;
     const jvNo = `JV-${String(nextJv).padStart(6, "0")}`;
     const memo = `${kind === "void" ? "Void" : "Return"} of ${sale.invoiceNo}${reason ? ` · ${reason}` : ""}`;
-    const entry = returnJournal({ ...totals, paymentAccount, memo, ref: sale.invoiceNo });
+    const entry = returnJournal({ ...totals, paymentAccount, refunds, memo, ref: sale.invoiceNo });
     const isFull = fullyReturned(sale, nextAgg);
     const newStatus = kind === "void"
       ? (isFull ? "voided" : "partly voided")

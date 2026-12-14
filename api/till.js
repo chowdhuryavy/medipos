@@ -1,6 +1,8 @@
 import { handle, httpError, requireAdmin } from "../server/http.js";
 import { tillStaff, processReturn, approveDiscount, staffActs } from "../server/till.js";
 import { loadWaConfig, handshake, sendMessage, broadcast, markRead, signatureOk, handleWebhook, sendImage } from "../server/whatsapp.js";
+import { adminDb } from "../server/firebase-admin.js";
+import { normalizePhone } from "../js/whatsapp-docs.js";
 
 // One endpoint for till actions and WhatsApp. It stays a single function because the Hobby plan allows 12 per deployment.
 //   POST /api/till                      till actions (return, discount-approval) and WhatsApp staff actions (send, broadcast, read)
@@ -18,11 +20,44 @@ async function rawBody(req) {
   return Buffer.concat(chunks);
 }
 
-// Staff may use the WhatsApp page; cashiers may send an automatic receipt after a sale.
+const hasWhatsAppPage = async (staff) => { try { await staffActs(staff, "whatsapp", "add"); return true; } catch { return false; } };
+
+// Without the WhatsApp page, an automatic message may only go where the business's own record says it goes:
+// a receipt or return to the customer on that invoice, a purchase order to the supplier it was raised for,
+// and a staff summary only to the staff numbers set in WhatsApp settings.
+async function assertAutomaticRecipient(body) {
+  const { cfg } = await loadWaConfig();
+  const cc = cfg.defaultCountryCode || "880";
+  const to = normalizePhone(String(body.to || ""), cc);
+  const ref = String(body.data?.ref || "");
+  const db = adminDb();
+  if (body.recipient === "staff") {
+    const numbers = String(cfg.staffPhones || "").split(/[,\n]/).map((x) => normalizePhone(x.trim(), cc)).filter(Boolean);
+    if (to && numbers.includes(to)) return;
+  } else if (body.recipient === "customers" && ref) {
+    const sale = await db.collection("sales").where("invoiceNo", "==", ref).limit(1).get();
+    const customerId = sale.empty ? "" : sale.docs[0].data().customerId;
+    if (customerId) {
+      const cust = await db.doc(`customers/${customerId}`).get();
+      if (to && normalizePhone(cust.data()?.phone, cc) === to) return;
+    }
+  } else if (body.recipient === "suppliers" && ref) {
+    const po = await db.collection("purchaseOrders").where("number", "==", ref).limit(1).get();
+    const supplierId = po.empty ? "" : po.docs[0].data().supplierId;
+    if (supplierId) {
+      const sup = await db.doc(`suppliers/${supplierId}`).get();
+      if (to && normalizePhone(sup.data()?.phone, cc) === to) return;
+    }
+  }
+  throw httpError(403, "You cannot send WhatsApp messages to this number.");
+}
+
+// Staff may use the WhatsApp page. Staff on the till, purchasing, accounting or returns may only send the saved
+// documents automatically from their own screens. Free text always needs the WhatsApp page.
 async function assertWhatsApp(staff, body) {
-  if (body.action === "send" && body.kind === "auto") {
-    // Automatic messages come from whoever triggered them: the till, purchasing or returns.
-    for (const page of ["whatsapp", "pos", "purchasing", "returns"]) {
+  const automaticDocument = body.action === "send" && body.kind === "auto" && Boolean(body.docKey);
+  if (automaticDocument) {
+    for (const page of ["whatsapp", "pos", "purchasing", "accounting", "returns"]) {
       try { await staffActs(staff, page, "add"); return; } catch { /* try the next screen */ }
     }
     throw httpError(403, "You cannot send WhatsApp messages.");
@@ -40,12 +75,19 @@ const dispatch = handle(async (req) => {
   if (action === "return") return processReturn(staff, req.body);
   if (action === "discount-approval") return approveDiscount(staff, req.body);
   if (action === "image") {
-    await assertWhatsApp(staff, { action: "send", kind: req.body.kind });
+    // A picture is sent automatically only as a receipt to the customer of its invoice; any other picture needs the WhatsApp page.
+    if (req.body.kind === "auto") {
+      await assertWhatsApp(staff, { action: "send", kind: "auto", docKey: "receipt" });
+      if (!(await hasWhatsAppPage(staff))) await assertAutomaticRecipient({ to: req.body.to, recipient: "customers", data: { ref: req.body.invoiceNo } });
+    } else {
+      await staffActs(staff, "whatsapp", "add");
+    }
     return sendImage({ to: req.body.to, dataUrl: req.body.dataUrl, caption: req.body.caption, kind: req.body.kind || "auto", by: staff.name, name: req.body.name });
   }
   if (WA_ACTIONS.includes(action)) {
     const body = req.body;
     await assertWhatsApp(staff, body);
+    if (action === "send" && body.kind === "auto" && !(await hasWhatsAppPage(staff))) await assertAutomaticRecipient(body);
     if (action === "send") {
       return sendMessage({ to: body.to, text: body.text, docKey: body.docKey, data: body.data, recipient: body.recipient, kind: body.kind, by: staff.name, name: body.name });
     }

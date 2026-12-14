@@ -116,15 +116,32 @@ export function fullyReturned(sale, agg) {
 }
 
 /**
- * The journal entry that reverses the sale's revenue and cost for the returned units.
- * The sale posted: Dr payment account (total), Cr Sales (net), Cr VAT payable (VAT), Dr COGS, Cr Inventory.
- * This reverses those amounts. paymentAccount is the account the original sale was paid into.
+ * How much of a refund goes back to each account the sale was paid into, in the same shares as the payments.
+ * The last account takes the rounding, so the parts always add up to the total. Sales from before payments
+ * recorded their accounts go back to fallbackAccount.
  */
-export function returnJournal({ net, vat, total, cogs, paymentAccount, memo, ref }) {
+export function refundSplits(total, sale, fallbackAccount) {
+  const pays = (sale.payments || []).filter((p) => p.account && Number(p.amount) > 0);
+  if (pays.length <= 1) return [{ account: pays[0]?.account || fallbackAccount, amount: round2(total) }];
+  const paid = round2(pays.reduce((s, p) => s + Number(p.amount), 0));
+  let left = round2(total);
+  return pays.map((p, i) => {
+    const amount = i === pays.length - 1 ? left : round2(total * Number(p.amount) / paid);
+    left = round2(left - amount);
+    return { account: p.account, amount };
+  });
+}
+
+/**
+ * The journal entry that reverses the sale's revenue and cost for the returned units.
+ * The sale posted: Dr payment accounts (total), Cr Sales (net), Cr VAT payable (VAT), Dr COGS, Cr Inventory.
+ * This reverses those amounts. refunds says which accounts the money goes back from (see refundSplits).
+ */
+export function returnJournal({ net, vat, total, cogs, paymentAccount, refunds, memo, ref }) {
   const raw = [
     { account: ACCOUNTS.SALES, debit: net },
     { account: ACCOUNTS.VAT_PAYABLE, debit: vat },
-    { account: paymentAccount, credit: total },
+    ...(refunds || [{ account: paymentAccount, amount: total }]).map((r) => ({ account: r.account, credit: r.amount })),
     { account: ACCOUNTS.INVENTORY, debit: cogs },
     { account: ACCOUNTS.COGS, credit: cogs },
   ];

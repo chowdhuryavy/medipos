@@ -1,7 +1,7 @@
 // Voucher counter tab: shows the number the next voucher will get, and can move the counter back to the highest
 // voucher number that still exists. Only an administrator (Reset transactions permission) can move it back.
 // Numbers of deleted vouchers become free again, so they can be used by the next voucher.
-import { db, doc, getDoc, getDocs, query, orderBy, limit, setDoc, serverTimestamp } from "../firebase.js";
+import { db, collection, doc, getDoc, getDocs, query, orderBy, limit, setDoc, serverTimestamp } from "../firebase.js";
 import { esc, toast, canAct, confirmBox, audit } from "../core.js";
 
 const jvNumber = (n) => `JV-${String(n).padStart(6, "0")}`;

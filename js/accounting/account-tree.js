@@ -1,5 +1,5 @@
 // Chart of accounts as a tree: grouped by account type, with how often each account was used in the last 12 months.
-import { esc, money, isPostable } from "../core.js";
+import { esc, money, isPostable, todayISO } from "../core.js";
 import { loadAccounts, journalBetween, monthsBack, monthRange } from "./shared.js";
 
 const ORDER = [["asset", "Assets"], ["liability", "Liabilities"], ["equity", "Equity"], ["revenue", "Income"], ["expense", "Expenses"]];
@@ -8,7 +8,7 @@ export async function viewAccountTree(body) {
   body.innerHTML = `<section class="card"><div class="toolbar wrap"><h3>Account tree</h3></div><div class="skeleton"></div></section>`;
   const [accounts, vouchers] = await Promise.all([
     loadAccounts(),
-    (async () => { const [from] = monthRange(monthsBack(12)[0]); return journalBetween(from, new Date().toISOString().slice(0, 10)); })(),
+    (async () => { const [from] = monthRange(monthsBack(12)[0]); return journalBetween(from, todayISO()); })(),
   ]);
   const uses = new Map();
   const amounts = new Map();

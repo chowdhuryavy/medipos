@@ -3,6 +3,7 @@ import { runDueSchedules } from "../../server/report-job.js";
 import { runDueBackup } from "../../server/backup-job.js";
 import { runBillCopies } from "../../server/bill-copy.js";
 import { runDailyWhatsApp } from "../../server/whatsapp.js";
+import { runPriceAudit } from "../../server/price-audit.js";
 
 // Called by Vercel Cron. Vercel sends "Authorization: Bearer <CRON_SECRET>", so nobody else can trigger it.
 export default async function handler(req, res) {
@@ -17,7 +18,8 @@ export default async function handler(req, res) {
     const backup = await runDueBackup(new Date());
     const bills = await runBillCopies();
     const whatsapp = await runDailyWhatsApp(new Date()).catch((err) => ({ error: err.message }));
-    return res.status(200).json({ ok: true, ran: results.length, results, backup, bills, whatsapp });
+    const priceAudit = await runPriceAudit(new Date()).catch((err) => ({ error: err.message }));
+    return res.status(200).json({ ok: true, ran: results.length, results, backup, bills, whatsapp, priceAudit });
   } catch (err) {
     console.error(err);
     return res.status(500).json({ error: "Scheduled reports could not run. Check the server logs." });

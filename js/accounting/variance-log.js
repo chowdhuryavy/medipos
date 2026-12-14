@@ -1,10 +1,10 @@
 // Cash variance log: every closed till shift with its expected cash, counted cash and difference.
 // The figures are the ones the shift close already records (cash shift tab). This tab only reads and summarises them.
 import { db, collection, getDocs, query, orderBy, limit } from "../firebase.js";
-import { esc, money, round2 } from "../core.js";
+import { esc, money, round2, localDateOf } from "../core.js";
 
 const when = (ts) => (ts?.toDate ? ts.toDate().toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
-const monthOf = (ts) => (ts?.toDate ? ts.toDate().toISOString().slice(0, 7) : "");
+const monthOf = (ts) => (ts?.toDate ? localDateOf(ts).slice(0, 7) : "");
 
 export async function viewVarianceLog(body) {
   body.innerHTML = `

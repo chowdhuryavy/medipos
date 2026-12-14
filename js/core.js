@@ -274,6 +274,14 @@ export function kpiTone(label = "") {
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const todayISO = () => new Date().toLocaleDateString("en-CA");
+/** A Firestore timestamp's date in the shop's own clock, as "2026-12-14". */
+export const localDateOf = (ts) => (ts?.toDate ? ts.toDate() : new Date(ts)).toLocaleDateString("en-CA");
+/** Now, in the shop's own clock, as "2026-12-14 04:20". (toISOString would show UTC, three hours behind Qatar.) */
+export const nowStamp = () => {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${todayISO()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
 export const daysAgoISO = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString("en-CA"); };
 export const daysFromNowISO = (n) => daysAgoISO(-n);
 export const monthStartISO = () => todayISO().slice(0, 8) + "01";

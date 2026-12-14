@@ -84,11 +84,8 @@ async function resetPassword(admin, body) {
   if (!profile) throw httpError(404, "Staff profile not found.");
   const user = await adminAuth().getUser(uid);
 
+  // The email goes first: if it cannot be sent, the password stays as it was and nobody is left with an unknown one.
   const tempPassword = generateTempPassword();
-  await adminAuth().updateUser(uid, { password: tempPassword });
-  await adminAuth().revokeRefreshTokens(uid);
-  await adminDb().doc(`users/${uid}`).set({ mustChangePassword: true }, { merge: true });
-
   const mail = renderEmail("reset", await loadEmailConfig(), { name: profile.name || "", email: user.email, password: tempPassword });
   try {
     await sendMail({ to: user.email, subject: mail.subject, text: mail.text, html: mail.html });
@@ -96,6 +93,9 @@ async function resetPassword(admin, body) {
     if (err.expose) throw err;
     throw httpError(502, `The reset email could not be sent, so the password was not changed. ${err.message}`);
   }
+  await adminAuth().updateUser(uid, { password: tempPassword });
+  await adminAuth().revokeRefreshTokens(uid);
+  await adminDb().doc(`users/${uid}`).set({ mustChangePassword: true }, { merge: true });
   await adminDb().collection("audit").add({ action: "user.password_reset", by: admin.uid, details: { uid }, at: FieldValue.serverTimestamp() });
   return { ok: true };
 }

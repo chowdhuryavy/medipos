@@ -27,7 +27,7 @@ export async function autoSendReceipt(sale) {
     };
     if (whatsapp.cfg?.triggers?.receiptImage) {
       const dataUrl = renderReceiptPng(settings.shopName || "", { ref: data.ref, date: data.date, items: data.items, total, paidBy: data.paidBy });
-      await post("/api/till", { action: "image", to: phone, dataUrl, caption: `Receipt ${sale.invoiceNo || ""}`.trim(), kind: "auto", name: cust?.name || "" }, { secure: true });
+      await post("/api/till", { action: "image", to: phone, dataUrl, caption: `Receipt ${sale.invoiceNo || ""}`.trim(), invoiceNo: sale.invoiceNo || "", kind: "auto", name: cust?.name || "" }, { secure: true });
       return;
     }
     await post("/api/till", { action: "send", to: phone, docKey: "receipt", data, recipient: "customers", kind: "auto", name: cust?.name || "" }, { secure: true });

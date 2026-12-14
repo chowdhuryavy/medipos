@@ -1,7 +1,8 @@
 // Bills: open bills (kept until they are closed or voided), closed bills (charged sales), and voids (every bill, item or sale voided, with its reason).
 // Each tab has a date filter (from / to) and a search box. The lists are kept in memory, so a tab shows at once and refreshes in the background.
 // Rows can be ticked one by one, or all shown rows at once with the top box, and then voided or deleted together.
-import { db, collection, doc, getDocs, addDoc, deleteDoc, query, orderBy, limit, serverTimestamp, runTransaction, increment } from "../firebase.js";
+import { db, collection, doc, getDoc, getDocs, addDoc, deleteDoc, query, orderBy, limit, serverTimestamp, runTransaction, increment } from "../firebase.js";
+import { post } from "../api.js";
 import { esc, icon, toast, openModal, money, fmtDateTime, calcTotals, round2, audit, session, confirmBox, settings, buildJournal, todayISO, onSubmit, canAct, fieldError } from "../core.js";
 import { reserveJv, writeVoucher } from "../journal.js";
 import { unitsOf } from "../packs.js";
@@ -120,7 +121,7 @@ function syncBulk(body) {
   all.checked = shown.length > 0 && shownOn === shown.length;
   all.indeterminate = shownOn > 0 && shownOn < shown.length;
   head.querySelector("[data-bulk-count]").textContent = sel.size ? `${sel.size} selected` : "Tick rows to act on several at once";
-  head.querySelectorAll("[data-bulk]").forEach((b) => { b.hidden = !sel.size || (b.dataset.admin === "1" && !canDelete()); });
+  head.querySelectorAll("[data-bulk]").forEach((b) => { b.hidden = !sel.size || (b.dataset.admin === "1" && !canDeleteSale()); });
   body.querySelectorAll("[data-sel]").forEach((cb) => { cb.checked = sel.has(cb.dataset.sel); });
 }
 
@@ -247,95 +248,82 @@ const openRow = (b) => `
   </div>`;
 
 const canDelete = () => canAct("pos", "delete");
+// Deleting a closed sale leaves its stock and journal entries in place, so only an administrator does it.
+const canDeleteSale = () => session.role === "admin";
 
 /**
- * Voids a closed sale: its stock goes back into the batches it came from, a credit sale comes off the customer's balance,
- * and its journal entry is reversed. With reopen, its items also go back onto a check in Open bills, to change and charge again.
+ * Voids a closed sale through the server, which checks the administrator's password and reverses the stock, the
+ * customer balance and the journal entry. With reopen, its items also go back onto a check in Open bills, to change and
+ * charge again. The server refuses a reopen of a sale that already has returns, so only whole sales are reopened.
  */
-export async function voidSale(saleId, reason, { reopen = false } = {}) {
+export async function voidSale(saleId, reason, { reopen = false, approver } = {}) {
+  if (!approver?.approverEmail || !approver?.approverPassword) throw new Error("An administrator must approve this.");
   const saleRef = doc(db, "sales", saleId);
-  return runTransaction(db, async (tx) => {
-    // Reads first.
-    const snap = await tx.get(saleRef);
-    if (!snap.exists()) throw new Error("This sale is no longer there.");
-    const s = snap.data();
-    if (s.status === "voided") throw new Error(`${s.invoiceNo} is already voided.`);
-    if ((Number(s.serviceCount) || 0) > 0) throw new Error("A bill with services cannot be voided here. Reverse it from Accounts.");
-    const items = (s.items || []).filter((i) => i.kind !== "service" && i.productId);
-    const productIds = [...new Set(items.map((i) => i.productId))];
-    const products = {};
-    for (const id of productIds) products[id] = await tx.get(doc(db, "products", id));
-    const batchIds = [...new Set(items.flatMap((i) => (i.batches || []).map((b) => b.id)))];
-    const batches = {};
-    for (const id of batchIds) batches[id] = await tx.get(doc(db, "batches", id));
-    const jRef = s.journalId ? doc(db, "journal", s.journalId) : null;
-    const jSnap = jRef ? await tx.get(jRef) : null;
-    const credit = settings.paymentMethods?.find((m) => m.key === s.payment)?.credit;
-    const cRef = credit && s.customerId ? doc(db, "customers", s.customerId) : null;
-    const cSnap = cRef ? await tx.get(cRef) : null;
+  const snap = await getDoc(saleRef);
+  if (!snap.exists()) throw new Error("This sale is no longer there.");
+  const s = snap.data();
+  if (s.status === "voided") throw new Error(`${s.invoiceNo} is already voided.`);
+  if ((Number(s.serviceCount) || 0) > 0) throw new Error("A bill with services cannot be voided here. Reverse it from Accounts.");
+  if (reopen && ["returned", "partly returned", "partly voided"].includes(s.status)) {
+    throw new Error(`${s.invoiceNo} already has returns, so it cannot be reopened. Void what is left on the Returns page instead.`);
+  }
 
-    // Writes after the reads.
-    let reversalJv = null;
-    if (jSnap?.exists() && jSnap.data().status !== "reversed") {
-      const v = jSnap.data();
-      reversalJv = await reserveJv(tx);
-      const entry = buildJournal({
-        date: todayISO(),
-        memo: `Void of ${s.invoiceNo}${reason ? ` · ${reason}` : ""}`,
-        ref: s.invoiceNo,
-        lines: (v.lines || []).map((l) => ({ account: l.account, debit: l.credit || 0, credit: l.debit || 0 })),
-      });
-      writeVoucher(tx, doc(collection(db, "journal")), { ...entry, reverses: v.jvNo }, reversalJv, "reversal");
-      tx.update(jRef, { status: "reversed", reversedBy: reversalJv });
+  // The open-bill lines are read before the void, while the products are still as they were sold.
+  const items = (s.items || []).filter((i) => i.kind !== "service" && i.productId);
+  let openLines = [];
+  if (reopen) {
+    const products = {};
+    for (const id of [...new Set(items.map((i) => i.productId))]) {
+      const ps = await getDoc(doc(db, "products", id));
+      products[id] = ps.exists() ? ps.data() : {};
     }
-    const addStock = {};
-    for (const it of items) addStock[it.productId] = (addStock[it.productId] || 0) + (Number(it.pieces) || 0);
-    for (const id of productIds) {
-      if (products[id].exists()) tx.update(products[id].ref, { stock: (Number(products[id].data().stock) || 0) + addStock[id], updatedAt: serverTimestamp() });
-    }
-    const addBatch = {};
-    for (const it of items) for (const b of it.batches || []) addBatch[b.id] = (addBatch[b.id] || 0) + (Number(b.pieces) || 0);
-    for (const id of batchIds) {
-      if (batches[id].exists()) tx.update(batches[id].ref, { remaining: (Number(batches[id].data().remaining) || 0) + (addBatch[id] || 0) });
-    }
-    if (cSnap?.exists()) tx.update(cRef, { balance: increment(-(Number(s.total) || 0)) });
-    tx.update(saleRef, { status: "voided", voidReason: reason || "", voidedBy: session.name, voidedAt: serverTimestamp(), voidedJv: reversalJv, reopened: reopen });
-    tx.set(doc(collection(db, "voidedBills")), {
-      source: reopen ? "closed sale (reopened)" : "closed sale", ref: s.invoiceNo, reason: reason || "", total: Number(s.total) || 0,
-      lines: items.map((i) => ({ name: i.name || "item", qty: i.qty, unit: i.unit || "", price: i.price, total: i.lineTotal || 0 })),
-      byName: session.name, byUid: session.uid, createdAt: serverTimestamp(),
+    openLines = items.map((it) => {
+      const p = products[it.productId] || {};
+      const units = unitsOf(p);
+      const u = units.find((x) => x.name === it.unit) || units[0] || { key: "piece", price: it.price };
+      return { key: `${it.productId}|${u.key}`, id: it.productId, unitKey: u.key, qty: Number(it.qty) || 1, price: Number(it.price) || 0, disc: it.itemDiscount || null };
     });
-    let openId = null;
-    if (reopen) {
-      const openRef = doc(collection(db, "openBills"));
-      openId = openRef.id;
-      const lines = items.map((it) => {
-        const p = products[it.productId].exists() ? products[it.productId].data() : {};
-        const units = unitsOf(p);
-        const u = units.find((x) => x.name === it.unit) || units[0] || { key: "piece", price: it.price };
-        return { key: `${it.productId}|${u.key}`, id: it.productId, unitKey: u.key, qty: Number(it.qty) || 1, price: Number(it.price) || 0, disc: it.itemDiscount || null };
-      });
-      tx.set(openRef, {
-        lines, billDisc: s.billDiscount || null, customerId: s.customerId || "", customerName: s.customerName || "Walk-in",
-        pay: s.payment || "cash", status: "open", reopenedFrom: s.invoiceNo, byName: session.name, byUid: session.uid,
-        createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
-      });
-    }
-    return { invoiceNo: s.invoiceNo, openId };
+  }
+
+  // The server reverses everything that was sold and returns the journal number.
+  const r = await post("/api/till", {
+    action: "return", kind: "void", saleId, lines: [], reason,
+    approverEmail: approver.approverEmail, approverPassword: approver.approverPassword,
+  }, { secure: true });
+
+  await addDoc(collection(db, "voidedBills"), {
+    source: reopen ? "closed sale (reopened)" : "closed sale", ref: s.invoiceNo, reason, total: Number(s.total) || 0,
+    lines: items.map((i) => ({ name: i.name || "item", qty: i.qty, unit: i.unit || "", price: i.price, total: i.lineTotal || 0 })),
+    byName: session.name, byUid: session.uid, approvedBy: r.approvedBy || "", jvNo: r.jvNo || "", createdAt: serverTimestamp(),
   });
+  let openId = null;
+  if (reopen) {
+    const openRef = await addDoc(collection(db, "openBills"), {
+      lines: openLines, billDisc: s.billDiscount || null, customerId: s.customerId || "", customerName: s.customerName || "Walk-in",
+      pay: s.payment || "cash", status: "open", reopenedFrom: s.invoiceNo, byName: session.name, byUid: session.uid,
+      createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    });
+    openId = openRef.id;
+  }
+  return { invoiceNo: s.invoiceNo, openId, jvNo: r.jvNo };
 }
 
-function askReason(title, onOk) {
+function askReason(title, onOk, { confirmText = "Void" } = {}) {
   openModal(title, `
     <form id="rs-form" class="form-grid">
-      <label class="span-2">Reason<textarea name="reason" required rows="3" minlength="3" placeholder="Why is this being voided?"></textarea></label>
-      <div class="form-actions span-2"><button type="button" class="btn ghost" data-cancel>Back</button><button class="btn primary" type="submit">Void</button></div>
+      <label class="span-2">Reason<textarea name="reason" required rows="2" minlength="3" placeholder="Why is this being changed?"></textarea></label>
+      <label>Administrator email<input name="approverEmail" type="email" autocomplete="off" required /></label>
+      <label>Administrator password<input name="approverPassword" type="password" autocomplete="new-password" required /></label>
+      <p class="muted small span-2">An administrator must approve every void and reopen. Their password is checked on the server.</p>
+      <div class="form-actions span-2"><button type="button" class="btn ghost" data-cancel>Back</button><button class="btn primary" type="submit">${esc(confirmText)}</button></div>
     </form>`, (mb, close) => {
     mb.querySelector("[data-cancel]").addEventListener("click", close);
     onSubmit(mb.querySelector("#rs-form"), async (e) => {
-      const reason = String(new FormData(e.target).get("reason") || "").trim();
+      const fd = new FormData(e.target);
+      const reason = String(fd.get("reason") || "").trim();
       if (reason.length < 3) return fieldError(e.target, "reason", "Write the reason (at least 3 letters).");
-      await onOk(reason);
+      const approver = { approverEmail: String(fd.get("approverEmail") || "").trim(), approverPassword: String(fd.get("approverPassword") || "") };
+      await onOk(reason, approver);
       close();
     });
   }, { stack: true });
@@ -354,7 +342,7 @@ async function closedTab(body, ctx = {}) {
           <td class="sel-col"><input type="checkbox" class="sel-box" data-sel="${esc(s.id)}" aria-label="Select this bill" /></td>
           <td>${esc(s.invoiceNo || "")}</td><td>${fmtDateTime(s.createdAt)}</td><td>${esc(s.cashier || "")}</td>
           <td>${esc(s.paymentLabel || s.payment || "")}</td><td class="r">${money(s.total)}</td><td>${statusText(s)}</td>
-          <td class="r row-actions"><button type="button" class="btn ghost sm" data-reprint="${esc(s.id)}">${icon("print")}<span>Reprint</span></button>${s.status === "voided" ? "" : `<button type="button" class="btn ghost sm" data-reopen-sale="${esc(s.id)}">Reopen</button><button type="button" class="btn ghost sm" data-void-sale="${esc(s.id)}">Void</button>`}${canDelete() ? `<button type="button" class="btn ghost sm danger-text" data-delete-sale="${esc(s.id)}">Delete</button>` : ""}</td></tr>`).join("")
+          <td class="r row-actions"><button type="button" class="btn ghost sm" data-reprint="${esc(s.id)}">${icon("print")}<span>Reprint</span></button>${s.status === "voided" ? "" : `<button type="button" class="btn ghost sm" data-reopen-sale="${esc(s.id)}">Reopen</button><button type="button" class="btn ghost sm" data-void-sale="${esc(s.id)}">Void</button>`}${canDeleteSale() ? `<button type="button" class="btn ghost sm danger-text" data-delete-sale="${esc(s.id)}">Delete</button>` : ""}</td></tr>`).join("")
           : `<tr><td colspan="8" class="muted">${total ? "No bills match this filter." : "No closed bills yet."}</td></tr>`}</tbody>
       </table></div>`,
     bulk: [
@@ -362,8 +350,8 @@ async function closedTab(body, ctx = {}) {
           // A voided bill is skipped; the rest are voided one by one with the same reason.
           const todo = rows.filter((s) => s.status !== "voided");
           if (!todo.length) return toast("The selected bills are already voided.", "info");
-          askReason(`Void ${plural(todo.length, "closed bill")}`, async (reason) => {
-            const res = await eachRow(todo, (s) => voidSale(s.id, reason));
+          askReason(`Void ${plural(todo.length, "closed bill")}`, async (reason, approver) => {
+            const res = await eachRow(todo, (s) => voidSale(s.id, reason, { approver }));
             bulkToast("voided. Stock and journal entries reversed", res);
             body._sel = new Set();
             await reload();
@@ -386,21 +374,21 @@ async function closedTab(body, ctx = {}) {
       }));
       c.querySelectorAll("[data-void-sale]").forEach((b) => b.addEventListener("click", () => {
         const sale = list.find((x) => x.id === b.dataset.voidSale);
-        askReason(`Void ${sale.invoiceNo || "closed bill"}`, async (reason) => {
-          try { await voidSale(sale.id, reason); toast("Closed bill voided. Stock and journal entry reversed.", "success"); }
+        askReason(`Void ${sale.invoiceNo || "closed bill"}`, async (reason, approver) => {
+          try { await voidSale(sale.id, reason, { approver }); toast("Closed bill voided. Stock and journal entry reversed.", "success"); }
           catch (err) { toast(err.message, "error"); }
           await reload();
         });
       }));
-      c.querySelectorAll("[data-reopen-sale]").forEach((b) => b.addEventListener("click", async () => {
+      c.querySelectorAll("[data-reopen-sale]").forEach((b) => b.addEventListener("click", () => {
         const sale = list.find((x) => x.id === b.dataset.reopenSale);
-        const ok = await confirmBox(`Reopen ${sale.invoiceNo || "this bill"}? It is voided, and its items go back to Open bills to change and charge again.`, { title: "Reopen closed bill", confirmText: "Reopen", tone: "warn" });
-        if (!ok) return;
-        try {
-          const r = await voidSale(sale.id, "Reopened for adjustment", { reopen: true });
-          toast(`${r.invoiceNo} is open again. Find it under Open bills.`, "success");
-        } catch (err) { toast(err.message, "error"); }
-        await reload();
+        askReason(`Reopen ${sale.invoiceNo || "closed bill"}`, async (reason, approver) => {
+          try {
+            const r = await voidSale(sale.id, reason, { reopen: true, approver });
+            toast(`${r.invoiceNo} is open again. Find it under Open bills.`, "success");
+          } catch (err) { toast(err.message, "error"); }
+          await reload();
+        }, { confirmText: "Reopen" });
       }));
       c.querySelectorAll("[data-delete-sale]").forEach((b) => b.addEventListener("click", async () => {
         const sale = list.find((x) => x.id === b.dataset.deleteSale);

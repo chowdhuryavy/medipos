@@ -2,7 +2,7 @@
 // so a number is never used twice or left out. A posted voucher is never edited or deleted:
 // a correction is a reversal, which is a new voucher with its own number.
 import { db, doc, collection, getDoc, getDocs, query, where, limit, orderBy, writeBatch, setDoc, runTransaction } from "./firebase.js";
-import { buildJournal, esc, money, todayISO, openModal, toast, icon, session, settings } from "./core.js";
+import { buildJournal, esc, money, todayISO, nowStamp, openModal, toast, icon, session, settings } from "./core.js";
 import { branding, shopLabel, shopNameFull } from "./branding.js";
 import { printHtml } from "./print.js";
 import { assertPeriodsOpen } from "./periods.js";
@@ -160,7 +160,7 @@ export function voucherHtml(v, { shop, address = "", phone = "", tax = "", logo 
   const statusNote = v.status === "reversed" ? `Reversed by ${esc(v.reversedBy)}` : v.reverses ? `Reversal of ${esc(v.reverses)}` : "";
   const typeLabel = TYPE_LABELS[v.type] || (v.type ? String(v.type) : "Manual entry");
   const contact = [address, phone ? `Tel ${phone}` : "", tax ? `Tax no. ${tax}` : ""].filter(Boolean).map(esc).join(" · ");
-  const printedAt = new Date().toISOString().slice(0, 16).replace("T", " ");
+  const printedAt = nowStamp();
   const rows = lines.map((l, i) => `
       <tr${i % 2 ? ' class="alt"' : ""}><td class="code">${esc(l.account)}</td><td>${esc(accountName(l.account))}</td>
         <td class="r amt">${l.debit ? money(l.debit) : ""}</td><td class="r amt">${l.credit ? money(l.credit) : ""}</td></tr>`).join("");

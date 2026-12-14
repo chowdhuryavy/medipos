@@ -3,6 +3,7 @@
 // Print, Save PDF and Excel. It changes nothing in the books.
 import { auth, db, onAuthStateChanged, doc, getDoc, getDocs, collection, query, where, limit, addDoc, serverTimestamp } from "./firebase.js";
 import { shopNameFull } from "./branding.js";
+import { nowStamp } from "./core.js";
 import { voucherHtml, isPastDay } from "./journal.js";
 import { toPdf, toXlsx, rasterLogo } from "./export-files.js";
 
@@ -74,7 +75,7 @@ function render() {
     accountName,
   });
   if (isPastDay(v.date)) {
-    const printed = new Date().toISOString().slice(0, 16).replace("T", " ");
+    const printed = nowStamp();
     sheet.insertAdjacentHTML("afterbegin", `<div class="vch-reprint">Reprint copy of a voucher dated ${esc(v.date)} · printed ${esc(printed)} · this copy cannot be edited</div>`);
   }
   bar.hidden = false;

@@ -125,13 +125,15 @@ service cloud.firestore {
         || (can('purchasing', 'edit')
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'costPrice', 'updatedAt']))
         || (can('pos', 'edit')
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'updatedAt']));
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'updatedAt'])
+            && request.resource.data.stock <= resource.data.stock);
     }
     match /batches/{id} {
       allow read: if isActive();
       allow create: if can('inventory', 'add') || can('purchasing', 'add');
       allow update: if can('inventory', 'edit')
-        || (can('pos', 'edit') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remaining']))
+        || (can('pos', 'edit') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remaining'])
+            && request.resource.data.remaining <= resource.data.remaining)
         || (can('purchasing', 'edit') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remaining']));
       allow delete: if can('inventory', 'delete') || can('admin-reset', 'delete');
     }
@@ -141,7 +143,9 @@ service cloud.firestore {
       allow read: if isActive();
       allow create: if can('partners', 'add');
       allow update: if can('partners', 'edit')
-        || (can('pos', 'edit') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'updatedAt']))
+        // A sale on account only raises the balance; payments and reversals are made by Accounting or the server.
+        || (can('pos', 'edit') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'updatedAt'])
+            && request.resource.data.get('balance', 0) >= resource.data.get('balance', 0))
         || (can('admin-reset', 'delete') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'updatedAt']));
       allow delete: if can('partners', 'delete');
     }
@@ -165,13 +169,16 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/approvals/$(request.resource.data.approvalId)).data.kind == 'discount'
           && get(/databases/$(database)/documents/approvals/$(request.resource.data.approvalId)).data.requestedBy == request.auth.uid
           && get(/databases/$(database)/documents/approvals/$(request.resource.data.approvalId)).data.pct >= request.resource.data.discountPct
-          && get(/databases/$(database)/documents/approvals/$(request.resource.data.approvalId)).data.expiresAt > request.time)
+          && get(/databases/$(database)/documents/approvals/$(request.resource.data.approvalId)).data.expiresAt > request.time
+          && !('usedAt' in get(/databases/$(database)/documents/approvals/$(request.resource.data.approvalId)).data))
       );
       // Voiding or reopening a closed sale (staff with the till) only changes its status and void fields.
+      // Voids are written by the server only (it checks the administrator's password), so the till cannot set voided here.
       allow update: if isAdmin() || (can('pos', 'add') && resource.data.get('status', 'closed') != 'voided'
+        && request.resource.data.get('status', '') != 'voided'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'voidReason', 'voidedBy', 'voidedAt', 'voidedJv', 'reopened']));
-      // Deleting a sale (for example a test sale) follows the Delete action on Sell. Its stock and journal entries are not reversed.
-      allow delete: if can('pos', 'delete');
+      // Deleting a sale leaves its stock and journal entries in place, so only an administrator may do it.
+      allow delete: if isAdmin();
     }
     // Returns and voids are written only by the server, after the approver's password is checked.
     match /returns/{id} {
@@ -186,9 +193,14 @@ service cloud.firestore {
     }
     // Discount approvals: written by the server only.
     match /approvals/{id} {
-      // Written by the server only. Reset transactions can read and clear old approvals.
-      allow read, delete: if can('admin-reset', 'delete');
-      allow create, update: if false;
+      // Written by the server only. The cashier who asked reads it, and the reset can read and clear old approvals.
+      allow read: if can('admin-reset', 'delete') || (can('pos', 'add') && resource.data.requestedBy == request.auth.uid);
+      allow delete: if can('admin-reset', 'delete');
+      allow create: if false;
+      // A sale marks its approval used, once, in the same transaction that writes the sale.
+      allow update: if can('pos', 'add') && resource.data.requestedBy == request.auth.uid
+        && !('usedAt' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedAt', 'usedBySale']);
     }
     match /purchases/{id} {
       match /bills/{bid} {
@@ -226,11 +238,9 @@ service cloud.firestore {
         || can('partners', 'add') || can('inventory', 'add'))
         && request.resource.data.jvNo is string
         && request.resource.data.lines is list && request.resource.data.lines.size() >= 2;
-      allow update: if (can('accounting', 'edit')
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['jvNo', 'status', 'reversedBy']))
-        // Voiding a closed sale reverses its own sale entry (marks it reversed).
-        || (can('pos', 'add') && resource.data.get('type', '') == 'sale'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reversedBy']));
+      // Reversals and numbering are made by Accounting, or by the server for voids and returns (which skip these rules).
+      allow update: if can('accounting', 'edit')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['jvNo', 'status', 'reversedBy']);
       // Deleting a voucher (for example test data) follows the Delete action on Accounting.
       allow delete: if can('accounting', 'delete');
     }
@@ -382,7 +392,9 @@ service cloud.firestore {
     }
     match /settings/general {
       allow read: if isActive();
-      allow write: if can('admin-settings', 'edit') || can('admin-lists', 'edit');
+      // The discount limit (maxDiscountPct) is changed only with Settings, never with lists alone: the cashier limit is a control.
+      allow write: if can('admin-settings', 'edit')
+        || (can('admin-lists', 'edit') && (resource == null || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['maxDiscountPct'])));
     }
     // Which segment levels are mandatory on income and expense lines (set by the admin or Accounting).
     match /settings/segments {

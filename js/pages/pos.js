@@ -1330,6 +1330,12 @@ async function completeSale({ lines, billDisc = null, payments, customer, tender
 
   return runTransaction(db, async (tx) => {
     const counter = await tx.get(counterRef);
+    // A manager approval covers one sale only. It is read here, before any write, and marked used in this same transaction.
+    const approvalRef = approvalId ? doc(db, "approvals", approvalId) : null;
+    const approvalSnap = approvalRef ? await tx.get(approvalRef) : null;
+    if (approvalRef && (!approvalSnap.exists() || approvalSnap.data().usedAt)) {
+      throw new Error("This discount approval was already used or is no longer valid. Ask for a new approval.");
+    }
     for (const p of payments) {
       const payAcc = await tx.get(doc(db, "accounts", p.method.account));
       if (payAcc.exists() && !isPostable(payAcc.data())) throw new Error(`The payment account for ${p.method.label} is ${payAcc.data().status}. Make it active in Chart of accounts first.`);
@@ -1339,38 +1345,48 @@ async function completeSale({ lines, billDisc = null, payments, customer, tender
     const seq = Math.max(((counter.exists() && counter.data().sale) || 0) + 1, Math.max(1, Math.floor(Number(settings.invoiceStart)) || 1), checkSeq || 0);
 
     const priced = [];
-    const used = {};
+    // A product or batch can appear on more than one line (the same item in two units). Every line works on the
+    // stock left by the lines before it, and the final figures are written once, so no change is lost.
+    const liveProducts = {};
+    const liveBatches = {};
     let cogs = 0;
     const productWrites = [];
     const batchWrites = [];
 
     for (const l of productLines) {
       const pRef = doc(db, "products", l.id);
-      const pSnap = await tx.get(pRef);
-      if (!pSnap.exists()) throw new Error(`"${l.name}" no longer exists`);
-      const p = pSnap.data();
+      if (!liveProducts[l.id]) {
+        const pSnap = await tx.get(pRef);
+        if (!pSnap.exists()) throw new Error(`"${l.name}" no longer exists`);
+        liveProducts[l.id] = { ref: pRef, data: pSnap.data(), stock: Number(pSnap.data().stock) || 0 };
+      }
+      const p = liveProducts[l.id].data;
       const u = unitByKey(p, l.unitKey);
       const pieces = toPieces(u, l.qty);
-      const available = (Number(p.stock) || 0) - (used[l.id] || 0);
+      const available = liveProducts[l.id].stock;
       if (available < pieces) throw new Error(`Only ${available} ${baseName(p)} of ${p.name} left in stock`);
-      used[l.id] = (used[l.id] || 0) + pieces;
+      liveProducts[l.id].stock -= pieces;
       if (l.price < u.minPrice - 0.005) throw new Error(`${p.name} can not be sold below ${money(u.minPrice)} per ${u.name}`);
 
       const batches = [];
       for (const bid of candidateIds[l.id]) {
-        const bs = await tx.get(doc(db, "batches", bid));
-        if (bs.exists()) batches.push({ id: bid, ...bs.data() });
+        if (!liveBatches[bid]) {
+          const bs = await tx.get(doc(db, "batches", bid));
+          if (!bs.exists()) continue;
+          liveBatches[bid] = { ref: doc(db, "batches", bid), data: bs.data(), remaining: Number(bs.data().remaining) || 0, changed: false };
+        }
+        batches.push({ id: bid, ...liveBatches[bid].data, remaining: liveBatches[bid].remaining });
       }
       const plan = allocateFEFO(batches, pieces);
       let lineCogs = 0;
       for (const step of plan) {
         const b = batches.find((x) => x.id === step.id);
-        batchWrites.push({ ref: doc(db, "batches", step.id), remaining: b.remaining - step.take });
+        liveBatches[step.id].remaining -= step.take;
+        liveBatches[step.id].changed = true;
         lineCogs += step.take * (Number(b.cost) || 0);
       }
       lineCogs = round2(lineCogs);
       cogs += lineCogs;
-      productWrites.push({ ref: pRef, stock: (Number(p.stock) || 0) - pieces });
       priced.push({
         ...l, name: p.name, unit: u.name, size: u.size, pieces,
         listPrice: u.price, price: l.price, vatRate: Number(p.vatRate) || 0, minPrice: u.minPrice,
@@ -1378,6 +1394,9 @@ async function completeSale({ lines, billDisc = null, payments, customer, tender
         batches: plan.map((step) => ({ id: step.id, pieces: step.take, cost: Number(batches.find((x) => x.id === step.id)?.cost) || 0 })),
       });
     }
+
+    for (const st of Object.values(liveProducts)) productWrites.push({ ref: st.ref, stock: st.stock });
+    for (const st of Object.values(liveBatches)) if (st.changed) batchWrites.push({ ref: st.ref, remaining: st.remaining });
 
     // Services: fee is revenue, transfer moves through the wallet or operator float.
     const services = serviceLines.map((l) => {
@@ -1419,15 +1438,17 @@ async function completeSale({ lines, billDisc = null, payments, customer, tender
     const invoiceNo = `${settings.invoicePrefix || "INV"}-${String(seq).padStart(6, "0")}`;
     const paid = collect >= 0 ? tendered : null;
 
-    // Goods part of the entry, then each service's own balanced entry, all on the same bill.
+    // The payments already add up to what the customer pays (goods, fees and the cash-in / cash-out amounts).
+    // Each payment's account is debited with its own amount, so the service lines post only their non-cash side.
+    const paidTotal = round2(payments.reduce((s, p) => s + p.applied, 0));
+    if (Math.abs(paidTotal - collect) > 0.005) throw new Error(`The payments (${money(paidTotal)}) do not match the amount due (${money(collect)}). Check the payments and try again.`);
     const journalLines = [
-      // One payment: the whole goods total goes to its account. Split payments: each method's account gets its own amount.
-      ...(payments.length === 1 ? [{ account: method.account, debit: goods.total }] : payments.map((p) => ({ account: p.method.account, debit: p.applied }))),
+      ...payments.map((p) => ({ account: p.method.account, debit: p.applied })),
       { account: ACCOUNTS.SALES, credit: goods.net },
       { account: ACCOUNTS.VAT_PAYABLE, credit: goods.vat },
       { account: ACCOUNTS.COGS, debit: cogsTotal },
       { account: ACCOUNTS.INVENTORY, credit: cogsTotal },
-      ...services.flatMap((v) => serviceJournalLines(v.serviceType, v.transfer, v.fee, method.account)),
+      ...services.flatMap((v) => serviceJournalLines(v.serviceType, v.transfer, v.fee, method.account).filter((l) => l.account !== method.account)),
     ];
     const journal = buildJournal({
       date: today,
@@ -1443,6 +1464,7 @@ async function completeSale({ lines, billDisc = null, payments, customer, tender
     batchWrites.forEach((w) => tx.update(w.ref, { remaining: w.remaining }));
     if (method.credit) tx.update(doc(db, "customers", customer.id), { balance: increment(saleTotal) });
     writeVoucher(tx, journalRef, journal, jvNo, "sale");
+    if (approvalRef) tx.update(approvalRef, { usedAt: serverTimestamp(), usedBySale: saleRef.id });
 
     const items = [
       ...goods.lines.map((l) => ({
@@ -1469,7 +1491,7 @@ async function completeSale({ lines, billDisc = null, payments, customer, tender
       net: saleNet, vat: goods.vat, total: saleTotal, cogs: cogsTotal, priceExtra,
       serviceFees: feesTotal, serviceCount: services.length, transfersIn, transfersOut, collect,
       payment: method.key, paymentLabel: payments.map((p) => p.method.label).join(" + "),
-      payments: payments.map((p) => ({ key: p.method.key, label: p.method.label, amount: p.applied, given: p.given })),
+      payments: payments.map((p) => ({ key: p.method.key, label: p.method.label, amount: p.applied, given: p.given, account: p.method.account })),
       tendered: paid, change: paid === null ? null : changeDue,
       cashier: session.name, cashierUid: session.uid, journalId: journalRef.id,
       paymentAccount: method.account, approvalId: approvalId || null,

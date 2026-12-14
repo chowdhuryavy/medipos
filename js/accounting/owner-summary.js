@@ -2,7 +2,7 @@
 // money owed to and by the shop, and anything waiting for approval. Each figure needs its own permission;
 // a figure you cannot read shows a dash instead of failing the whole page.
 import { db, collection, getDocs, query, where, limit } from "../firebase.js";
-import { esc, money, settings, icon, todayISO, round2 } from "../core.js";
+import { esc, money, settings, icon, todayISO, localDateOf, round2 } from "../core.js";
 import { shopNameFull } from "../branding.js";
 import { dayDiff } from "./shared.js";
 
@@ -27,7 +27,7 @@ export async function viewOwnerSummary(body) {
   const cashToday = sales ? round2(sales.filter((x) => x.payment === "cash").reduce((s, x) => s + (Number(x.collect ?? x.total) || 0), 0)) : null;
   const shiftList = shifts ? shifts.docs.map((d) => d.data()) : null;
   const openShifts = shiftList ? shiftList.filter((s) => s.status === "open").length : null;
-  const variance = shiftList ? round2(shiftList.filter((s) => s.status === "closed" && s.closedAt?.toDate?.().toISOString().slice(0, 10) === today)
+  const variance = shiftList ? round2(shiftList.filter((s) => s.status === "closed" && localDateOf(s.closedAt) === today)
     .reduce((s, x) => s + (Number(x.difference) || 0), 0)) : null;
   const productList = products ? products.docs.map((d) => d.data()) : null;
   const lowStock = productList ? productList.filter((p) => Number(p.reorderLevel) > 0 && (Number(p.stock) || 0) <= Number(p.reorderLevel)).length : null;

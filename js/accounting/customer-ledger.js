@@ -2,7 +2,7 @@
 // Receipts are itemised from the release that added them; earlier receipts only lower the customer's recorded balance,
 // so the tab shows that gap as "before the ledger started" rather than guessing.
 import { db, collection, getDocs, query, where, limit } from "../firebase.js";
-import { esc, money, round2, icon, settings, paymentMethod, todayISO, toast } from "../core.js";
+import { esc, money, round2, icon, settings, paymentMethod, todayISO, toast, localDateOf } from "../core.js";
 import { shopNameFull } from "../branding.js";
 import { dayDiff } from "./shared.js";
 
@@ -34,7 +34,7 @@ export async function viewCustomerLedger(body) {
     ]);
     const charges = salesSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
       .filter((s) => paymentMethod(s.payment)?.credit)
-      .map((s) => ({ date: String(s.date || s.createdAt?.toDate?.().toISOString().slice(0, 10) || ""), kind: "charge", ref: s.invoiceNo || "", amount: round2(Number(s.saleTotal ?? s.total) || 0) }));
+      .map((s) => ({ date: String(s.date || (s.createdAt ? localDateOf(s.createdAt) : "")), kind: "charge", ref: s.invoiceNo || "", amount: round2(Number(s.saleTotal ?? s.total) || 0) }));
     const receipts = recSnap.docs.map((d) => d.data())
       .map((r) => ({ date: String(r.date || ""), kind: "receipt", ref: r.jvNo || "", amount: round2(Number(r.amount) || 0) }));
     const rows = [...charges, ...receipts].sort((a, b) => a.date.localeCompare(b.date));

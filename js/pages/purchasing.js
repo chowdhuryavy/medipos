@@ -1,5 +1,5 @@
 import { reserveJv, writeVoucher, postWithVoucher } from "../journal.js";
-import { billInputHtml, readBillFrom, billRecord } from "../bills.js";
+import { billInputHtml, readBillFrom, billRecord, viewBills } from "../bills.js";
 import { addDays, billDue, billRemaining, billStatus, dayDiff, allOpenBills, openPaySupplier } from "../payables.js";
 import { onSubmit, onAction, canWrite } from "../core.js";
 import { unitsOf, unitByKey, toPieces, unitOptions } from "../packs.js";
@@ -250,26 +250,33 @@ async function postPurchase({ supplier, invoiceNo, date, payment, dueDate, lines
     const items = [];
     let net = 0, vat = 0;
 
+    // The same product can be on more than one line. Each line builds on the figures left by the lines before it.
+    const live = {};
     for (const l of lines) {
       const pRef = doc(db, "products", l.productId);
-      const ps = await tx.get(pRef);
-      if (!ps.exists()) throw new Error("A product in this purchase no longer exists");
-      const p = ps.data();
+      if (!live[l.productId]) {
+        const ps = await tx.get(pRef);
+        if (!ps.exists()) throw new Error("A product in this purchase no longer exists");
+        live[l.productId] = { ref: pRef, data: ps.data(), stock: Number(ps.data().stock) || 0, cost: Number(ps.data().costPrice) || 0 };
+      }
+      const p = live[l.productId].data;
       // Quantity and cost are in the unit the buyer chose (box, strip…). Stock is kept in pieces.
       const u = unitByKey(p, l.unit);
       const packs = Number(l.qty);
       const unitCost = round2(Number(l.cost) || 0);
       const qty = toPieces(u, packs);
       const cost = Math.round((unitCost / u.size) * 10000) / 10000; // cost per piece
-      const oldStock = Number(p.stock) || 0;
-      const oldCost = Number(p.costPrice) || 0;
+      const oldStock = live[l.productId].stock;
+      const oldCost = live[l.productId].cost;
       const newStock = oldStock + qty;
       const newCost = newStock ? Math.round(((oldStock * oldCost + qty * cost) / newStock) * 10000) / 10000 : cost;
+      live[l.productId].stock = newStock;
+      live[l.productId].cost = newCost;
       const lineNet = round2(packs * unitCost);
       const lineVat = round2(lineNet * (Number(p.vatRate) || 0) / 100);
       net += lineNet;
       vat += lineVat;
-      writes.push({ pRef, data: { stock: newStock, costPrice: newCost, updatedAt: serverTimestamp() }, batch: {
+      writes.push({ pRef, data: null, batch: {
         productId: l.productId, productName: p.name, batchNo: l.batchNo || purNo, expiry: l.expiry,
         qty, remaining: qty, cost, purNo, createdAt: serverTimestamp(),
       } });
@@ -288,9 +295,11 @@ async function postPurchase({ supplier, invoiceNo, date, payment, dueDate, lines
 
     const jvNo = await reserveJv(tx);
     tx.set(counterRef, { purchase: seq }, { merge: true });
-    for (const w of writes) {
-      tx.update(w.pRef, w.data);
-      tx.set(doc(collection(db, "batches")), w.batch);
+    for (const w of writes) tx.set(doc(collection(db, "batches")), w.batch);
+    for (const st of Object.values(live)) {
+      if (st.stock !== (Number(st.data.stock) || 0) || st.cost !== (Number(st.data.costPrice) || 0)) {
+        tx.update(st.ref, { stock: st.stock, costPrice: st.cost, updatedAt: serverTimestamp() });
+      }
     }
     writeVoucher(tx, doc(collection(db, "journal")), buildJournal({
       date,
