@@ -685,9 +685,8 @@ function buildShell() {
           <button class="menu-btn menu-style-${menuStyle}" id="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar">
             ${menuInside}
           </button>
-          <div class="topbar-title"><strong class="topbar-shop">${esc(shopLabel(settings))}</strong><small id="page-title"></small></div>
+          <div class="topbar-title"><strong class="topbar-shop">${esc(shopLabel(settings))}</strong><small id="page-title"></small><small class="biz-date" id="biz-date" title="Business date: sales and shifts are recorded on this date until the night run"></small></div>
           <div class="grow"></div>
-          <span class="biz-date" id="biz-date" title="Business date: sales and shifts are recorded on this date until the night run"></span>
           <span class="clock" id="clock"></span>
           <button class="icon-btn bell-btn" id="bell-btn" type="button" aria-label="Notifications" title="Notifications">${icon("bell")}<span class="bell-count" id="bell-count" hidden></span></button>
           <button class="icon-btn" id="theme-btn" aria-label="Toggle dark mode">${icon(document.documentElement.dataset.theme === "dark" ? "sun" : "moon")}</button>

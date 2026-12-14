@@ -184,34 +184,38 @@ function reportHtml(kind, d) {
 /* ───────── End of day process ───────── */
 
 function processView(el, view) {
+  const days = Array.from({ length: 15 }, (_, i) => shiftDay(today, -i));
   view.innerHTML = `
     <section class="card">
       <header class="card-head"><h3>${icon("check")}<span>End of day process</span></h3></header>
-      <p class="muted small">Closing a day freezes its sales, returns, voids and cash shifts until someone with Reopen day reopens it, which needs a reason. Each close is checked first: open cash shifts, open bills, cash differences, and approvals or journal entries still waiting.</p>
-      <div class="table-wrap"><table class="table">
-        <thead><tr><th>Day</th><th>Status</th><th class="r">Sales</th><th class="r">Gross</th><th class="r">Returns</th><th class="r">Voids</th><th class="r">Net</th><th>Last action</th><th></th></tr></thead>
-        <tbody>${Array.from({ length: 15 }, (_, i) => shiftDay(today, -i)).map((d) => {
+      <p class="muted small eod-note">A closed day is frozen. Closing runs the checks, records any warnings with the day, and saves it. Reopening needs a reason.</p>
+      <ul class="eod-list">
+        ${days.map((d) => {
           const rec = closes.get(d);
           const st = statusOf(rec);
           const s = rec?.summary || {};
           const last = rec?.history?.at(-1);
           const lastText = last ? `${last.action === "closed" ? "Closed" : "Reopened"} by ${esc(last.by || "")}${last.reason ? ` · ${esc(last.reason)}` : ""}` : "";
-          const process = st === "Closed"
+          const isToday = d === today;
+          const action = st === "Closed"
             ? `<button class="btn ghost sm" type="button" data-reopen="${d}" data-needs="nightclose:reopenDay">${icon("arrowLeft")}<span>Reopen day</span></button>`
             : `<button class="btn primary sm" type="button" data-close="${d}" data-needs="nightclose:closeDay">${icon("check")}<span>End of day process</span></button>`;
-          return `<tr>
-            <td data-label="Day"><strong>${d}</strong>${d === today ? ` <span class="muted small">today</span>` : ""}</td>
-            <td data-label="Status"><span class="pill ${st === "Closed" ? "ok" : ""}">${st}</span></td>
-            <td data-label="Sales" class="r">${rec ? num(s.sales) : "—"}</td>
-            <td data-label="Gross" class="r">${rec ? money(s.gross || 0) : "—"}</td>
-            <td data-label="Returns" class="r">${rec ? money(s.returns || 0) : "—"}</td>
-            <td data-label="Voids" class="r">${rec ? money(s.voids || 0) : "—"}</td>
-            <td data-label="Net" class="r">${rec ? money(s.net || 0) : "—"}</td>
-            <td data-label="Last action" class="small">${lastText}</td>
-            <td class="r row-actions"><button class="btn ghost sm" type="button" data-report="${d}">${icon("reports")}<span>End of day report</span></button>${process}</td>
-          </tr>`;
-        }).join("")}</tbody>
-      </table></div>
+          return `<li class="eod-row${isToday ? " is-today" : ""}">
+            <div class="eod-day">
+              <strong>${d}</strong>
+              <span class="eod-meta"><span class="pill ${st === "Closed" ? "ok" : ""}">${st}</span>${isToday ? `<span class="muted small">Today</span>` : ""}</span>
+            </div>
+            <div class="eod-figs">${rec
+              ? `<span><small>Sales</small>${num(s.sales)}</span><span><small>Net</small>${money(s.net || 0)}</span>`
+              : `<span class="muted small">Figures appear once the day is closed.</span>`}</div>
+            <div class="eod-actions">
+              <button class="btn ghost sm" type="button" data-report="${d}">${icon("reports")}<span>Report</span></button>
+              ${action}
+            </div>
+            ${lastText ? `<p class="eod-last muted small">${lastText}</p>` : ""}
+          </li>`;
+        }).join("")}
+      </ul>
     </section>`;
   view.querySelectorAll("[data-report]").forEach((b) => b.addEventListener("click", () => { reportDate = b.dataset.report; showTab(el, "report"); }));
   view.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => openReview(el, b.dataset.close)));
@@ -243,7 +247,7 @@ function logView(view) {
 /** Everything still open for a day: shifts, open bills, cash differences, approvals and journal entries waiting. */
 async function collectChecks(date) {
   const checks = [];
-  const failed = (what) => { checks.push({ severity: "warn", title: `Could not check ${what}`, detail: "Check it by hand before closing.", fix: null }); return null; };
+  const failed = (what) => { checks.push({ key: "failed", severity: "warn", title: `Could not check ${what}`, detail: "Check it by hand before closing.", fix: null }); return null; };
   const [openShifts, dayShifts, openBills, approvals, pending] = await Promise.all([
     getDocs(query(collection(db, "shifts"), where("status", "==", "open"))).catch(() => failed("open cash shifts")),
     getDocs(query(collection(db, "shifts"), where("date", "==", date))).catch(() => failed("the cash shifts of the day")),
@@ -251,75 +255,100 @@ async function collectChecks(date) {
     getDocs(query(collection(db, "approvals"), where("status", "in", ["pending", "partly approved"]))).catch(() => null),
     getDocs(query(collection(db, "pendingEntries"), where("status", "==", "pending"))).catch(() => null),
   ]);
-  if (openShifts?.size) checks.push({ severity: "block", title: `${plural(openShifts.size, "cash shift is", "cash shifts are")} still open`, detail: "Close each one with its counted cash first.", fix: { label: "Go to Cash shift", page: "shift" } });
-  if (openBills?.size) checks.push({ severity: "warn", title: `${plural(openBills.size, "open bill", "open bills")} in the till`, detail: "Charge or void them. Open bills are not part of the day's sales.", fix: { label: "Go to Bills", page: "bills" } });
+  if (openShifts?.size) checks.push({ key: "shifts", severity: "block", title: `${plural(openShifts.size, "cash shift is", "cash shifts are")} still open`, detail: "Close each one with its counted cash first.", fix: { label: "Go to Cash shift", page: "shift" } });
+  if (openBills?.size) checks.push({ key: "bills", severity: "warn", title: `${plural(openBills.size, "open bill", "open bills")} in the till`, detail: "Charge or void them. Open bills are not part of the day's sales.", fix: { label: "Go to Bills", page: "bills" } });
   for (const d of dayShifts?.docs || []) {
     const x = d.data();
     const diff = num(x.difference);
     if (x.status === "closed" && diff !== 0) {
-      checks.push({ severity: "warn", title: `Cash difference ${money(diff)} on ${x.openedBy || "a"} shift`, detail: `Expected ${money(x.expectedCash)}, counted ${money(x.countedCash)}.${x.note ? ` Note: ${x.note}` : " No note was written."}`, fix: { label: "View day report", report: true } });
+      checks.push({ key: "cash", severity: "warn", title: `Cash difference ${money(diff)} on ${x.openedBy || "a"} shift`, detail: `Expected ${money(x.expectedCash)}, counted ${money(x.countedCash)}.${x.note ? ` Note: ${x.note}` : " No note was written."}`, fix: { label: "View day report", report: true } });
     }
   }
-  if (approvals?.size) checks.push({ severity: "warn", title: `${plural(approvals.size, "approval request is", "approval requests are")} waiting`, detail: "Approve or reject them in the approval queue.", fix: { label: "Go to Approvals", page: "approvals" } });
-  if (pending?.size) checks.push({ severity: "warn", title: `${plural(pending.size, "journal entry is", "journal entries are")} waiting for approval`, detail: "Post or reject them in Accounting.", fix: { label: "Go to Accounting", page: "accounting" } });
+  if (approvals?.size) checks.push({ key: "approvals", severity: "warn", title: `${plural(approvals.size, "approval request is", "approval requests are")} waiting`, detail: "Approve or reject them in the approval queue.", fix: { label: "Go to Approvals", page: "approvals" } });
+  if (pending?.size) checks.push({ key: "entries", severity: "warn", title: `${plural(pending.size, "journal entry is", "journal entries are")} waiting for approval`, detail: "Post or reject them in Accounting.", fix: { label: "Go to Accounting", page: "accounting" } });
   return checks;
 }
 
 /**
- * One click runs the whole end of day process: the app checks the day, records the warnings,
- * totals and freezes it, and saves it. Only open cash shifts stop it, because those must be closed first.
+ * The end of day process asks for confirmation, then checks the day. Anything still open or out of balance
+ * stops it, and the person fixes it and starts again. When nothing is found, the day is totalled, frozen and saved.
  */
 function openReview(el, date) {
-  const steps = () => [
-    { label: "Checking open shifts, bills, cash and approvals", state: "pending" },
-    { label: "Totalling the day's sales, returns and voids, and freezing the day", state: "pending" },
-    { label: "Saving the day and recording it in the audit log", state: "pending" },
+  const STEPS = [
+    { key: "shifts", label: "Open cash shifts" },
+    { key: "bills", label: "Open bills in the till" },
+    { key: "cash", label: "Cash differences on the day" },
+    { key: "approvals", label: "Approvals waiting" },
+    { key: "entries", label: "Journal entries waiting" },
+    { key: "total", label: "Totalling the day's sales, returns and voids" },
+    { key: "freeze", label: "Freezing the day and saving it" },
+    { key: "audit", label: "Recording it in the audit log" },
   ];
+  const fresh = () => STEPS.map((x) => ({ ...x, state: "pending", note: "" }));
   openModal(`End of day process · ${date}`, `<div id="nc-review" class="form-grid"></div>`, (body, close) => {
     const box = body.querySelector("#nc-review");
-    const st = steps();
+    let st = fresh();
     const started = Date.now();
     let timer = null;
     const draw = (note = "", extra = "", actions = "") => {
       box.innerHTML = `
         <h4 class="span-2">End of day process for ${esc(date)}</h4>
+        ${note ? `<p class="span-2 muted small">${note}</p>` : ""}
         <ol class="nc-progress span-2">${st.map((x) => `<li class="nc-step ${x.state}">
           <span class="nc-dot" aria-hidden="true">${x.state === "done" ? "✓" : x.state === "failed" ? "!" : x.state === "running" ? "…" : ""}</span>
-          <span>${esc(x.label)}${x.state === "running" ? ` <span class="muted small">· working (${Math.round((Date.now() - started) / 1000)}s)</span>` : ""}</span>
+          <span class="nc-step-text"><span>${esc(x.label)}${x.state === "running" ? ` <span class="muted small">· working (${Math.round((Date.now() - started) / 1000)}s)</span>` : ""}</span>${x.note ? `<span class="muted small nc-step-note">${x.note}</span>` : ""}</span>
         </li>`).join("")}</ol>
-        ${note ? `<p class="span-2 ${extra ? "" : "muted small"}">${note}</p>` : ""}
         ${extra}
         <div class="form-actions span-2">${actions || `<button type="button" class="btn ghost" data-cancel>Close this window</button>`}</div>`;
       box.querySelector("[data-cancel]")?.addEventListener("click", close);
-      box.querySelector("[data-start]")?.addEventListener("click", run);
+      box.querySelector("[data-start]")?.addEventListener("click", start);
+      box.querySelector("[data-view-report]")?.addEventListener("click", () => { close(); reportDate = date; showTab(el, "report"); });
     };
-    const run = async () => {
-      draw("The app is working through the day. Keep this window open until it finishes.");
-      timer = setInterval(() => { if (box.isConnected && st.some((x) => x.state === "running")) draw("The app is working through the day. Keep this window open until it finishes."); }, 1000);
+    const set = (key, state, note) => { const x = st.find((y) => y.key === key); if (x) { x.state = state; x.note = note || ""; } };
+    const working = "The app is working through the day. Keep this window open until it finishes.";
+    const start = async () => {
+      if (!(await confirmBox(`Run the end of day process for ${date}? If anything is still open or out of balance, the day will not close until it is fixed. When it closes, the day is frozen.`, { title: "End of day process", confirmText: "Run process" }))) return;
+      st = fresh();
+      st.slice(0, 5).forEach((x) => { x.state = "running"; });
+      draw(working);
+      timer = setInterval(() => { if (box.isConnected && st.some((x) => x.state === "running")) draw(working); }, 1000);
       try {
-        // 1. Checks. Open cash shifts block the process; everything else is recorded as a warning.
-        st[0].state = "running"; draw("");
+        // 1–5. Checks. Anything found stops the process until it is fixed.
         const checks = await collectChecks(date);
-        const blocking = checks.filter((c) => c.severity === "block");
-        const warnings = checks.filter((c) => c.severity === "warn").map((c) => c.title);
-        if (blocking.length) {
-          clearInterval(timer);
-          st[0].state = "failed";
-          const list = `<ul class="nc-checks span-2">${blocking.map((c) => `<li class="nc-check block"><div><strong>Must fix:</strong> ${esc(c.title)}<div class="muted small">${esc(c.detail)}</div></div></li>`).join("")}</ul>`;
-          draw("The day was not closed. Close these first, then start the process again. Nothing was changed.", list);
-          toast("The day was not closed. See the list.", "error");
+        const found = (key) => checks.filter((c) => c.key === key);
+        const mark = (key, ok, bad) => {
+          const list = found(key);
+          if (!list.length) set(key, "done", ok);
+          else set(key, "failed", bad(list.length));
+        };
+        mark("shifts", "None open", (n) => `${plural(n, "cash shift", "cash shifts")} still open. Close ${n === 1 ? "it" : "them"} first.`);
+        mark("bills", "None open", (n) => `${plural(n, "open bill", "open bills")}. Charge or void first.`);
+        mark("cash", "No difference", (n) => `${plural(n, "cash difference", "cash differences")}. Explain or correct first.`);
+        mark("approvals", "None waiting", (n) => `${plural(n, "request", "requests")} waiting. Approve or reject first.`);
+        mark("entries", "None waiting", (n) => `${plural(n, "entry", "entries")} waiting. Post or reject first.`);
+        clearInterval(timer);
+        if (checks.length) {
+          const list = `<ul class="nc-checks span-2">${checks.map((c) => `<li class="nc-check block">
+            <div><strong>Fix first:</strong> ${esc(c.title)}<div class="muted small">${esc(c.detail)}</div></div>
+            <div>${c.fix?.page ? `<a class="btn ghost sm" href="#/${c.fix.page}?back=nightclose|${esc(date)}">${esc(c.fix.label)}</a>` : c.fix?.report ? `<button class="btn ghost sm" type="button" data-view-report="1">${esc(c.fix.label)}</button>` : ""}</div>
+          </li>`).join("")}</ul>`;
+          st.slice(5).forEach((x) => { x.state = "pending"; });
+          draw(`The day is not closed. Fix each item below, then start the process again. Nothing was changed.`, list);
+          toast(`${plural(checks.length, "item", "items")} to fix before closing.`, "error");
           return;
         }
-        st[0].state = "done";
-        // 2 and 3. The server totals, freezes and saves the day.
-        st[1].state = "running"; draw("");
-        const r = await post("/api/till", { action: "nightclose", op: "close", date, warnings }, { secure: true });
+        // 6–8. The server totals, freezes and saves the day in one request.
+        st[5].state = "running";
+        draw(working);
+        timer = setInterval(() => { if (box.isConnected && st.some((x) => x.state === "running")) draw(working); }, 1000);
+        const r = await post("/api/till", { action: "nightclose", op: "close", date, warnings: [] }, { secure: true });
         clearInterval(timer);
-        st[1].state = "done";
-        st[2].state = "done";
-        const warnNote = warnings.length ? `<p class="span-2 small">Recorded with the day: ${warnings.map(esc).join("; ")}.</p>` : "";
-        draw(`Finished. Net ${money(r.summary?.net || 0)} for ${esc(date)}.`, warnNote, `<button type="button" class="btn primary" data-cancel>Done</button>`);
-        toast(`${date} closed. Net ${money(r.summary?.net || 0)}.`, "success");
+        const net = money(r.summary?.net || 0);
+        set("total", "done", `Sales ${num(r.summary?.sales)} · Net ${net}`);
+        set("freeze", "done", "Frozen");
+        set("audit", "done", "Saved");
+        draw(`Finished. Net ${net} for ${esc(date)}.`, "", `<button type="button" class="btn primary" data-cancel>Done</button>`);
+        toast(`${date} closed. Net ${net}.`, "success");
         await refresh(el);
       } catch (err) {
         clearInterval(timer);
@@ -328,9 +357,7 @@ function openReview(el, date) {
         toast(err.message, "error");
       }
     };
-    draw("", "", `<button type="button" class="btn ghost" data-cancel>Cancel</button><button type="button" class="btn primary" data-start>${icon("check")}<span>Start end of day process</span></button>`);
-    box.querySelector("#nc-intro")?.remove();
-    box.insertAdjacentHTML("afterbegin", `<p class="span-2 muted" id="nc-intro">The app checks the day, records any warnings with it, totals it, freezes it and saves it. Start it once; you do not need to go through the checks one by one. Open cash shifts are the only thing that stops it.</p>`);
+    draw("A closed day is frozen. Start the process to check the day. Anything still open or out of balance must be fixed before the day can close.", "", `<button type="button" class="btn ghost" data-cancel>Cancel</button><button type="button" class="btn primary" data-start>${icon("check")}<span>Start end of day process</span></button>`);
   });
 }
 

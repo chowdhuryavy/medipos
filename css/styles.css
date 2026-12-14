@@ -3146,3 +3146,27 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 .nc-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 700px) { .nc-split { grid-template-columns: 1fr; } .nc-list { flex-direction: row; flex-wrap: wrap; } .nc-pick { flex: 1 1 140px; } }
 @media print { .nc-split { display: block; } .nc-list, .nc-filter { display: none !important; } }
+
+/* Top bar: the business date sits under the page title, so it never overlaps the shop name. */
+.topbar-title .biz-date { font-size: 12px; color: var(--muted, #64748b); }
+
+/* End of day process: one row per day. */
+.eod-note { margin: 0 0 12px; }
+.eod-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.eod-row { display: grid; grid-template-columns: minmax(170px, 220px) minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--line, #e2e8f0); border-radius: 12px; background: var(--surface, #fff); }
+.eod-row.is-today { border-color: #0f766e; }
+.eod-day { display: grid; gap: 6px; min-width: 0; }
+.eod-day strong { font-size: 15px; }
+.eod-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.eod-figs { display: flex; gap: 22px; flex-wrap: wrap; }
+.eod-figs > span { display: flex; flex-direction: column; font-weight: 600; font-variant-numeric: tabular-nums; }
+.eod-figs small { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; color: var(--muted, #64748b); }
+.eod-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.eod-last { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 700px) {
+  .eod-row { grid-template-columns: 1fr; }
+  .eod-actions { justify-content: flex-start; }
+}
+
+.nc-step-text { display: grid; gap: 2px; }
+.nc-step-note { font-size: 12.5px; }
