@@ -698,21 +698,28 @@ function buildShell() {
       </div>
       <nav class="tabbar" aria-label="Main">
         ${tabs.map((p) => `<a class="tab-link" href="#/${p.key}" data-page="${p.key}"><span class="tab-ico" style="--ico:${PAGE_COLOR[p.key] || "#64748b"}">${icon(p.icon)}</span><span>${esc(PAGE_TITLE[p.key])}</span></a>`).join("")}
-        ${more ? `<button class="tab-link" id="more-btn" type="button"><span class="tab-ico" style="--ico:#64748b">${icon("menu")}</span><span>More</span></button>` : ""}
+        ${more ? `<button class="tab-link more-link" id="more-btn" type="button" aria-label="More pages" aria-controls="sidebar" aria-expanded="false"><span class="more-ico menu-btn menu-style-${menuStyle}" aria-hidden="true">${menuInside}</span><span>More</span></button>` : ""}
       </nav>
     </div>`;
 
   const sidebar = document.getElementById("sidebar");
   const scrim = document.getElementById("scrim");
   const menuBtn = document.getElementById("menu-btn");
+  // The bottom bar's More button is linked to the sidebar: it opens and closes it the same way, and its icon turns in step.
+  const moreBtn = document.getElementById("more-btn");
   const setDrawer = (open) => {
     sidebar.classList.toggle("open", open);
     scrim.classList.toggle("show", open);
     menuBtn.classList.toggle("is-open", open);
     menuBtn.setAttribute("aria-expanded", String(open));
+    if (moreBtn) {
+      moreBtn.querySelector(".more-ico")?.classList.toggle("is-open", open);
+      moreBtn.setAttribute("aria-expanded", String(open));
+      moreBtn.classList.toggle("active", open);
+    }
   };
   document.getElementById("menu-btn").addEventListener("click", () => setDrawer(!sidebar.classList.contains("open")));
-  document.getElementById("more-btn")?.addEventListener("click", () => setDrawer(true));
+  moreBtn?.addEventListener("click", () => setDrawer(!sidebar.classList.contains("open")));
   scrim.addEventListener("click", () => setDrawer(false));
   sidebar.querySelectorAll(".nav-link").forEach((a) => a.addEventListener("click", () => setDrawer(false)));
   document.getElementById("theme-btn").addEventListener("click", toggleTheme);

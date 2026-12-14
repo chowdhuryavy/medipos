@@ -3085,6 +3085,12 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 .sidebar .nav-link.active .nav-ico { background: var(--ico, #64748b); box-shadow: 0 0 0 2px #fff, 0 0 16px -2px var(--ico, #64748b); }
 
 /* Bottom bar: each page's icon sits on the same colour as its sidebar tile. */
+/* Bottom bar More: the same animated menu icon as the top-bar menu button, linked to the sidebar. */
+.more-ico { position: relative; width: 32px; height: 32px; display: grid; place-items: center; color: var(--brand); border-radius: 10px; transition: transform .2s var(--ease), color .25s; }
+.more-ico .menu-grid { width: 18px; height: 18px; }
+.more-ico.menu-style-orbit::before, .more-ico.menu-style-pulse::before { inset: 2px; }
+.more-link.active .more-ico { color: var(--brand); }
+.more-link:active .more-ico { transform: scale(.9); }
 .tab-ico { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--ico, #64748b); color: #fff; box-shadow: 0 6px 14px -8px var(--ico, #64748b); transition: box-shadow .2s; }
 .tab-ico .ico { width: 18px; height: 18px; }
 .tab-link.active .tab-ico { box-shadow: 0 0 0 2px var(--surface), 0 0 14px -2px var(--ico, #64748b); }
@@ -3170,6 +3176,15 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 
 .nc-step-text { display: grid; gap: 2px; }
 .nc-step-note { font-size: 12.5px; }
+/* End of day process window: everything sits in the centre of the window. */
+#nc-review { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+#nc-review > * { justify-self: center; max-width: 100%; }
+#nc-review .nc-progress { width: 100%; max-width: 360px; margin: 8px auto; justify-items: center; }
+#nc-review .nc-step { justify-content: center; }
+#nc-review .nc-step-text { justify-items: center; text-align: center; }
+#nc-review .nc-checks { list-style: none; padding: 0; width: 100%; max-width: 520px; margin: 8px auto; display: grid; gap: 8px; justify-items: center; }
+#nc-review .nc-check { text-align: center; display: grid; gap: 8px; justify-items: center; }
+#nc-review .form-actions { justify-content: center; width: 100%; }
 
 /* ───── Report letterhead and layout (in the app, in the report tab and when printed) ───── */
 .nc-report-root { color: #0f172a; }
