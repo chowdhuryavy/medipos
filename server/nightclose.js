@@ -1,3 +1,4 @@
+import { shopZone } from "../js/timezones.js";
 // Night close: once a day is closed, its POS records (sales, returns, voids and cash shifts) are frozen.
 // Only someone with Close day or Reopen day (Night close on the Role access screen) can change that.
 import { FieldValue } from "firebase-admin/firestore";
@@ -5,7 +6,6 @@ import { adminDb } from "./firebase-admin.js";
 import { httpError } from "./errors.js";
 import { localNow, previousDay } from "./report-job.js";
 
-const DEFAULT_TZ = "Asia/Qatar";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
@@ -50,7 +50,7 @@ export async function processNightClose(staff, body, canDo) {
   if (!DATE.test(date)) throw httpError(400, "Choose the day first.");
   const db = adminDb();
   const general = (await db.doc("settings/general").get()).data() || {};
-  const today = businessDateOf(new Date(), general, general.timezone || DEFAULT_TZ);
+  const today = businessDateOf(new Date(), general, shopZone(general));
   if (date > today) throw httpError(400, "A day can be closed only up to today.");
   const ref = db.doc(`nightCloses/${date}`);
   const who = { by: staff.name, byUid: staff.uid };
@@ -129,7 +129,7 @@ export async function runAutoNightRun(now = new Date()) {
   const db = adminDb();
   const general = (await db.doc("settings/general").get()).data() || {};
   if (!general.nightRunEnabled) return { skipped: "automatic night run is off" };
-  const tz = general.timezone || DEFAULT_TZ;
+  const tz = shopZone(general);
   const { date, minutes } = localNow(now, tz);
   if (minutes < runMinutesOf(general)) return { skipped: "before the run time" };
   const target = previousDay(date);

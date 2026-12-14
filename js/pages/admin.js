@@ -1,3 +1,4 @@
+import { COUNTRIES, zoneOfCountry, validZone, shopZone } from "../timezones.js";
 import { onSubmit, onAction, onDelegated, withBusy, reloadKeepingPage, fieldError } from "../core.js";
 import { PAPER_OPTIONS } from "../print.js";
 import { VERSION } from "../version.js";
@@ -301,6 +302,8 @@ const FIELDS = [
     ["shopName", "Shop name", "text"],
     ["shopNameBn", "Shop name in Bangla (printed on invoices and reports under the English name)", "text"],
     ["shopAddress", "Address", "text"],
+    ["country", "Country (the shop's time zone is taken from it)", "country"],
+    ["timezone", "Time zone (filled from the country; change it only if the shop needs another zone)", "text"],
     ["shopPhone", "Phone", "tel"],
     ["taxNumber", "Tax / licence number", "text"],
     ["receiptFooter", "Receipt footer message", "text"],
@@ -506,6 +509,9 @@ async function viewSettings(body) {
         <div class="form-grid">
           ${fields.map(([k, label, type]) => type === "bool"
             ? `<label class="check span-2"><input type="checkbox" name="${k}" ${settings[k] ? "checked" : ""} /> <span>${esc(label)}</span></label>`
+            : type === "country"
+              ? `<label class="span-2">${esc(label)}
+                <select name="country"><option value="">Choose a country</option>${COUNTRIES.map(([c, n]) => `<option value="${c}" ${settings.country === c ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`
             : type === "paper"
               ? `<label class="span-2">${esc(label)}
                 <select name="${k}">${PAPER_OPTIONS.map(([key, l]) => `<option value="${key}" ${(settings[k] || "ask") === key ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`
@@ -515,6 +521,10 @@ async function viewSettings(body) {
         <div class="form-actions"><button class="btn primary" type="submit">${icon("check")}<span>Save ${esc(title)}</span></button></div>
       </form>`, (host, close) => {
         const gf = host.querySelector("#gf");
+        gf.querySelector('[name="country"]')?.addEventListener("change", (e) => {
+          const z = zoneOfCountry(e.target.value);
+          if (z) gf.querySelector('[name="timezone"]').value = z;
+        });
         onSubmit(gf, async (e) => {
           e.preventDefault();
           const f = new FormData(gf);
@@ -524,6 +534,8 @@ async function viewSettings(body) {
             else if (type === "number") patch[k] = Number(f.get(k)) || 0;
             else patch[k] = String(f.get(k) || "").trim();
           }
+          if ("country" in patch && !patch.timezone) patch.timezone = zoneOfCountry(patch.country);
+          if (patch.timezone && !validZone(patch.timezone)) throw new Error(`"${patch.timezone}" is not a valid time zone, for example Asia/Qatar.`);
           if ("currency" in patch && !patch.currency) throw new Error("Currency code is required");
           // The code must be a 3-letter ISO code (BDT, QAR, USD). A symbol typed there (৳, $) moves to the symbol field.
           if ("currency" in patch && !/^[A-Za-z]{3}$/.test(patch.currency)) {
@@ -1833,7 +1845,7 @@ async function viewScheduledReports(body) {
   const ref = doc(db, "settings", "reportSchedules");
   const snap = await getDoc(ref);
   let items = (snap.data()?.items || []).map((s) => ({ ...s }));
-  const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const browserTz = shopZone(settings, Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
 
   const card = (s, i) => `
     <article class="sched-card" data-i="${i}">
@@ -2025,7 +2037,7 @@ const BK_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 async function viewBackup(body) {
   const ref = doc(db, "settings", "backupSchedule");
   const s = (await getDoc(ref)).data() || {};
-  const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const browserTz = shopZone(settings, Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
   const recipRow = (v = "") => `
     <div class="recip-row">
       <input type="email" data-rec value="${esc(v)}" placeholder="name@shop.com" aria-label="Recipient email" />

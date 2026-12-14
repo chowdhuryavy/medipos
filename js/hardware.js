@@ -1,3 +1,4 @@
+import { shopZone } from "./timezones.js";
 // Receipt printer and cash drawer, connected to the till computer by USB (Chrome or Edge on a computer).
 // The drawer opens when the receipt printer receives the ESC p command. The browser keeps the printer pairing;
 // the app stores nothing in the browser. Settings are shared by all tills and live in Firestore (settings/hardware).
@@ -67,7 +68,7 @@ export function saleReceiptLines(sale, { width = 32 } = {}) {
   out.push(String(settings.shopName || "").toUpperCase());
   if (settings.shopAddress) out.push(String(settings.shopAddress));
   out.push(`Invoice ${sale.invoiceNo || ""}`);
-  out.push(new Date().toLocaleString("en-GB", { timeZone: "Asia/Qatar" }));
+  out.push(new Date().toLocaleString("en-GB", { timeZone: shopZone(settings) }));
   out.push("-".repeat(width));
   for (const l of sale.lines || []) {
     const qty = `${l.qty} x ${money(l.price)}`;

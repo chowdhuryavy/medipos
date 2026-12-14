@@ -15,7 +15,8 @@ import { buildReportTables, toSections, REPORTS } from "../js/report-tables.js";
 import { toPdf, toXlsx } from "../js/export-files.js";
 import { logoFromDataUrl } from "./logo-png.js";
 
-const DEFAULT_TZ = "Asia/Qatar";
+// Used only when a schedule has no valid time zone; schedules are saved with the shop time zone.
+const DEFAULT_TZ = "UTC";
 
 /** Today's date and minutes after midnight in a time zone. */
 export function localNow(now, tz) {

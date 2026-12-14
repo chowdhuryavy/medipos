@@ -1,3 +1,4 @@
+import { shopZone } from "./timezones.js";
 import { effectivePages, onSubmit, onAction, withBusy, reloadKeepingPage, takeReturnPage } from "./core.js";
 import { initLang, getLang, setLang } from "./i18n.js";
 import { auth, db, onAuthStateChanged, signInWithEmailAndPassword, signOut, updatePassword, startSessionLog, logActivity, reauthenticateWithCredential, EmailAuthProvider, doc, getDoc, setDoc, updateDoc, serverTimestamp } from "./firebase.js";
@@ -723,7 +724,7 @@ function buildShell() {
 
   // The clock follows the shop's time zone (Admin → Shop & rules). Without one, it uses the device's time zone.
   const shopZone = (() => {
-    const z = String(settings.timezone || "").trim();
+    const z = shopZone(settings, "");
     try { if (z) new Intl.DateTimeFormat([], { timeZone: z }); return z || undefined; } catch { return undefined; }
   })();
   const clockFmt = new Intl.DateTimeFormat([], { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: shopZone });

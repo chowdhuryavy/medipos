@@ -1,3 +1,4 @@
+import { shopZone, dateIn, minutesIn, shiftISO, stampIn } from "./timezones.js";
 import { DEFAULT_EMAIL_FOOTER, DEFAULT_OTP_MINUTES } from "./email-defaults.js";
 import { db, doc, getDoc, setDoc, addDoc, collection, serverTimestamp, sessionId } from "./firebase.js";
 
@@ -357,27 +358,26 @@ export function kpiTone(label = "") {
 export const emptyNote = (title, text) => `<div class="empty-note"><strong>${esc(title)}</strong><p class="muted small">${esc(text)}</p></div>`;
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-// The business date: the calendar date, but until the night run time it is still the previous day.
+/** The shop's time zone (from its country), with the device zone only as a last resort. */
+export const shopZoneNow = (cfg = settings) => shopZone(cfg, Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
+// The business date: the calendar date in the shop's time zone, but until the night run time it is still the previous day.
 export function businessDate(now = new Date(), cfg = settings) {
-  const calendar = now.toLocaleDateString("en-CA");
+  const zone = shopZoneNow(cfg);
+  const calendar = dateIn(now, zone);
   if (!cfg?.nightRunEnabled) return calendar;
   const m = /^(\d{2}):(\d{2})$/.exec(String(cfg.nightRunTime || ""));
   const runMinutes = m ? Number(m[1]) * 60 + Number(m[2]) : 120;
-  if (now.getHours() * 60 + now.getMinutes() >= runMinutes) return calendar;
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).toLocaleDateString("en-CA");
+  if (minutesIn(now, zone) >= runMinutes) return calendar;
+  return shiftISO(calendar, -1);
 }
 export const todayISO = () => businessDate(new Date());
 /** "2026-01-01" shown as "01.01.26". */
 export const dmy = (iso) => { const [y, m, d] = String(iso || "").split("-"); return y ? `${d}.${m}.${y.slice(2)}` : ""; };
 /** A Firestore timestamp's date in the shop's own clock, as "2026-12-14". */
-export const localDateOf = (ts) => (ts?.toDate ? ts.toDate() : new Date(ts)).toLocaleDateString("en-CA");
+export const localDateOf = (ts) => dateIn(ts?.toDate ? ts.toDate() : new Date(ts), shopZoneNow());
 /** Now, in the shop's own clock, as "2026-12-14 04:20". (toISOString would show UTC, three hours behind Qatar.) */
-export const nowStamp = () => {
-  const d = new Date();
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${todayISO()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
-export const daysAgoISO = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString("en-CA"); };
+export const nowStamp = () => `${todayISO()} ${stampIn(new Date(), shopZoneNow()).slice(11)}`;
+export const daysAgoISO = (n) => shiftISO(dateIn(new Date(), shopZoneNow()), -n);
 export const daysFromNowISO = (n) => daysAgoISO(-n);
 export const monthStartISO = () => todayISO().slice(0, 8) + "01";
 export const fmtDateTime = (ts) => {

@@ -3,7 +3,8 @@
 //   Sessions: entries grouped by sign-in session, with the most common actions in each.
 // Staff sessions (its own menu item) opens this page on the Sessions view.
 import { db, collection, getDocs, query, where, orderBy, limit } from "../firebase.js";
-import { esc, icon, emptyNote, can } from "../core.js";
+import { esc, icon, emptyNote, can, settings } from "../core.js";
+import { shopZone } from "../timezones.js";
 import { daysAgoISO } from "../sales-rate.js";
 
 function when(ts) {
@@ -30,7 +31,7 @@ export function groupSessions(entries) {
   return [...map.values()].sort((a, b) => (b.last || 0) - (a.last || 0));
 }
 
-const fmt = (t) => (t ? new Date(t).toLocaleString("en-GB", { timeZone: "Asia/Qatar", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
+const fmt = (t) => (t ? new Date(t).toLocaleString("en-GB", { timeZone: shopZone(settings), day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
 
 async function showLog(body) {
   const snap = await getDocs(query(collection(db, "audit"), orderBy("at", "desc"), limit(300)));
@@ -58,7 +59,7 @@ async function showLog(body) {
 
 async function showSessions(body) {
   body.innerHTML = `
-    <p class="muted small">Each sign-in session, with how many things were done in it. Times are Qatar time.</p>
+    <p class="muted small">Each sign-in session, with how many things were done in it. Times are in the shop's time zone.</p>
     <div class="form-grid"><label>Show sessions from<input id="ss-from" type="date" value="${daysAgoISO(7)}" /></label></div>
     <div id="ss-out"><div class="skeleton"></div></div>`;
 

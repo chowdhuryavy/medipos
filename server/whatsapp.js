@@ -1,3 +1,4 @@
+import { dateIn, shopZone } from "../js/timezones.js";
 // WhatsApp (Meta Cloud API): sending, receiving webhooks and delivery status. Runs on the server only, because the
 // access token and app secret must never reach the browser. Every send is recorded in whatsappMessages.
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -174,7 +175,7 @@ export async function handleWebhook(payload) {
 
 /* ───────── Login codes, daily reminders and alerts, pictures ───────── */
 
-const dayOf = (d) => new Date(d.getTime() + 3 * 3600 * 1000).toISOString().slice(0, 10); // Qatar time (UTC+3)
+const dayOf = (d, zone = "UTC") => dateIn(d, zone); // the calendar day in the shop's time zone
 const millisOf = (v) => (v?.toMillis ? v.toMillis() : v?.toDate ? v.toDate().getTime() : Date.parse(v));
 
 /**
@@ -204,14 +205,15 @@ export async function sendCodeOnWhatsApp(purpose, profile, code) {
 
 /**
  * Once a day (Vercel cron): due payment reminders to customers with an overdue balance, and the low stock and
- * expiry alert to the staff numbers. Runs at most once per Qatar day.
+ * expiry alert to the staff numbers. Runs at most once per shop day.
  */
 export async function runDailyWhatsApp(now = new Date()) {
+  const zone = shopZone((await adminDb().doc("settings/general").get()).data() || {});
   const { cfg } = await loadWaConfig();
   if (!cfg.enabled || !cfg.active) return { skipped: "WhatsApp is off" };
   const t = cfg.triggers || {};
   if (!t.reminders && !t.stockAlert && !t.refillReminders && !t.birthdays) return { skipped: "no daily triggers are on" };
-  const day = dayOf(now);
+  const day = dayOf(now, zone);
   const state = adminDb().doc("settings/waDaily");
   if ((await state.get()).data()?.lastDay === day) return { skipped: "already ran today", day };
   await state.set({ lastDay: day, lastRunAt: FieldValue.serverTimestamp() }, { merge: true });
@@ -222,7 +224,7 @@ export async function runDailyWhatsApp(now = new Date()) {
 
   // Refill reminders: customers who bought before, but not in the last 60 days, and were not reminded in that time.
   if (t.refillReminders) {
-    const cutoff = (days) => dayOf(new Date(now.getTime() - days * 86400000));
+    const cutoff = (days) => dayOf(new Date(now.getTime() - days * 86400000), zone);
     const recent = await adminDb().collection("sales").where("date", ">=", cutoff(365)).get();
     const lastSale = new Map();
     for (const s of recent.docs) {
@@ -246,7 +248,7 @@ export async function runDailyWhatsApp(now = new Date()) {
     }
   }
 
-  // Birthdays: customers whose birthday (MM-DD or YYYY-MM-DD) is today in Qatar.
+  // Birthdays: customers whose birthday (MM-DD or YYYY-MM-DD) is today in the shop's time zone.
   if (t.birthdays) {
     const mmdd = day.slice(5);
     const today = (await customerDocs()).filter((c) => String(c.birthday || "").slice(-5) === mmdd && c.phone && normalizePhone(c.phone, cc).length >= 8).slice(0, 50);
@@ -284,7 +286,7 @@ export async function runDailyWhatsApp(now = new Date()) {
     const horizon = now.getTime() + 60 * 86400000;
     const soon = batches.docs.map((d) => d.data())
       .filter((b) => Number(b.remaining) > 0 && b.expiry && millisOf(b.expiry) <= horizon)
-      .map((b) => `${b.productName || "Item"}: batch ${b.batchNo || "-"} expires ${typeof b.expiry === "string" ? b.expiry : dayOf(new Date(millisOf(b.expiry)))}`);
+      .map((b) => `${b.productName || "Item"}: batch ${b.batchNo || "-"} expires ${typeof b.expiry === "string" ? b.expiry : dayOf(new Date(millisOf(b.expiry)), zone)}`);
     const lines = [...low, ...soon].slice(0, 40);
     if (lines.length) {
       for (const to of phones) {

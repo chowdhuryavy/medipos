@@ -1,7 +1,7 @@
 // Refill reminders: customers who have not bought for a chosen number of days. Sends a WhatsApp reminder you review first.
 // Only send to customers who have agreed to hear from the shop. Messages are capped at 100 per run.
 import { db, collection, getDocs, query, where } from "../firebase.js";
-import { onAction, esc, icon, toast, settings, confirmBox, audit, emptyNote } from "../core.js";
+import { onAction, esc, icon, toast, settings, confirmBox, audit, emptyNote, todayISO } from "../core.js";
 import { post } from "../api.js";
 import { daysAgoISO } from "../sales-rate.js";
 
@@ -51,7 +51,7 @@ export async function render(el) {
     if (!s.customerId || s.status === "voided") return;
     if (!lastSaleBy.has(s.customerId) || s.date > lastSaleBy.get(s.customerId)) lastSaleBy.set(s.customerId, s.date);
   });
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Qatar" });
+  const today = todayISO();
   let shown = [];
   const paint = () => {
     const days = Math.max(7, Number(el.querySelector("#rf-days").value) || 60);
