@@ -57,7 +57,7 @@ const TABS = [
 ];
 const PAGE_NAMES = {
   dashboard: "Dashboard", pos: "Sell", shift: "Cash shift", prescriptions: "Prescriptions & doctors", whatsapp: "WhatsApp inbox and sending", phonebook: "Phonebook (saved numbers)", inventory: "Inventory", import: "Import products", purchasing: "Purchasing", partners: "Customers & suppliers",
-  accounting: "Accounting", reports: "Reports", returns: "Returns & voids", activity: "Staff activity", admin: "Administration",
+  accounting: "Accounting", reports: "Business reports", returns: "Returns & voids", activity: "Staff activity", admin: "Administration",
   "admin-staff": "Admin · Staff and locked accounts", "admin-settings": "Admin · Shop & rules, app version, health and button style",
   "admin-lists": "Admin · Lists & payments", "admin-discounts": "Admin · Discounts", "admin-roles": "Admin · Role access",
   "admin-branding": "Admin · Branding", "admin-email": "Admin · Email settings and test", "admin-reports": "Admin · Scheduled reports",
@@ -65,7 +65,7 @@ const PAGE_NAMES = {
   "admin-reset": "Admin · Reset transactions",
   bills: "Bills", reorder: "Reorder", expiryactions: "Expiry actions", aging: "Customer aging", vat: "VAT summary", alerts: "Alerts",
   staffsessions: "Staff sessions", deliveries: "WhatsApp deliveries", approvals: "Approval queue", livetoday: "Live today", branches: "Branches",
-  refill: "Refill reminders", cyclecount: "Cycle count", salesreports: "Sales reports",
+  refill: "Refill reminders", cyclecount: "Cycle count", salesreports: "Till reports",
 };
 
 // Administration is grouped: each group is one main tab, and its screens are navigation tabs inside it.
@@ -1550,7 +1550,7 @@ const PAGE_DESC = {
   branches: "Sales by branch for a chosen period. Branches are set on each staff profile",
   refill: "Reminders for refills that are due",
   cyclecount: "Stock counts that check the shelf against the system",
-  salesreports: "Sales reports for a chosen period",
+  salesreports: "Till reports for a chosen period, printed on the thermal rolls",
 };
 const AREA_DESC = {
   pos: "Sales, customer balances and wallet floats",

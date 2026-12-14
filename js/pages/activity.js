@@ -3,7 +3,7 @@
 //   Sessions: entries grouped by sign-in session, with the most common actions in each.
 // Staff sessions (its own menu item) opens this page on the Sessions view.
 import { db, collection, getDocs, query, where, orderBy, limit } from "../firebase.js";
-import { esc, icon, emptyNote } from "../core.js";
+import { esc, icon, emptyNote, can } from "../core.js";
 import { daysAgoISO } from "../sales-rate.js";
 
 function when(ts) {
@@ -87,13 +87,18 @@ async function showSessions(body) {
 }
 
 export async function render(el, view = "log") {
+  // Each view needs its own permission: the Activity log (activity) and the Sessions view (staffsessions).
+  const canLog = can("activity");
+  const canSessions = can("staffsessions");
+  if (!canLog && canSessions) view = "sessions";
+  if (canLog && !canSessions) view = "log";
   el.innerHTML = `
     <section class="card">
       <header class="card-head"><h3>${icon("partners")} Staff activity</h3></header>
-      <div class="segmented" role="tablist" aria-label="Staff activity views">
+      ${canLog && canSessions ? `<div class="segmented" role="tablist" aria-label="Staff activity views">
         <button type="button" role="tab" data-view="log" aria-selected="${view === "log"}" class="${view === "log" ? "on" : ""}">Activity log</button>
         <button type="button" role="tab" data-view="sessions" aria-selected="${view === "sessions"}" class="${view === "sessions" ? "on" : ""}">Sessions</button>
-      </div>
+      </div>` : ""}
       <div id="act-body"><div class="skeleton"></div></div>
     </section>`;
   const body = el.querySelector("#act-body");

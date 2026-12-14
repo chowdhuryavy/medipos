@@ -92,7 +92,7 @@ export async function render(el) {
           <button class="btn ghost sm" id="p-openbills" title="Open bills: finish or void a kept bill">${icon("pause")}<span>Open bills</span></button>
           <button class="btn ghost sm" id="p-closedbills" title="Closed bills: charged sales and reprints">${icon("accounting")}<span>Closed bills</span></button>
           <button class="btn ghost sm" id="p-voidbills" title="Void: every voided bill, item or sale">${icon("x")}<span>Void</span></button>
-          <a class="btn ghost sm report-entry" href="#/salesreports" title="Sales reports: daily sales, discounts, voids and items">${icon("reports")}<span>Reports</span></a>
+          <a class="btn ghost sm report-entry" href="#/salesreports" title="Till reports: daily sales, discounts, voids and items">${icon("reports")}<span>Till reports</span></a>
         </div>
         </div>
         ${settings.posServiceButtons ? `<div class="service-bar" role="group" aria-label="Services">

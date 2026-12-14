@@ -17,7 +17,7 @@ const QUICK = [
   ["inventory", "Order list", "cart", "#/inventory?do=order"],
   ["partners", "New customer", "partners", "#/partners?do=customer"],
   ["accounting", "Record expense", "accounting", "#/accounting?do=expense"],
-  ["reports", "Reports", "reports", "#/reports"],
+  ["reports", "Business reports", "reports", "#/reports"],
 ];
 
 export async function render(el) {

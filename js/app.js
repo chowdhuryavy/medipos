@@ -41,8 +41,8 @@ const PAGES = {
   purchasing: "Purchasing",
   partners: "Customers",
   accounting: "Accounting",
-  reports: "Reports",
-  salesreports: "Sales reports",
+  reports: "Business reports",
+  salesreports: "Till reports",
   returns: "Returns",
   admin: "Admin",
 };
@@ -595,7 +595,11 @@ const LOGO_STYLE_KEYS = ["glow", "spin", "shine", "float"];
 const screenPages = () => effectivePages().filter((p) => !p.startsWith("admin-") && (p !== "whatsapp" || whatsapp.enabled));
 
 function navItems() {
-  return screenPages().map((p) => ({ key: p, label: PAGES[p], icon: PAGE_ICON[p] }));
+  // Staff sessions is a view inside Staff activity, so it has no sidebar entry of its own.
+  const pages = screenPages().filter((p) => p !== "staffsessions");
+  // Someone who may see sessions but not the log still reaches Staff activity (its Sessions view).
+  if (can("staffsessions") && !pages.includes("activity")) pages.push("activity");
+  return pages.map((p) => ({ key: p, label: PAGES[p], icon: PAGE_ICON[p] }));
 }
 
 // Sidebar sections: pages are grouped by what people do with them. Pages not listed here go under "More".
@@ -606,7 +610,7 @@ const NAV_GROUPS = [
   ["Customers & suppliers", ["partners", "phonebook"]],
   ["WhatsApp", ["whatsapp", "deliveries", "refill"]],
   ["Accounting & reports", ["accounting", "aging", "vat", "reports", "salesreports", "branches"]],
-  ["Team & admin", ["approvals", "staffsessions", "activity", "admin"]],
+  ["Team & admin", ["approvals", "activity", "admin"]],
 ];
 // Every screen has one group above. "More" only catches a screen that is in none of them.
 // Groups kept at the bottom of the sidebar, under the other pages.
@@ -766,7 +770,7 @@ async function route(opts = {}) {
   document.title = `${PAGE_TITLE[page]} · ${settings.shopName}`;
 
   // Sales reports open from the Sell and Bills screens, so anyone who can use either of them can read it.
-  const canOpen = page === "salesreports" ? (can("pos") || can("bills")) : page === "whatsapp" ? (whatsapp.enabled && can("whatsapp")) : can(page);
+  const canOpen = page === "salesreports" ? (can("pos") || can("bills")) : page === "whatsapp" ? (whatsapp.enabled && can("whatsapp")) : page === "activity" ? (can("activity") || can("staffsessions")) : can(page);
   if (!canOpen) {
     el.innerHTML = `
       <div class="empty-state card">${icon("alert")}<h3>Access denied</h3>
