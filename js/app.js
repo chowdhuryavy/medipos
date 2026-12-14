@@ -278,8 +278,13 @@ function loginSide() {
   </aside>`;
 }
 
+// What the sign-in page was last drawn with. Used so a late branding load does not redraw the page for no change.
+let loginDrawnWith = "";
+const brandingKey = () => JSON.stringify([branding.appName || "", branding.shopNameBn || "", branding.logoUrl || ""]);
+
 function showLogin(message = "", tone = "error", prefillEmail = "") {
   setState("login");
+  loginDrawnWith = brandingKey();
   // On phones the brand panel (and its 3 MB video) is not built at all: the sign-in form is all that is needed.
   const wide = window.matchMedia("(min-width: 901px)").matches;
   root.innerHTML = `
@@ -968,7 +973,9 @@ async function handleAuthChange(user) {
     pendingMessage = "";
     // The shop name and logo come from the database; on a cold start they can arrive after the sign-in page.
     // Redraw the page once they arrive, unless the person has already started typing.
+    // Redraw only when the name or logo really changed, so the page does not blink on a normal start.
     brandingFetch.then(() => {
+      if (brandingKey() === loginDrawnWith) return;
       const typed = [...root.querySelectorAll(".login-screen input")].some((input) => input.value);
       if (!user && root.querySelector(".login-screen") && !typed) showLogin(pendingMessage);
     });
