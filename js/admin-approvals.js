@@ -10,7 +10,7 @@ const INFO = {
   void: { title: "Voiding a closed sale (POS)", what: "voiding a closed sale", note: "Turn this off to let the till void sales directly." },
   return: { title: "Refunds and returns (POS and Returns)", what: "a refund above the limit", note: "Turn this off to let the till refund directly." },
   reopen: { title: "Reopening a closed sale (Bills)", what: "reopening a closed sale into open bills", note: "Turn this off to let the till reopen sales directly." },
-  journal: { title: "Manual journal entries (Accounting)", what: "a manual entry above the threshold", note: "Entries wait in the Approvals tab. When nobody is set here, people with Accounting edit rights approve." },
+  journal: { title: "Manual journal entries (Accounting)", what: "a manual entry above the threshold", note: "Entries wait in the Approval queue. When nobody is set here, people with Accounting edit rights approve." },
 };
 const TOGGLE = ["void", "return", "reopen"];
 

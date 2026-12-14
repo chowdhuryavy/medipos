@@ -21,7 +21,7 @@ import { viewSegmentMatrix } from "../accounting/segment-matrix.js";
 import { viewSearch } from "../accounting/search.js";
 import { viewBankRec } from "../accounting/bank-rec.js";
 import { viewRecurring } from "../accounting/recurring.js";
-import { viewApprovals, sendForApproval } from "../accounting/approvals.js";
+import { sendForApproval } from "../accounting/approvals.js";
 import { loadPolicy, journalNeedsApproval } from "../approval-policy.js";
 import { viewAgeing } from "../accounting/ageing.js";
 import { viewTaxSummary } from "../accounting/tax-summary.js";
@@ -59,7 +59,6 @@ const TABS = [
   ["statements", "Statements"],
   ["bank", "Bank reconciliation"],
   ["recurring", "Recurring entries"],
-  ["approvals", "Approvals"],
   ["ageing", "Ageing"],
   ["tax", "Tax summary"],
   ["attachments", "Attachments"],
@@ -81,7 +80,7 @@ const VIEWS = {
   overview: viewOverview, insights: viewInsights, journal: viewJournal, find: viewFind, search: viewSearch, segments: viewSegments,
   ledger: viewLedger, matrix: viewSegmentMatrix, budget: viewBudget,
   chart: viewChart, periods: viewPeriods, close: viewPeriodClose, audit: viewAuditTrail, expenses: viewExpenses, statements: viewStatements,
-  bank: viewBankRec, recurring: viewRecurring, approvals: viewApprovals, ageing: viewAgeing, tax: viewTaxSummary,
+  bank: viewBankRec, recurring: viewRecurring, ageing: viewAgeing, tax: viewTaxSummary,
   attachments: viewAttachments, tree: viewAccountTree, export: viewExport, receipt: viewReceiptShare, orders: viewPurchaseOrders,
   history: viewVoucherHistory, templates: viewEntryTemplates, variance: viewVarianceLog, expiry: viewExpiryBatches,
   customers: viewCustomerLedger, returns: viewSupplierReturns, owner: viewOwnerSummary, counter: viewVoucherCounter,
@@ -90,7 +89,7 @@ const VIEWS = {
 // Accounting tabs grouped by what people do: the same two-level pattern as Administration.
 const ACC_GROUPS = [
   { key: "daily", label: "Daily work", icon: "dashboard", tabs: ["overview", "statements", "insights", "owner", "journal", "find", "search"] },
-  { key: "entries", label: "Entries & files", icon: "edit", tabs: ["templates", "recurring", "approvals", "attachments"] },
+  { key: "entries", label: "Entries & files", icon: "edit", tabs: ["templates", "recurring", "attachments"] },
   { key: "books", label: "Ledger & reports", icon: "reports", tabs: ["ledger", "tax", "chart", "tree", "ageing", "export"] },
   { key: "analysis", label: "Analysis", icon: "chart", tabs: ["budget", "segments", "matrix", "variance"] },
   { key: "monthend", label: "Month-end & audit", icon: "calendar", tabs: ["periods", "close", "counter", "bank", "audit", "history"] },

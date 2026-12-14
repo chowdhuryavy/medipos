@@ -90,7 +90,7 @@ export const DEFAULT_ROLES = {
   pharmacist:  { label: "Pharmacist",    pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "reorder", "expiryactions", "purchasing", "partners", "reports", "whatsapp", "deliveries", "livetoday", "refill", "cyclecount", "phonebook"], write: ["pos", "inventory", "purchasing", "partners"] },
   cashier:     { label: "Cashier",       pages: ["dashboard", "pos", "bills", "shift", "returns", "partners", "phonebook"], write: ["pos", "partners"] },
   storekeeper: { label: "Storekeeper",   pages: ["inventory", "cyclecount", "purchasing", "partners", "phonebook"], write: ["inventory", "purchasing"] },
-  accountant:  { label: "Accountant",    pages: ["dashboard", "accounting", "reports", "aging", "vat", "purchasing", "partners", "phonebook"], write: ["accounting"] },
+  accountant:  { label: "Accountant",    pages: ["dashboard", "accounting", "reports", "aging", "vat", "purchasing", "partners", "phonebook", "approvals"], write: ["accounting"] },
 };
 
 // Every screen the Administrator gets, always: the built-in list, the screens that were added later, and all of Administration.
