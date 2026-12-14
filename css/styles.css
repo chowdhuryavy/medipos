@@ -3226,3 +3226,6 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 .list-check { width: 18px; height: 18px; }
 .linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--text, #0f172a); cursor: pointer; text-align: left; }
 .linkish:hover { text-decoration: underline; }
+.dmy-field { display: flex; gap: 8px; align-items: center; position: relative; flex-wrap: wrap; }
+.dmy-field input[type="text"] { flex: 1 1 140px; min-width: 0; }
+.dmy-hidden { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; left: 0; bottom: 0; }

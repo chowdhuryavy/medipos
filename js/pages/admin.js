@@ -298,6 +298,17 @@ async function createAuthUser(email, password) {
 
 /* ───────── Shop & rules ───────── */
 
+/** Stored dates are yyyy-mm-dd; the settings screen shows and accepts dd/mm/yyyy. */
+const isoToDmySlash = (iso) => /^\d{4}-\d{2}-\d{2}$/.test(String(iso || "")) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "";
+const dmySlashToIso = (txt) => {
+  const v = String(txt || "").trim();
+  if (!v) return "";
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v);
+  if (!m) throw new Error("The date must be dd/mm/yyyy, for example 01/12/2026.");
+  const iso = `${m[3]}-${m[2]}-${m[1]}`;
+  if (new Date(`${iso}T00:00:00Z`).toISOString().slice(0, 10) !== iso) throw new Error("That date does not exist. Use dd/mm/yyyy.");
+  return iso;
+};
 const FIELDS = [
   ["Shop profile", [
     ["shopName", "Shop name", "text"],
@@ -313,7 +324,7 @@ const FIELDS = [
   ["Automatic night run", [
     ["nightRunEnabled", "Run the night close automatically at the time below", "bool"],
     ["nightRunTime", "Night run time, 24-hour (e.g. 02:00). The business date changes at this time and the previous day is closed then.", "text"],
-    ["operationStart", "Operation start date (yyyy-mm-dd). The business starts on this day, and earlier days are not processed. Leave empty to start from the first record.", "text"],
+    ["operationStart", "Operation start date. The business starts on this day, and earlier days are not processed. Leave empty to start from the first record.", "dmy"],
   ]],
   ["Money & tax", [
     ["currency", "Currency code (e.g. QAR, SAR, USD, AED, BDT)", "text"],
@@ -514,6 +525,11 @@ async function viewSettings(body) {
             : type === "country"
               ? `<label class="span-2">${esc(label)}
                 <select name="country"><option value="">Choose a country</option>${COUNTRIES.map(([c, n]) => `<option value="${c}" ${settings.country === c ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`
+            : type === "dmy"
+              ? `<label class="span-2">${esc(label)}
+                <span class="dmy-field"><input name="${k}" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" value="${esc(isoToDmySlash(settings[k]))}" />
+                  <button type="button" class="btn ghost sm" data-cal="${k}">${icon("calendar")}<span>Calendar</span></button>
+                  <input type="date" class="dmy-hidden" data-cal-input="${k}" value="${esc(settings[k] || "")}" tabindex="-1" aria-hidden="true" /></span></label>`
             : type === "paper"
               ? `<label class="span-2">${esc(label)}
                 <select name="${k}">${PAPER_OPTIONS.map(([key, l]) => `<option value="${key}" ${(settings[k] || "ask") === key ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`
@@ -523,6 +539,13 @@ async function viewSettings(body) {
         <div class="form-actions"><button class="btn primary" type="submit">${icon("check")}<span>Save ${esc(title)}</span></button></div>
       </form>`, (host, close) => {
         const gf = host.querySelector("#gf");
+        gf.querySelectorAll("[data-cal]").forEach((b) => b.addEventListener("click", () => {
+          const inp = gf.querySelector(`[data-cal-input="${b.dataset.cal}"]`);
+          if (inp?.showPicker) inp.showPicker(); else inp?.click();
+        }));
+        gf.querySelectorAll("[data-cal-input]").forEach((inp) => inp.addEventListener("change", () => {
+          gf.querySelector(`[name="${inp.dataset.calInput}"]`).value = isoToDmySlash(inp.value);
+        }));
         gf.querySelector('[name="country"]')?.addEventListener("change", (e) => {
           const z = zoneOfCountry(e.target.value);
           if (z) gf.querySelector('[name="timezone"]').value = z;
@@ -533,6 +556,7 @@ async function viewSettings(body) {
           const patch = {};
           for (const [k, , type] of fields) {
             if (type === "bool") patch[k] = f.get(k) === "on";
+            else if (type === "dmy") patch[k] = dmySlashToIso(f.get(k));
             else if (type === "number") patch[k] = Number(f.get(k)) || 0;
             else patch[k] = String(f.get(k) || "").trim();
           }
