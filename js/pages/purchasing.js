@@ -1,5 +1,5 @@
 import { reserveJv, writeVoucher, postWithVoucher } from "../journal.js";
-import { billInputHtml, readBillFrom, billRecord, viewBills } from "../bills.js";
+import { billInputHtml, readBillsFrom, uploadBills, viewBills } from "../bills.js";
 import { addDays, billDue, billRemaining, billStatus, dayDiff, allOpenBills, openPaySupplier } from "../payables.js";
 import { onSubmit, onAction, canWrite } from "../core.js";
 import { unitsOf, unitByKey, toPieces, unitOptions } from "../packs.js";
@@ -193,10 +193,16 @@ export async function render(el) {
     btn.disabled = true;
     btn.classList.add("loading");
     try {
+      const bills = await readBillsFrom(el.querySelector("#pur-form"));
       const res = await postWithVoucher(() => postPurchase({
-        supplier, invoiceNo: String(form.get("invoiceNo") || ""), date, payment, dueDate: String(form.get("dueDate") || ""), lines: valid, billFile: form.get("bill"),
+        supplier, invoiceNo: String(form.get("invoiceNo") || ""), date, payment, dueDate: String(form.get("dueDate") || ""), lines: valid,
       }), (r) => r.jvNo);
       await audit("purchase", { purNo: res.purNo, total: res.total });
+      // The bill files go to Drive and are linked to the purchase. If the upload fails, the purchase stays posted.
+      if (bills.length) {
+        try { await uploadBills("purchase", res.purId, bills); }
+        catch (err) { toast(`Purchase ${res.purNo} is posted, but the bill was not saved: ${err.message}. Attach it under Accounting → Attachments with JV ${res.jvNo}.`, "error"); }
+      }
       toast(`Purchase ${res.purNo} posted · ${res.jvNo}`, "success");
       render(el);
     } catch (err) {
@@ -235,8 +241,7 @@ async function loadHistory(el) {
 }
 
 // One transaction: batches created, weighted-average cost updated, journal posted, supplier balance updated.
-async function postPurchase({ supplier, invoiceNo, date, payment, dueDate, lines, billFile }) {
-  const bill = await readBillFrom(billFile);
+async function postPurchase({ supplier, invoiceNo, date, payment, dueDate, lines }) {
   const counterRef = doc(db, "counters", "main");
   const purRef = doc(collection(db, "purchases"));
   const supplierRef = doc(db, "suppliers", supplier.id);
@@ -313,14 +318,13 @@ async function postPurchase({ supplier, invoiceNo, date, payment, dueDate, lines
     }), jvNo, "purchase");
     if (payment === "credit") tx.update(supplierRef, { balance: increment(total) });
     tx.set(purRef, {
-      purNo, supplierId: supplier.id, supplierName: supplier.name, supplierInvoice: invoiceNo,
+      purNo, jvNo, supplierId: supplier.id, supplierName: supplier.name, supplierInvoice: invoiceNo,
       date, payment, items, net, vat, total, by: session.name, createdAt: serverTimestamp(),
       dueDate: payment === "credit" ? (dueDate || date) : date,
       paid: payment === "credit" ? 0 : total,
       status: payment === "credit" ? "open" : "paid",
     });
-    if (bill) tx.set(doc(collection(purRef, "bills")), billRecord(bill));
-    return { purNo, total, jvNo };
+    return { purNo, total, jvNo, purId: purRef.id };
   });
 }
 

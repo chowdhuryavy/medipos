@@ -1,6 +1,6 @@
 import { isPostable, ACCOUNT_STATUSES, statusLabel } from "../core.js";
 import { reserveJv, writeVoucher, reverseVoucher, numberExistingVouchers, voucherHtml, postWithVoucher, showVoucher } from "../journal.js";
-import { billInputHtml, readBillFrom, billRecord, viewBills } from "../bills.js";
+import { billInputHtml, readBillsFrom, uploadBills, viewBills } from "../bills.js";
 import { branding, shopNameFull } from "../branding.js";
 import { manageExpenseCategories, expenseCategories } from "../expense-categories.js";
 import { periodOf, closedDateCheck, assertPeriodsOpen, setOpenRange, openRange, openRangeText, isOpenMonth } from "../periods.js";
@@ -1305,8 +1305,8 @@ function openExpenseForm(expenseAccounts, accounts, reload) {
       if (!(amount > 0)) return fieldError(e.target, "amount", "Enter an amount above 0");
       try {
         const expRef = doc(collection(db, "expenses"));
+        const bills = await readBillsFrom(e.target);
         const jvNo = await postWithVoucher(async () => {
-          const bill = await readBillFrom(f.get("bill"));
           return runTransaction(db, async (tx) => {
           const jvNo = await reserveJv(tx);
           tx.set(expRef, {
@@ -1320,11 +1320,15 @@ function openExpenseForm(expenseAccounts, accounts, reload) {
             ref: `EXP-${expRef.id.slice(0, 6)}`,
             lines: [{ account, debit: amount }, { account: method, credit: amount }],
           }), jvNo, "expense");
-          if (bill) tx.set(doc(collection(expRef, "bills")), billRecord(bill));
           return jvNo;
           });
         });
         await audit("expense.create", { amount, account });
+        // The bill files go to Drive and are linked to the expense. If the upload fails, the expense stays recorded.
+        if (bills.length) {
+          try { await uploadBills("expense", expRef.id, bills); }
+          catch (err) { toast(`Expense ${jvNo} is recorded, but the bill was not saved: ${err.message}. Attach it under Attachments with JV ${jvNo}.`, "error"); }
+        }
         toast(`Expense recorded · ${jvNo}`, "success");
         close();
         reload();

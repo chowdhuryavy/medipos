@@ -24,8 +24,8 @@ var SHEET_TITLE = "MediPOS Reports";
 var BRAND = { teal: "#0f766e", muted: "#64748b" };
 var TAB_ORDER = ["Start Here", "Dashboard", "Sales", "Products", "Stock", "Expiry"];
 var BILLS_TAB = "Bills";
-var BILL_HEADERS = ["Date", "JV number", "Kind", "Party", "Amount", "Uploaded by", "File", "Drive link"];
-var ALLOWED_BILL_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+var BILL_HEADERS = ["Date", "JV number", "Kind", "Party", "Amount", "Uploaded by", "File", "Drive link", "Document no."];
+var BILL_MAX_BYTES = 3 * 1024 * 1024; // the file limit MediPOS sends; larger files are refused
 
 // The tabs MediPOS writes to, with the headers MediPOS sends on each sync.
 var DATA_TABS = {
@@ -94,6 +94,7 @@ function doPost(e) {
     }
 
     if (body.action === "bill") return jsonOut(saveBill(body, props));
+    if (body.action === "file") return jsonOut(readBill(body, props));
 
     var ss = openSpreadsheet(props);
     var name = String(body.sheet || "Data").replace(/[\[\]\*\?:\/\\]/g, "-").slice(0, 99);
@@ -223,18 +224,23 @@ function buildDashboard(ss) {
 
 /* ───────── bills (photos and PDFs of expenses and purchases) ───────── */
 
-// Saves one bill to the Drive folder in BILLS_FOLDER_ID and adds a row to the Bills tab.
+// Saves one bill (any file format) to the Drive folder in BILLS_FOLDER_ID and adds a row to the Bills tab.
+// The file is kept as it was received. The Bills tab holds the link, so the sheet is the register of bills.
 function saveBill(body, props) {
   var folderId = props.getProperty("BILLS_FOLDER_ID");
   if (!folderId) throw new Error("Set BILLS_FOLDER_ID in Script properties (the Drive folder for bills) first.");
   var bill = body.bill || {};
   var meta = body.meta || {};
-  var m = String(bill.data || "").match(/^data:([^;,]+);base64,(.*)$/);
-  if (!m || ALLOWED_BILL_TYPES.indexOf(m[1]) < 0) throw new Error("Only photos (JPG, PNG, WebP) and PDFs can be saved.");
+  var m = String(bill.data || "").match(/^data:([^;,]*)(?:;[^,]*)?;base64,(.*)$/);
+  if (!m) throw new Error("The file could not be read. Attach it again.");
+  var bytes = Utilities.base64Decode(m[2]);
+  if (!bytes.length) throw new Error("The file is empty.");
+  if (bytes.length > BILL_MAX_BYTES) throw new Error("The file is too large. Save a smaller copy.");
 
   var base = String(bill.name || "bill").replace(/[\/\\:*?"<>|]/g, "-").slice(0, 120);
+  var mime = m[1] || "application/octet-stream";
   var prefix = [meta.date, meta.jv, meta.kind].filter(Boolean).join("_");
-  var blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], (prefix ? prefix + "_" : "") + base);
+  var blob = Utilities.newBlob(bytes, mime, (prefix ? prefix + "_" : "") + base);
   var file = DriveApp.getFolderById(folderId).createFile(blob);
   file.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE);
 
@@ -243,13 +249,28 @@ function saveBill(body, props) {
   if (sh.getLastRow() === 0) {
     sh.getRange(1, 1, 1, BILL_HEADERS.length).setValues([BILL_HEADERS]).setFontWeight("bold");
     sh.setFrozenRows(1);
+  } else if (sh.getLastColumn() < BILL_HEADERS.length) {
+    sh.getRange(1, 1, 1, BILL_HEADERS.length).setValues([BILL_HEADERS]).setFontWeight("bold");
   }
   var amount = Number(meta.amount);
   sh.appendRow([
     safe(meta.date || ""), safe(meta.jv || ""), safe(meta.kind || ""), safe(meta.party || ""),
-    isNaN(amount) ? "" : amount, safe(meta.uploadedBy || ""), safe(base), file.getUrl(),
+    isNaN(amount) ? "" : amount, safe(meta.uploadedBy || ""), safe(base), file.getUrl(), safe(meta.ref || ""),
   ]);
-  return { ok: true, file: base, url: file.getUrl() };
+  return { ok: true, id: file.getId(), file: base, url: file.getUrl() };
+}
+
+// Returns one stored bill to MediPOS (for staff who view it). Only files inside the bills folder are returned.
+function readBill(body, props) {
+  var folderId = props.getProperty("BILLS_FOLDER_ID");
+  if (!folderId) throw new Error("Set BILLS_FOLDER_ID in Script properties first.");
+  var file = DriveApp.getFileById(String(body.fileId || ""));
+  var inFolder = false;
+  var parents = file.getParents();
+  while (parents.hasNext()) { if (parents.next().getId() === folderId) inFolder = true; }
+  if (!inFolder) throw new Error("That file is not one of the saved bills.");
+  var blob = file.getBlob();
+  return { ok: true, name: file.getName(), type: blob.getContentType() || "application/octet-stream", data: "data:" + (blob.getContentType() || "application/octet-stream") + ";base64," + Utilities.base64Encode(blob.getBytes()) };
 }
 
 function openSpreadsheet(props) {

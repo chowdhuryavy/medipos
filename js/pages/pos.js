@@ -1,3 +1,4 @@
+import { takeResumeBill } from "../handoff.js";
 import { reserveJv, writeVoucher, postWithVoucher } from "../journal.js";
 import { autoSendReceipt } from "../whatsapp-auto.js";
 import { db, collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, query, where, orderBy, limit, runTransaction, serverTimestamp, increment, quietWrites } from "../firebase.js";
@@ -1276,8 +1277,8 @@ export async function render(el) {
   paintCats();
   paintGrid();
   paintBill();
-  const resumeId = sessionStorage.getItem("medipos.resumeBill");
-  if (resumeId) { sessionStorage.removeItem("medipos.resumeBill"); resumeBill(resumeId); }
+  const resumeId = takeResumeBill();
+  if (resumeId) resumeBill(resumeId);
 }
 
 // Asks an administrator to approve a discount. The server checks their password and returns a short-lived approval.

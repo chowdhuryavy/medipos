@@ -34,10 +34,10 @@ export const db = (() => {
 export async function signOut(instance = auth, reason = "manual") {
   if (instance !== auth) return signOutAuth(instance);
   // Logged first; the pending-writes wait below lets this entry reach the server before local data is removed.
-  if (sessionId()) {
-    const started = Number(sessionStorage.getItem(SESSION_START_KEY)) || Date.now();
-    logActivity("session.logout", { reason, minutes: Math.round((Date.now() - started) / 60000) });
-    try { sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(SESSION_START_KEY); } catch { /* storage unavailable */ }
+  if (sid) {
+    logActivity("session.logout", { reason, minutes: Math.round((Date.now() - (sidStart || Date.now())) / 60000) });
+    sid = "";
+    sidStart = 0;
   }
   // The sign-out log entry above is itself a pending write, so give a slow connection time to confirm it.
   let synced = false;
@@ -74,8 +74,8 @@ export async function signOut(instance = auth, reason = "manual") {
   location.reload();
 }
 
-// Sign-in is kept by the browser, so a new tab opens signed in. session-tabs.js signs out when the browser is closed.
-setPersistence(auth, browserLocalPersistence).catch((err) => console.warn("Session persistence unavailable:", err.message));
+// Firebase keeps its sign-in token for the browser session only, so closing the browser signs the person out.
+setPersistence(auth, browserSessionPersistence).catch((err) => console.warn("Session persistence unavailable:", err.message));
 
 // Re-export the SDK helpers so feature modules import from one place.
 export {
@@ -123,12 +123,13 @@ export const quietWrites = { setDoc: fsSetDoc, addDoc: fsAddDoc, updateDoc: fsUp
 
 /* ───────── Activity: every session from sign-in to sign-out ───────── */
 
-const SESSION_KEY = "mediposSession";
-const SESSION_START_KEY = "mediposSessionStart";
+// The activity-log session lives in memory only. A reload starts a new "resume" entry.
+let sid = "";
+let sidStart = 0;
 
-/** The id of this tab's session. A new tab starts a new session; a reload keeps it. */
+/** The id of this page's session. */
 export function sessionId() {
-  try { return sessionStorage.getItem(SESSION_KEY) || ""; } catch { return ""; }
+  return sid;
 }
 
 /** Device details written at sign-in, so the activity log shows where a session was used. */
@@ -159,11 +160,7 @@ export async function logActivity(action, details = {}) {
 /** Starts this tab's session: "login" after a sign-in, "resume" when the tab opens while still signed in. */
 export function startSessionLog(how = "login") {
   if (sessionId() || !auth.currentUser) return;
-  try {
-    sessionStorage.setItem(SESSION_KEY, crypto.randomUUID());
-    sessionStorage.setItem(SESSION_START_KEY, String(Date.now()));
-  } catch {
-    return;
-  }
+  sid = crypto.randomUUID();
+  sidStart = Date.now();
   logActivity(how === "login" ? "session.login" : "session.resume", deviceInfo());
 }

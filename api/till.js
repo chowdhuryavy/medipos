@@ -2,6 +2,7 @@ import { handle, httpError, requireAdmin } from "../server/http.js";
 import { tillStaff, processReturn, approveDiscount, staffActs } from "../server/till.js";
 import { loadWaConfig, handshake, sendMessage, broadcast, markRead, signatureOk, handleWebhook, sendImage } from "../server/whatsapp.js";
 import { adminDb } from "../server/firebase-admin.js";
+import { storeBills, openBill } from "../server/bills.js";
 import { normalizePhone } from "../js/whatsapp-docs.js";
 
 // One endpoint for till actions and WhatsApp. It stays a single function because the Hobby plan allows 12 per deployment.
@@ -74,6 +75,8 @@ const dispatch = handle(async (req) => {
   const staff = await tillStaff(req);
   if (action === "return") return processReturn(staff, req.body);
   if (action === "discount-approval") return approveDiscount(staff, req.body);
+  if (action === "bill") return storeBills(staff, req.body);
+  if (action === "bill-open") return openBill(staff, req.body);
   if (action === "image") {
     // A picture is sent automatically only as a receipt to the customer of its invoice; any other picture needs the WhatsApp page.
     if (req.body.kind === "auto") {

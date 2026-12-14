@@ -7,6 +7,7 @@ import { esc, icon, toast, openModal, money, fmtDateTime, calcTotals, round2, au
 import { reserveJv, writeVoucher } from "../journal.js";
 import { unitsOf } from "../packs.js";
 import { choosePrint, saleForPrint } from "../print.js";
+import { setResumeBill } from "../handoff.js";
 
 const TABS = [["open", "Open bills", "pause"], ["closed", "Closed bills", "receipt"], ["void", "Void", "x"]];
 // Last loaded lists, per tab. Opening a tab draws these immediately; the fresh data replaces them when it arrives.
@@ -191,7 +192,7 @@ async function openTab(body, ctx = {}) {
       c.querySelectorAll("[data-open-bill]").forEach((b) => b.addEventListener("click", () => {
         // On the Sell screen the bill is loaded straight onto the check; on the Bills page it opens the Sell screen.
         if (ctx.resume) return ctx.resume(b.dataset.openBill);
-        sessionStorage.setItem("medipos.resumeBill", b.dataset.openBill);
+        setResumeBill(b.dataset.openBill);
         location.hash = "#/pos";
       }));
       c.querySelectorAll("[data-void-open]").forEach((b) => b.addEventListener("click", () => {

@@ -1,6 +1,6 @@
 // Notifications: a bell in the header with live updates (Firestore listener), read per person, and "Mark all read".
 // A notification is shown to every role listed in its roles field. Admins always receive them.
-import { db, collection, doc, getDocs, setDoc, query, where, limit, onSnapshot, writeBatch, arrayUnion, updateDoc, serverTimestamp } from "./firebase.js";
+import { db, collection, doc, getDoc, getDocs, setDoc, query, where, limit, onSnapshot, writeBatch, arrayUnion, updateDoc, serverTimestamp } from "./firebase.js";
 import { session, roles, icon, esc, toast } from "./core.js";
 
 const KIND_ICON = { stock: "inventory", sale: "cart", float: "currency", report: "reports", expiry: "alert", system: "admin" };
@@ -11,9 +11,22 @@ let open = false;
 
 const ms = (t) => (t && t.toMillis ? t.toMillis() : t ? new Date(t).getTime() : Date.now());
 const isUnread = (n) => !(n.readBy || []).includes(session.uid);
-// "Clear" hides everything created before this moment, for this person on this device.
-const clearedKey = () => `notif-cleared-${session.uid}`;
-const clearedAt = () => Number(localStorage.getItem(clearedKey()) || 0);
+// Per-person state kept in Firebase (notificationState/{uid}): when the list was cleared, and the day of the stock check.
+// Nothing is kept in the browser.
+let clearedTs = 0;
+let stockCheckedDay = "";
+let stateLoaded = null;
+const stateRef = () => doc(db, "notificationState", session.uid);
+async function loadState() {
+  try {
+    const d = (await getDoc(stateRef())).data() || {};
+    clearedTs = ms(d.clearedAt) || 0;
+    stockCheckedDay = String(d.stockCheckedDay || "");
+  } catch (err) {
+    console.warn("Notification state not loaded:", err.message);
+  }
+}
+const clearedAt = () => clearedTs;
 const visible = () => items.filter((x) => ms(x.createdAt) > clearedAt());
 const unreadCount = () => visible().filter(isUnread).length;
 
@@ -44,6 +57,7 @@ export async function notifyOnce(id, payload) {
 /** Starts the live listener for this person's notifications. Stops itself when the screen is gone. */
 export function startNotifications() {
   if (unsub) unsub();
+  stateLoaded = loadState().then(() => { if (document.getElementById("bell-btn")) { paintBadge(); if (open) paintPanel(); } });
   const q = query(collection(db, "notifications"), where("roles", "array-contains", session.role), limit(200));
   unsub = onSnapshot(q, (snap) => {
     if (!document.getElementById("bell-btn")) { unsub(); unsub = null; return; }
@@ -157,7 +171,10 @@ export function toggleNotifications() {
       // Hide up to the newest notification shown, not the phone's clock: the times come from the server, so a phone clock
       // that is slightly behind would leave the latest ones visible after Clear.
       const newest = Math.max(0, ...shown.map((x) => ms(x.createdAt)));
-      if (newest) localStorage.setItem(clearedKey(), String(newest));
+      if (newest) {
+        await setDoc(stateRef(), { clearedAt: newest, updatedAt: serverTimestamp() }, { merge: true });
+        clearedTs = newest;
+      }
       items = items.filter((x) => ms(x.createdAt) > clearedAt());
       paintBadge();
       paintPanel();
@@ -195,8 +212,8 @@ export async function runStockChecks() {
   if (!rolesWith("inventory").includes(session.role) && session.role !== "admin") return;
   const today = new Date().toLocaleDateString("en-CA");
   // Once a day per person and browser is enough: the checks read every product and batch, so do not repeat them on each sign-in.
-  const doneKey = `stock-checked-${session.uid}-${today}`;
-  if (localStorage.getItem(doneKey)) return;
+  if (stateLoaded) await stateLoaded;
+  if (stockCheckedDay === today) return;
   const soon = new Date(Date.now() + 30 * 86400000).toLocaleDateString("en-CA");
   try {
     const [prodSnap, batchSnap] = await Promise.all([
@@ -225,7 +242,8 @@ export async function runStockChecks() {
         body: expired ? `${expired} already expired. Check Reports → Expiry.` : "Check Reports → Expiry.", link: "reports",
       });
     }
-    localStorage.setItem(doneKey, "1");
+    await setDoc(stateRef(), { stockCheckedDay: today, updatedAt: serverTimestamp() }, { merge: true });
+    stockCheckedDay = today;
   } catch (err) {
     console.warn("Stock checks skipped:", err.message);
   }

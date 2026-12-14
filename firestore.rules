@@ -102,6 +102,13 @@ service cloud.firestore {
             && request.resource.data.mustChangePassword == false);
     }
 
+    // Per-person notification state: when the list was cleared, and the day of the daily stock check. Only that person.
+    match /notificationState/{uid} {
+      allow read: if isActive() && request.auth.uid == uid;
+      allow create, update: if isActive() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['clearedAt', 'stockCheckedDay', 'updatedAt']);
+    }
+
     // ───── public branding (app name, shop name, logo). Contains nothing secret. ─────
     match /branding/public {
       allow read: if true;
