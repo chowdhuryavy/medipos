@@ -132,7 +132,7 @@ export async function render(el) {
       </section>
 
       <aside class="card pos-bill" id="p-bill">
-        <header class="card-head"><h3>${icon("cart")} Current bill</h3><span class="check-chip" id="p-checkno" hidden></span><span class="badge" id="p-count">0 items</span></header>
+        <header class="card-head"><h3>${icon("cart")} Current bill</h3><span class="check-chip" id="p-checkno" hidden></span><span class="badge" id="p-count">0 items</span><a class="btn ghost sm" href="#/nightclose" id="p-dayreports" title="Open the day's reports">${icon("reports")}<span>Day reports</span></a></header>
         <p class="bill-meta muted small" id="p-meta"></p>
         <span hidden><button type="button" id="p-hold"></button><button type="button" id="p-held"></button></span>
         <div class="bill-controls"><button type="button" class="btn ghost sm" id="p-clear">Void check</button></div>

@@ -1,11 +1,15 @@
 // Night close, in three tabs: End of day report (view, preview, print), End of day process (close and reopen days,
 // with a review first), and Reopen log (every reopening, with its reason).
 import { db, collection, doc, getDoc, getDocs, query, where, orderBy, limit } from "../firebase.js";
-import { onAction, esc, money, icon, toast, confirmBox, openModal, todayISO, settings, dmy } from "../core.js";
+import { onAction, esc, money, icon, toast, confirmBox, openModal, todayISO, settings, session, dmy, shopZoneNow } from "../core.js";
 import { post } from "../api.js";
 
 const TABS = [["report", "End of day report", "reports"], ["process", "End of day process", "check"], ["log", "Reopen log", "history"]];
-const KINDS = [["full", "Full end of day report"], ["sales", "Sales"], ["returns", "Returns and voids"], ["shifts", "Cash shifts"], ["methods", "Payment methods"]];
+const KINDS = [
+  ["full", "Full end of day report"], ["sales", "Sales summary"], ["items", "Item sales and profit"], ["payments", "Payments"],
+  ["discounts", "Discounts"], ["customers", "Customers"], ["returns", "Returns and voids"], ["shifts", "Cash shifts"],
+  ["tax", "Tax (VAT)"], ["services", "Services and transfers"],
+];
 const kindLabel = (k) => KINDS.find((x) => x[0] === k)?.[1] || "Report";
 
 const shiftDay = (iso, n) => {
@@ -107,7 +111,7 @@ function reportView(el, view) {
     view.querySelectorAll("[data-kind]").forEach((x) => x.classList.toggle("active", x === b));
     drawReport(el);
   }));
-  view.querySelector("#nc-preview").addEventListener("click", () => openPreview(el));
+  view.querySelector("#nc-preview").addEventListener("click", () => openPreview());
   view.querySelector("#nc-print").addEventListener("click", () => window.print());
   view.querySelector("#nc-refresh").addEventListener("click", () => loadReport(el, reportDate));
   loadReport(el, reportDate);
@@ -138,47 +142,208 @@ function drawReport(el) {
   if (box && current) box.innerHTML = reportHtml(reportKind, current);
 }
 
-function openPreview(el) {
+/** Opens the chosen report as its own page in a new tab, ready to print. */
+function openPreview() {
   if (!current) return;
-  openModal(`${kindLabel(reportKind)} · ${current.date}`, `<div class="nc-report-preview">${reportHtml(reportKind, current)}</div>
-    <div class="form-actions"><button type="button" class="btn ghost" data-cancel>Close</button></div>`, (body, close) => {
-    body.querySelector("[data-cancel]").addEventListener("click", close);
-  });
+  // Opened straight from the click, so the browser does not block it as a pop-up.
+  const w = window.open("", "_blank");
+  if (!w) { toast("Allow pop-ups for this site to open the report in a new tab.", "error"); return; }
+  const title = `${kindLabel(reportKind)} · ${current.date}`;
+  w.document.open();
+  w.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>${esc(title)}</title>
+    <style>
+      body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #0f172a; margin: 0; background: #f1f5f9; }
+      .page { max-width: 880px; margin: 24px auto; background: #fff; padding: 28px 32px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+      .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
+      .bar button { padding: 9px 16px; border: 0; border-radius: 9px; background: #0f766e; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+      h4 { font-size: 20px; margin: 0 0 8px; }
+      h5 { font-size: 14px; margin: 18px 0 6px; text-transform: uppercase; letter-spacing: .04em; color: #475569; }
+      .muted, .small { color: #64748b; font-size: 13px; }
+      table { width: 100%; border-collapse: collapse; font-size: 14px; }
+      th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #e2e8f0; }
+      th { color: #475569; font-weight: 600; }
+      td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
+      .nc-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 10px 0; }
+      .nc-cards > div { display: flex; flex-direction: column; padding: 9px 11px; border: 1px solid #e2e8f0; border-radius: 10px; }
+      .nc-cards strong { font-size: 16px; font-variant-numeric: tabular-nums; }
+      .rp-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; border-bottom: 2px solid #0f766e; padding-bottom: 10px; margin-bottom: 10px; }
+      .rp-shop { font-size: 20px; font-weight: 700; }
+      .rp-title { text-align: right; }
+      .rp-title h4 { margin: 0; font-size: 18px; color: #0f766e; }
+      .rp-meta { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 6px; color: #475569; }
+      .rp-sec { margin-top: 16px; page-break-inside: avoid; }
+      .rp-sec h5 { border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+      tfoot th { font-weight: 700; border-top: 2px solid #e2e8f0; }
+      .rp-foot { margin-top: 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 32px; page-break-inside: avoid; }
+      .rp-foot div { border-top: 1px solid #94a3b8; padding-top: 6px; font-size: 12px; color: #475569; }
+      .rp-note { margin-top: 14px; font-size: 11px; color: #94a3b8; text-align: center; }
+      tbody tr:nth-child(even) td { background: #f8fafc; }
+      thead { display: table-header-group; }
+      tr { page-break-inside: avoid; }
+      @page { size: A4; margin: 14mm; }
+      @media print { body { background: #fff; } .page { box-shadow: none; margin: 0; padding: 0; max-width: none; } .bar { display: none; } .rp-head { border-bottom-width: 2px; } }
+    </style></head><body><div class="page">
+      <div class="bar"><span class="small">${esc(title)}</span><button type="button" id="np-print">Print</button></div>
+      <div class="nc-report">${reportHtml(reportKind, current)}</div>
+    </div></body></html>`);
+  w.document.close();
+  w.document.getElementById("np-print")?.addEventListener("click", () => w.print());
 }
 
 function reportHtml(kind, d) {
   const { date, rec, sales, returns, shifts } = d;
-  const gross = sales.reduce((s, x) => s + num(x.total), 0);
-  const refunds = returns.filter((r) => r.type !== "void").reduce((s, r) => s + num(r.total), 0);
-  const voids = returns.filter((r) => r.type === "void").reduce((s, r) => s + num(r.total), 0);
-  const net = gross - refunds - voids;
-  const byMethod = {};
-  for (const x of sales) byMethod[x.payment || "other"] = (byMethod[x.payment || "other"] || 0) + num(x.total);
-  const expected = shifts.reduce((s, x) => s + num(x.expectedCash), 0);
-  const counted = shifts.reduce((s, x) => s + num(x.countedCash), 0);
-  const diff = shifts.reduce((s, x) => s + num(x.difference), 0);
-  const cards = (pairs) => `<div class="nc-cards">${pairs.map(([l, v]) => `<div><span class="muted small">${l}</span><strong>${v}</strong></div>`).join("")}</div>`;
-  const table = (head, rows) => rows.length
-    ? `<div class="table-wrap"><table class="table"><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`
-    : `<p class="muted small">None.</p>`;
-  const status = rec?.status === "closed" ? " · Closed" : rec?.status === "reopened" ? " · Reopened" : " · Open";
-  const saved = rec?.status === "closed" ? `<p class="small">Closed by ${esc(rec.by || "")}. Figures are from the records.</p>` : "";
-  const methodsT = `<h5>By payment method</h5>${table(["Method", "Amount"], Object.entries(byMethod).map(([k, v]) => `<tr><td>${esc(methodLabel(k))}</td><td class="r">${money(v)}</td></tr>`))}`;
-  const shiftsT = `<h5>Cash shifts</h5>${table(["Opened by", "Opening", "Cash in", "Cash out", "Expected", "Counted", "Difference", "Status"], shifts.map((x) => `<tr>
-      <td>${esc(x.openedBy || "")}</td><td class="r">${money(x.openingCash)}</td><td class="r">${money(x.cashIn)}</td><td class="r">${money(x.cashRefunds)}</td>
-      <td class="r">${money(x.expectedCash)}</td><td class="r">${money(x.countedCash)}</td><td class="r">${money(x.difference)}</td><td>${x.status === "closed" ? "Closed" : "Open"}</td></tr>`))}`;
-  const salesT = `<h5>Sales</h5>${table(["Invoice", "Customer", "Payment", "Total", "Status"], sales.map((x) => `<tr>
-      <td>${esc(x.invoiceNo || "")}</td><td>${esc(x.customerName || "Walk-in")}</td><td>${esc(methodLabel(x.payment))}</td><td class="r">${money(x.total)}</td><td>${esc(x.status || "sold")}</td></tr>`))}`;
-  const returnsT = `<h5>Returns and voids</h5>${table(["Type", "Invoice", "Reason", "Total", "By"], returns.map((r) => `<tr>
-      <td>${r.type === "void" ? "Void" : "Return"}</td><td>${esc(r.invoiceNo || "")}</td><td>${esc(r.reason || "")}</td><td class="r">${money(r.total)}</td><td>${esc(r.staffName || "")}</td></tr>`))}`;
-  const parts = {
-    full: [saved, cards([["Sales", sales.length], ["Gross", money(gross)], ["Returns", money(refunds)], ["Voids", money(voids)], ["Net", money(net)], ["Cash expected", money(expected)], ["Cash counted", money(counted)], ["Difference", money(diff)]]), methodsT, shiftsT, salesT, returnsT],
-    sales: [cards([["Sales", sales.length], ["Gross", money(gross)], ["Net", money(net)]]), salesT, methodsT],
-    returns: [cards([["Returns", money(refunds)], ["Voids", money(voids)]]), returnsT],
-    shifts: [cards([["Cash expected", money(expected)], ["Cash counted", money(counted)], ["Difference", money(diff)]]), shiftsT],
-    methods: [methodsT],
+  const S = (arr, f) => arr.reduce((t, x) => t + num(f(x)), 0);
+  const m0 = (v) => money(v || 0);
+  const voidsList = returns.filter((r) => r.type === "void");
+  const refundsList = returns.filter((r) => r.type !== "void");
+  const gross = S(sales, (x) => x.subtotal);
+  const discount = S(sales, (x) => x.discount);
+  const net = S(sales, (x) => x.net);
+  const vat = S(sales, (x) => x.vat);
+  const total = S(sales, (x) => x.total);
+  const cogs = S(sales, (x) => x.cogs);
+  const refunds = S(refundsList, (r) => r.total);
+  const voids = S(voidsList, (r) => r.total);
+  const profit = net - cogs;
+  const margin = net ? Math.round((profit / net) * 1000) / 10 : 0;
+  const expected = S(shifts, (x) => x.expectedCash);
+  const counted = S(shifts, (x) => x.countedCash);
+  const diff = S(shifts, (x) => x.difference);
+  const status = rec?.status === "closed" ? "Closed" : rec?.status === "reopened" ? "Reopened" : "Open";
+  const pct = (part, whole) => (whole ? `${Math.round((part / whole) * 1000) / 10}%` : "—");
+  const NUMERIC = /^(Count|Qty|Total|Amount|Net|Gross|VAT|Cost|Profit|Margin|Expected|Counted|Difference|Discount|Change|Fees|Given|Share|Opening|Cash in|Cash out|Taxable|Revenue|On credit)/;
+  const table = (head, rows, foot = "") => rows.length
+    ? `<div class="table-wrap"><table class="table"><thead><tr>${head.map((h) => `<th${NUMERIC.test(h) ? ' class="r"' : ""}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody>${foot}</table></div>`
+    : `<p class="muted small">Nothing recorded for this day.</p>`;
+  const td = (v, right = false) => `<td${right ? ' class="r"' : ""}>${v}</td>`;
+  const cards = (pairs) => `<div class="nc-cards">${pairs.map(([l, v]) => `<div><span class="muted small">${esc(l)}</span><strong>${v}</strong></div>`).join("")}</div>`;
+  const section = (title, body) => `<section class="rp-sec"><h5>${esc(title)}</h5>${body}</section>`;
+  const hourOf = (x) => {
+    const t = x.createdAt?.toDate ? x.createdAt.toDate() : null;
+    if (!t) return null;
+    return Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: shopZoneNow() }).format(t));
+  };
+  const groupBy = (arr, keyOf) => {
+    const map = new Map();
+    for (const x of arr) {
+      const k = keyOf(x);
+      if (!map.has(k)) map.set(k, []);
+      map.get(k).push(x);
+    }
+    return map;
+  };
+  const goodsLines = sales.flatMap((x) => (x.items || []).filter((i) => i.kind !== "service"));
+  const serviceLines = sales.flatMap((x) => (x.items || []).filter((i) => i.kind === "service"));
+
+  const salesT = () => table(["Invoice", "Customer", "Payment", "Total", "Cashier"], sales.map((x) =>
+    `<tr>${td(esc(x.invoiceNo || ""))}${td(esc(x.customerName || "Walk-in"))}${td(esc(methodLabel(x.payment)))}${td(m0(x.total), true)}${td(esc(x.cashier || ""))}</tr>`));
+  const cashierT = () => table(["Cashier", "Count", "Total"], [...groupBy(sales, (x) => x.cashier || "—").entries()].map(([k, list]) =>
+    `<tr>${td(esc(k))}${td(list.length, true)}${td(m0(S(list, (x) => x.total)), true)}</tr>`));
+  const hourlyT = () => {
+    const byHour = groupBy(sales.filter((x) => hourOf(x) !== null), (x) => hourOf(x));
+    const rows = [...byHour.entries()].sort((a, b) => a[0] - b[0]).map(([h, list]) =>
+      `<tr>${td(`${String(h).padStart(2, "0")}:00 – ${String(h).padStart(2, "0")}:59`)}${td(list.length, true)}${td(m0(S(list, (x) => x.total)), true)}</tr>`);
+    return table(["Hour", "Count", "Total"], rows);
+  };
+  const itemRows = () => [...groupBy(goodsLines, (i) => i.name || "—").entries()].map(([name, list]) => {
+    const qty = S(list, (i) => i.qty);
+    const revenue = S(list, (i) => i.lineTotal);
+    const cost = S(list, (i) => i.cogs);
+    return { name, qty, revenue, cost, profit: revenue - cost };
+  });
+  const itemsT = () => table(["Item", "Qty", "Revenue", "Cost", "Profit", "Margin"],
+    itemRows().sort((a, b) => b.revenue - a.revenue).map((r) =>
+      `<tr>${td(esc(r.name))}${td(r.qty, true)}${td(m0(r.revenue), true)}${td(m0(r.cost), true)}${td(m0(r.profit), true)}${td(pct(r.profit, r.revenue), true)}</tr>`));
+  const topItemsT = () => table(["Item", "Qty", "Revenue"],
+    itemRows().sort((a, b) => b.qty - a.qty).slice(0, 10).map((r) => `<tr>${td(esc(r.name))}${td(r.qty, true)}${td(m0(r.revenue), true)}</tr>`));
+
+  const paymentMap = () => {
+    const map = new Map();
+    for (const x of sales) for (const pay of x.payments || []) {
+      const k = pay.label || methodLabel(pay.key);
+      const cur = map.get(k) || { amount: 0, count: 0 };
+      cur.amount += num(pay.amount);
+      cur.count += 1;
+      map.set(k, cur);
+    }
+    return map;
+  };
+  const paymentsT = () => {
+    const map = paymentMap();
+    const all = [...map.values()].reduce((t, v) => t + v.amount, 0);
+    const change = S(sales, (x) => (num(x.change) > 0 ? x.change : 0));
+    const foot = change ? `<tfoot><tr><th>Change given</th><th></th><th class="r">${m0(change)}</th><th></th></tr></tfoot>` : "";
+    return table(["Method", "Count", "Amount", "Share"],
+      [...map.entries()].map(([k, v]) => `<tr>${td(esc(k))}${td(v.count, true)}${td(m0(v.amount), true)}${td(pct(v.amount, all), true)}</tr>`), foot);
+  };
+
+  const discountsT = () => table(["Invoice", "Customer", "Reason", "Discount", "Cashier"],
+    sales.filter((x) => num(x.discount) > 0).map((x) => {
+      const reason = x.billDiscount?.name || (x.discountPct ? `${x.discountPct}%` : "Item discount");
+      return `<tr>${td(esc(x.invoiceNo || ""))}${td(esc(x.customerName || "Walk-in"))}${td(esc(reason))}${td(m0(x.discount), true)}${td(esc(x.cashier || ""))}</tr>`;
+    }));
+
+  const customersT = () => table(["Customer", "Count", "Total", "On credit"],
+    [...groupBy(sales, (x) => x.customerName || "Walk-in").entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, list]) =>
+      `<tr>${td(esc(k))}${td(list.length, true)}${td(m0(S(list, (x) => x.total)), true)}${td(m0(S(list.filter((x) => x.payment === "credit"), (x) => x.total)), true)}</tr>`));
+
+  const returnsT = () => {
+    const byReason = [...groupBy(returns, (r) => r.reason || "No reason").entries()].map(([k, list]) =>
+      `<tr>${td(esc(k))}${td(list.length, true)}${td(m0(S(list, (r) => r.total)), true)}</tr>`);
+    const all = returns.map((r) => `<tr>${td(r.type === "void" ? "Void" : "Return")}${td(esc(r.invoiceNo || ""))}${td(esc(r.reason || ""))}${td(m0(r.total), true)}${td(esc(r.staffName || ""))}</tr>`);
+    return section("By reason", table(["Reason", "Count", "Total"], byReason)) + section("All entries", table(["Type", "Invoice", "Reason", "Total", "By"], all));
+  };
+
+  const shiftsT = () => table(["Opened by", "Opening", "Cash in", "Cash out", "Expected", "Counted", "Difference", "Status"], shifts.map((x) =>
+    `<tr>${td(esc(x.openedBy || ""))}${td(m0(x.openingCash), true)}${td(m0(x.cashIn), true)}${td(m0(x.cashRefunds), true)}${td(m0(x.expectedCash), true)}${td(m0(x.countedCash), true)}${td(m0(x.difference), true)}${td(x.status === "closed" ? "Closed" : "Open")}</tr>`));
+
+  const taxT = () => table(["VAT rate", "Taxable", "VAT", "Total"], [...groupBy(goodsLines, (i) => `${i.vatRate ?? 0}%`).entries()].map(([rate, list]) =>
+    `<tr>${td(rate)}${td(m0(S(list, (i) => i.lineNet)), true)}${td(m0(S(list, (i) => i.lineVat)), true)}${td(m0(S(list, (i) => i.lineTotal)), true)}</tr>`));
+
+  const servicesT = () => {
+    const rows = [...groupBy(serviceLines, (i) => i.serviceType || i.name || "Service").entries()].map(([k, list]) =>
+      `<tr>${td(esc(k))}${td(list.length, true)}${td(m0(S(list, (i) => i.lineTotal)), true)}</tr>`);
+    const transfers = table(["Direction", "Amount"], [
+      `<tr>${td("Transfers in")}${td(m0(S(sales, (x) => x.transfersIn)), true)}</tr>`,
+      `<tr>${td("Transfers out")}${td(m0(S(sales, (x) => x.transfersOut)), true)}</tr>`,
+    ]);
+    return table(["Service", "Count", "Fees"], rows) + section("Transfers", transfers);
+  };
+
+  const kpis = cards([
+    ["Sales", sales.length], ["Gross", m0(gross)], ["Discounts", m0(discount)], ["Net sales", m0(net)],
+    ["VAT", m0(vat)], ["Total collected", m0(total)], ["Returns", m0(refunds)], ["Voids", m0(voids)],
+    ["Net after returns", m0(net - refunds - voids)], ["Cost of goods", m0(cogs)], ["Gross profit", m0(profit)], ["Margin", `${margin}%`],
+  ]);
+  const cashKpis = cards([["Cash expected", m0(expected)], ["Cash counted", m0(counted)], ["Difference", m0(diff)]]);
+  const nothing = !sales.length && !returns.length && !shifts.length;
+
+  const body = {
+    full: [section("Summary", kpis), section("Payments", paymentsT()), section("Cash shifts", cashKpis + shiftsT()), section("Sales", salesT()), section("Returns and voids", returnsT())],
+    sales: [section("Summary", kpis), section("By cashier", cashierT()), section("By hour", hourlyT()), section("Sales", salesT())],
+    items: [section("Item sales and profit", itemsT()), section("Top items", topItemsT())],
+    payments: [section("By payment method", paymentsT())],
+    discounts: [section("Discounts given", discountsT())],
+    customers: [section("By customer", customersT())],
+    returns: [section("Returns and voids", returnsT())],
+    shifts: [section("Cash reconciliation", cashKpis), section("Shifts", shiftsT())],
+    tax: [section("VAT by rate", taxT()), section("Totals", cards([["Net sales", m0(net)], ["VAT", m0(vat)], ["Total", m0(total)]]))],
+    services: [section("Services", servicesT())],
   }[kind] || [];
-  return `<div class="nc-report"><h4>${kindLabel(kind)} · ${date}${status}</h4>${saved}${parts.join("")}</div>`;
+
+  const head = `<header class="rp-head">
+      <div><div class="rp-shop">${esc(settings.shopName || "")}</div>${settings.shopNameBn ? `<div class="muted small">${esc(settings.shopNameBn)}</div>` : ""}</div>
+      <div class="rp-title"><h4>${esc(kindLabel(kind))}</h4><div class="small">Business date ${esc(dmy(date))}</div></div>
+    </header>
+    <div class="rp-meta small">
+      <span><strong>Status:</strong> ${status}</span>
+      ${rec?.by ? `<span><strong>Closed by:</strong> ${esc(rec.by)}</span>` : ""}
+      ${session?.name ? `<span><strong>Printed by:</strong> ${esc(session.name)}</span>` : ""}
+      <span><strong>Printed:</strong> ${esc(new Date().toLocaleString("en-GB"))}</span>
+    </div>`;
+  const foot = `<footer class="rp-foot"><div>Prepared by${session?.name ? `: ${esc(session.name)}` : ""}</div><div>Checked and approved by</div></footer>
+    <p class="rp-note">${esc(settings.shopName || "")} · ${esc(kindLabel(kind))} · Business date ${esc(dmy(date))} · Generated by MediPOS</p>`;
+  return `<div class="nc-report rp">${head}${nothing ? `<p class="muted">No sales, returns or cash shifts were recorded for this day.</p>` : ""}${body.join("")}${foot}</div>`;
 }
 
 /* ───────── End of day process ───────── */

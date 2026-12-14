@@ -3170,3 +3170,13 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 
 .nc-step-text { display: grid; gap: 2px; }
 .nc-step-note { font-size: 12.5px; }
+
+/* Professional report layout (in the app and in the report tab). */
+.rp-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; border-bottom: 2px solid #0f766e; padding-bottom: 10px; margin-bottom: 10px; }
+.rp-shop { font-size: 20px; font-weight: 700; }
+.rp-title { text-align: right; }
+.rp-title h4 { margin: 0; font-size: 18px; color: #0f766e; }
+.rp-meta { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 6px; color: var(--muted, #64748b); }
+.rp-sec { margin-top: 16px; }
+.rp-sec h5 { border-bottom: 1px solid var(--line, #e2e8f0); padding-bottom: 4px; }
+.table tfoot th { font-weight: 700; }
