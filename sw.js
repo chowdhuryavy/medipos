@@ -1,6 +1,6 @@
 // Offline shell. Caches the app's own files so the app can open without a connection.
 // Business data is never cached here: it lives in Firestore, and API calls are never stored.
-const VERSION = "medipos-shell-v2";
+const VERSION = "medipos-shell-v3";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(["/", "/index.html"]).catch(() => {})));
