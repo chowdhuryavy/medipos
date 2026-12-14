@@ -942,7 +942,7 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--da
 .sidebar-ver { margin: 0; text-align: center; font-size: 11px; opacity: .6; flex: none; }
 @media (max-width: 900px) {
   .sidebar { height: 100vh; height: 100dvh; }
-  .sidebar-foot { flex: none; margin-top: 12px; }
+  .sidebar-foot { flex: none; margin-top: auto; }
 }
 
 /* ───────── sidebar, redesigned: layered teal night gradient, grouped sections, icon tiles, account card ───────── */
@@ -1034,7 +1034,7 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--da
     transform: translateX(-105%); transition: transform .35s var(--ease); box-shadow: 0 0 40px rgba(0, 0, 0, .3);
   }
   .sidebar.open { transform: none; }
-  .sidebar-foot { flex: none; margin-top: 12px; }
+  .sidebar-foot { flex: none; margin-top: auto; }
   .nav-link.active::before { display: none; }
 }
 
