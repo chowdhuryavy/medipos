@@ -2,7 +2,7 @@
 // voucher number that still exists. Only an administrator (Reset transactions permission) can move it back.
 // Numbers of deleted vouchers become free again, so they can be used by the next voucher.
 import { db, collection, doc, getDoc, getDocs, query, orderBy, limit, setDoc, serverTimestamp } from "../firebase.js";
-import { esc, toast, canAct, confirmBox, audit } from "../core.js";
+import { onAction, esc, toast, canAct, confirmBox, audit } from "../core.js";
 
 const jvNumber = (n) => `JV-${String(n).padStart(6, "0")}`;
 
@@ -33,7 +33,7 @@ export async function viewVoucherCounter(body) {
         : `<p class="muted small">Only an administrator with the Reset transactions permission can move the counter back.</p>`}
     </section>`;
 
-  body.querySelector("#vc-reset")?.addEventListener("click", async () => {
+  onAction(body.querySelector("#vc-reset"), async () => {
     if (!(await confirmBox(`Move the counter from ${counter} to ${highest}? The next voucher will be ${jvNumber(highest + 1)}. Numbers above ${highest} that were used by deleted vouchers can then be used again.`, { title: "Reset voucher counter", confirmText: "Move counter", tone: "error" }))) return;
     try {
       await setDoc(doc(db, "counters", "main"), { jv: highest, jvResetAt: serverTimestamp() }, { merge: true });

@@ -1007,7 +1007,7 @@ export async function render(el) {
     if (!st.cart.size) return toast("Add a product first", "error");
     openModal("Discount", "", (body, close) => drawDiscountChooser(body, close), { dialog: true });
   }
-  $("#p-discbtn").addEventListener("click", async () => {
+  onAction($("#p-discbtn"), async () => {
     await loadPresets();
     openDiscountChooser();
   });

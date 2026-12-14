@@ -4,7 +4,7 @@
 import { db, collection, doc, getDoc, getDocs, addDoc, deleteDoc, query, orderBy, limit, serverTimestamp, runTransaction, increment } from "../firebase.js";
 import { post } from "../api.js";
 import { withApproval } from "../approval-flow.js";
-import { esc, icon, toast, openModal, money, fmtDateTime, calcTotals, round2, audit, session, confirmBox, settings, buildJournal, todayISO, onSubmit, canAct, fieldError } from "../core.js";
+import { onAction, esc, icon, toast, openModal, money, fmtDateTime, calcTotals, round2, audit, session, confirmBox, settings, buildJournal, todayISO, onSubmit, canAct, fieldError } from "../core.js";
 import { reserveJv, writeVoucher } from "../journal.js";
 import { unitsOf } from "../packs.js";
 import { choosePrint, saleForPrint } from "../print.js";
@@ -204,7 +204,7 @@ async function openTab(body, ctx = {}) {
           await reload();
         });
       }));
-      c.querySelectorAll("[data-delete-open]").forEach((b) => b.addEventListener("click", async () => {
+      c.querySelectorAll("[data-delete-open]").forEach((b) => onAction(b, async () => {
         const bill = list.find((x) => x.id === b.dataset.deleteOpen);
         const ok = await confirmBox(`Delete the open bill for ${bill.customerName || "Walk-in"}? It is removed without a void record.`, { title: "Delete open bill", confirmText: "Delete", tone: "error" });
         if (!ok) return;
@@ -388,7 +388,7 @@ async function closedTab(body, ctx = {}) {
           await reload();
         }, { confirmText: "Reopen" });
       }));
-      c.querySelectorAll("[data-delete-sale]").forEach((b) => b.addEventListener("click", async () => {
+      c.querySelectorAll("[data-delete-sale]").forEach((b) => onAction(b, async () => {
         const sale = list.find((x) => x.id === b.dataset.deleteSale);
         const ok = await confirmBox(`Delete invoice ${sale.invoiceNo || ""}? The sale record is removed from the database. Stock and journal entries made for it are not reversed.`, { title: "Delete closed bill", confirmText: "Delete", tone: "error" });
         if (!ok) return;
@@ -438,7 +438,7 @@ async function voidTab(body, ctx = {}) {
           await reload();
         } },
     ],
-    bind: (c, list) => c.querySelectorAll("[data-delete-void]").forEach((b) => b.addEventListener("click", async () => {
+    bind: (c, list) => c.querySelectorAll("[data-delete-void]").forEach((b) => onAction(b, async () => {
       const row = list.find((x) => x.id === b.dataset.deleteVoid);
       const ok = await confirmBox(`Delete this void record (${row.kind})? It is removed from the database.`, { title: "Delete void record", confirmText: "Delete", tone: "error" });
       if (!ok) return;

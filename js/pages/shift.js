@@ -1,7 +1,7 @@
 // Cash shift: the till is opened with a counted float and closed with a counted cash figure.
 // Expected cash = opening cash + cash sales − cash refunds, all since the shift opened. Sales can't be charged without an open shift.
 import { db, collection, doc, getDocs, addDoc, updateDoc, deleteDoc, query, where, orderBy, limit, serverTimestamp } from "../firebase.js";
-import { session, settings, money, esc, icon, toast, audit, onSubmit, confirmBox, canWrite, canAct, todayISO } from "../core.js";
+import { onAction, session, settings, money, esc, icon, toast, audit, onSubmit, confirmBox, canWrite, canAct, todayISO } from "../core.js";
 import { autoSendToStaff } from "../whatsapp-auto.js";
 import { printHtml } from "../print.js";
 import { openCashDrawer } from "../hardware.js";
@@ -153,7 +153,7 @@ export async function render(el) {
       </section>
     </div>`;
 
-  el.querySelectorAll("[data-report]").forEach((b) => b.addEventListener("click", async () => {
+  el.querySelectorAll("[data-report]").forEach((b) => onAction(b, async () => {
     const shift = byId[b.dataset.report];
     if (!shift) return;
     b.disabled = true;
@@ -167,7 +167,7 @@ export async function render(el) {
     }
   }));
 
-  el.querySelectorAll("[data-delete-shift]").forEach((b) => b.addEventListener("click", async () => {
+  el.querySelectorAll("[data-delete-shift]").forEach((b) => onAction(b, async () => {
     const shift = byId[b.dataset.deleteShift];
     if (!shift) return;
     const state = shift.status === "open" ? "This shift is still open." : "";

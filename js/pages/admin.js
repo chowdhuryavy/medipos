@@ -205,7 +205,7 @@ async function viewLocked(body) {
           </tr>`).join("")}</tbody>
       </table></div>` : `<p class="muted">No locked accounts.</p>`}
     </section>`;
-  body.querySelectorAll("[data-unlock]").forEach((btn) => btn.addEventListener("click", async () => {
+  body.querySelectorAll("[data-unlock]").forEach((btn) => onAction(btn, async () => {
     await withBusy(btn, async () => {
       await updateDoc(doc(db, "users", btn.dataset.unlock), {
         active: true, failedLogins: 0, lockedAt: deleteField(), lockedReason: deleteField(),
@@ -1956,7 +1956,7 @@ async function viewScheduledReports(body) {
       const i = Number(b.closest(".sched-card").dataset.i);
       confirmBox(`Remove "${items[i].name}"? It will not send again.`).then((ok) => { if (ok) { items.splice(i, 1); paint(); } });
     }));
-    body.querySelectorAll("[data-now]").forEach((b) => b.addEventListener("click", async () => {
+    body.querySelectorAll("[data-now]").forEach((b) => onAction(b, async () => {
       const i = Number(b.closest(".sched-card").dataset.i);
       try {
         // The button spins until the reports are sent, so a press is never silent.
@@ -2538,7 +2538,7 @@ async function viewEmailTest(body) {
       <div id="et-out"></div>
     </section>`;
   const out = body.querySelector("#et-out");
-  body.querySelector("#et-run").addEventListener("click", async (e) => {
+  onAction(body.querySelector("#et-run"), async (e) => {
     const btn = e.currentTarget;
     btn.disabled = true;
     out.innerHTML = `<div class="skeleton"></div>`;

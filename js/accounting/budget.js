@@ -1,6 +1,6 @@
 // Budget tab: a monthly budget per income and expense account, compared with the actual posted amounts.
 import { db, collection, doc, getDocs, query, where, writeBatch } from "../firebase.js";
-import { money, esc, toast, canWrite, session, icon } from "../core.js";
+import { onAction, money, esc, toast, canWrite, session, icon } from "../core.js";
 import { loadAccounts, journalBetween, naturalAmount, monthsBack, monthLabel, monthRange } from "./shared.js";
 
 // One document per month and account: budgets/{YYYY-MM}_{code}.
@@ -62,7 +62,7 @@ export async function viewBudget(body) {
   };
 
   body.querySelector("#bg-month").addEventListener("change", load);
-  body.querySelector("#bg-save")?.addEventListener("click", async () => {
+  onAction(body.querySelector("#bg-save"), async () => {
     const month = body.querySelector("#bg-month").value;
     const changed = [...body.querySelectorAll(".bg-input")].filter((i) => i.value !== i.dataset.orig);
     if (!changed.length) return toast("Nothing changed", "info");

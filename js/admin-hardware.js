@@ -1,5 +1,5 @@
 // Admin → Hardware: the receipt printer and cash drawer for this till computer. Settings are shared; pairing is per computer.
-import { esc, onSubmit, toast, confirmBox } from "./core.js";
+import { onAction, esc, onSubmit, toast, confirmBox } from "./core.js";
 import { hardwareSettings, saveHardwareSettings, usbAvailable, pairPrinter, openCashDrawer, sendToPrinter, receiptBytes, PAPER_WIDTHS } from "./hardware.js";
 
 export async function viewHardware(body) {
@@ -46,18 +46,18 @@ export async function viewHardware(body) {
     });
     toast("Hardware settings saved", "success");
   });
-  body.querySelector("#hw-pair").addEventListener("click", async () => {
+  onAction(body.querySelector("#hw-pair"), async () => {
     try { toast(`Paired: ${await pairPrinter()}`, "success"); await viewHardware(body); }
     catch (err) { toast(err.message, "error"); }
   });
-  body.querySelector("#hw-drawer").addEventListener("click", async () => {
+  onAction(body.querySelector("#hw-drawer"), async () => {
     if (!(await confirmBox("Open the cash drawer now?", { title: "Test drawer", confirmText: "Open" }))) return;
     try {
       const r = await openCashDrawer("Test from Hardware settings");
       toast(r.skipped ? "The drawer is switched off. Tick the option and save first." : "Drawer opened", r.skipped ? "info" : "success");
     } catch (err) { toast(err.message, "error"); }
   });
-  body.querySelector("#hw-print").addEventListener("click", async () => {
+  onAction(body.querySelector("#hw-print"), async () => {
     try {
       const width = Number(cfg.paperWidth) || 32;
       await sendToPrinter(receiptBytes(["TEST RECEIPT", "Printer is working", "-".repeat(width)], { width, cut: cfg.cutAfterPrint !== false }));

@@ -1,7 +1,7 @@
 // Refill reminders: customers who have not bought for a chosen number of days. Sends a WhatsApp reminder you review first.
 // Only send to customers who have agreed to hear from the shop. Messages are capped at 100 per run.
 import { db, collection, getDocs, query, where } from "../firebase.js";
-import { esc, icon, toast, settings, confirmBox, audit, emptyNote } from "../core.js";
+import { onAction, esc, icon, toast, settings, confirmBox, audit, emptyNote } from "../core.js";
 import { post } from "../api.js";
 import { daysAgoISO } from "../sales-rate.js";
 
@@ -70,7 +70,7 @@ export async function render(el) {
   el.querySelector("#rf-days").addEventListener("change", paint);
   paint();
 
-  el.querySelector("#rf-send").addEventListener("click", async () => {
+  onAction(el.querySelector("#rf-send"), async () => {
     const template = el.querySelector("#rf-text").value.trim();
     if (!template) return toast("Write a message first", "error");
     if (!shown.length) return toast("No customers to send to", "error");

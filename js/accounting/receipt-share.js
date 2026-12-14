@@ -1,7 +1,7 @@
 // Send receipt tab: finds a sale by invoice number and opens WhatsApp with the receipt text ready to send.
 // It uses the public wa.me link, so nothing is sent by the app itself: the staff member presses send in WhatsApp.
 import { db, doc, getDoc, getDocs, collection, query, where, limit } from "../firebase.js";
-import { esc, money, toast, icon, settings } from "../core.js";
+import { onAction, esc, money, toast, icon, settings } from "../core.js";
 import { shopNameFull } from "../branding.js";
 
 const digits = (s) => String(s || "").replace(/\D/g, "");
@@ -58,7 +58,7 @@ export async function viewReceiptShare(body) {
         <button class="btn primary" id="rs-wa" type="button" ${phone ? "" : "disabled"}>Open in WhatsApp</button>
       </div>
       ${phone ? "" : `<p class="muted small">No WhatsApp number on file. Type one above and find the sale again, or copy the text.</p>`}`;
-    out.querySelector("#rs-copy").addEventListener("click", async () => {
+    onAction(out.querySelector("#rs-copy"), async () => {
       await navigator.clipboard.writeText(text).then(() => toast("Receipt copied", "success")).catch(() => toast("Copy is not allowed here", "error"));
     });
     out.querySelector("#rs-wa")?.addEventListener("click", () => {

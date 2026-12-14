@@ -736,6 +736,7 @@ export function onSubmit(form, handler) {
 
 /** Runs an async click handler with the clicked button busy. Errors become toasts. */
 export function onAction(el, handler) {
+  if (!el) return;
   el.addEventListener("click", (e) => {
     withBusy(el, () => handler(e)).catch((err) => toast(err?.message || "Something went wrong.", "error"));
   });

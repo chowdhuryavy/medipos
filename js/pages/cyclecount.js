@@ -1,7 +1,7 @@
 // Cycle count: count the shelf, compare with the system, and post the difference with a reason.
 // A loss is written off FEFO (the same way as a write-off); a gain is received into stock with an expiry date you enter.
 import { db, collection, getDocs, query, where } from "../firebase.js";
-import { esc, icon, toast, confirmBox, audit, todayISO } from "../core.js";
+import { onAction, esc, icon, toast, confirmBox, audit, todayISO } from "../core.js";
 import { postWithVoucher } from "../journal.js";
 import { baseName } from "../packs.js";
 import { receiveStock, writeOff } from "./inventory.js";
@@ -68,7 +68,7 @@ export async function render(el) {
   });
   paint();
 
-  el.querySelector("#cc-post").addEventListener("click", async () => {
+  onAction(el.querySelector("#cc-post"), async () => {
     const changes = [];
     for (const p of products) {
       const entry = counts.get(p.id);

@@ -44,7 +44,21 @@ function showBanner(latest) {
       ? `<strong>New version ${esc(latest)} is ready</strong><small>You are on ${esc(VERSION)}. Save your work, then reload.</small>`
       : `<strong>Version ${esc(latest)} is now live</strong><small>You are on ${esc(VERSION)}. Save your work, then reload to switch.</small>`}</div>
     <button type="button" class="btn primary sm" id="ub-reload">Reload</button>`;
-  bar.querySelector("#ub-reload").addEventListener("click", () => location.reload());
+  bar.querySelector("#ub-reload").addEventListener("click", reloadFresh);
+}
+
+/**
+ * Reloads with the new release. The saved app shell can still hold the old scripts, and the page would then
+ * see the newer version again. So the shell is removed first; the reload fetches every file from the server,
+ * and the app registers its shell again on the way back.
+ */
+async function reloadFresh() {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg) await reg.unregister();
+    if (window.caches) for (const key of await caches.keys()) await caches.delete(key);
+  } catch { /* offline or blocked: a plain reload still runs */ }
+  location.reload();
 }
 
 /** Checks every 2 minutes, and whenever the person comes back to the app. */

@@ -1,5 +1,5 @@
 // Export tab: the trial balance and the journal register for a date range, as an Excel workbook or a PDF pack.
-import { todayISO, monthStartISO, money, settings, toast, round2 } from "../core.js";
+import { onAction, todayISO, monthStartISO, money, settings, toast, round2 } from "../core.js";
 import { toXlsx, toPdf } from "../export-files.js";
 import { shopNameFull, branding } from "../branding.js";
 import { journalBetween, loadAccounts, downloadBytes } from "./shared.js";
@@ -48,7 +48,7 @@ export async function viewExport(body) {
   const brand = () => ({ shop: shopNameFull(settings), color: branding.brandColor || "#0f766e", logo: branding.logoUrl || "" });
   const fileBase = (from, to) => `journal-pack_${from}_to_${to}`;
 
-  body.querySelector("#ex-xlsx").addEventListener("click", async () => {
+  onAction(body.querySelector("#ex-xlsx"), async () => {
     try {
       const { from, to, sections } = await build();
       downloadBytes(`${fileBase(from, to)}.xlsx`, toXlsx(sections, brand()), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
@@ -57,7 +57,7 @@ export async function viewExport(body) {
       toast(err.message, "error");
     }
   });
-  body.querySelector("#ex-pdf").addEventListener("click", async () => {
+  onAction(body.querySelector("#ex-pdf"), async () => {
     try {
       const { from, to, sections, dr, cr } = await build();
       const balanced = round2(dr - cr) === 0;

@@ -3133,3 +3133,16 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 
 /* Business date in the top bar. */
 .biz-date { font-size: 12px; color: var(--muted, #64748b); white-space: nowrap; }
+
+/* Every busy button shows the spinner, primary or not, so people can see the app is still working. */
+.btn.loading::after, .btn.primary.loading::after { content: ""; position: static; left: auto; top: auto; bottom: auto; width: 14px; height: 14px; flex: none; background: none; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .6s linear infinite; }
+
+/* End of day report: report list on the left, the chosen report and its buttons on the right. */
+.nc-split { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; align-items: start; }
+.nc-list { display: flex; flex-direction: column; gap: 6px; }
+.nc-pick { text-align: left; padding: 10px 12px; border: 1px solid var(--line, #e2e8f0); border-radius: 10px; background: var(--surface, #fff); cursor: pointer; font: inherit; }
+.nc-pick.active { border-color: #0f766e; background: #f0fdfa; font-weight: 700; }
+.nc-main { min-width: 0; }
+.nc-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 700px) { .nc-split { grid-template-columns: 1fr; } .nc-list { flex-direction: row; flex-wrap: wrap; } .nc-pick { flex: 1 1 140px; } }
+@media print { .nc-split { display: block; } .nc-list, .nc-filter { display: none !important; } }

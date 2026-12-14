@@ -576,7 +576,7 @@ function openVoucher(v, name, reload) {
     body.querySelector("[data-cancel]").addEventListener("click", close);
     body.querySelector("#jv-print").addEventListener("click", () => printHtml(`Journal voucher ${v.jvNo || ""}`, html));
     // The receipt is rebuilt from the sale that carries this invoice number, so it always matches the sale.
-    body.querySelector("#jv-receipt")?.addEventListener("click", async () => {
+    onAction(body.querySelector("#jv-receipt"), async () => {
       const box = body.querySelector("#jv-receipt-box");
       box.innerHTML = `<div class="skeleton"></div>`;
       try {
@@ -1174,7 +1174,7 @@ async function viewChart(body, go) {
   body.querySelector("#ch-seg")?.addEventListener("click", () => go?.("segments"));
   body.querySelectorAll("[data-acc-edit]").forEach((b) => b.addEventListener("click", () =>
     openAccountForm(byCode.get(b.dataset.accEdit), () => viewChart(body, go), isSystem)));
-  body.querySelectorAll("[data-acc-del]").forEach((b) => b.addEventListener("click", async () => {
+  body.querySelectorAll("[data-acc-del]").forEach((b) => onAction(b, async () => {
     const a = byCode.get(b.dataset.accDel);
     const why = deleteBlock(a);
     if (why) return alertBox({ title: "Cannot delete", tone: "warn", message: why });

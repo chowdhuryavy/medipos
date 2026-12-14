@@ -1,7 +1,7 @@
 // Recurring entries tab: a template (for example monthly rent) that posts a balanced voucher on its due dates.
 // Posting is a button press, not a background job, so each post is visible and checked against the open periods.
 import { db, collection, doc, getDocs, query, orderBy, addDoc, updateDoc, deleteDoc, serverTimestamp } from "../firebase.js";
-import { esc, money, toast, icon, canAct, todayISO, round2, confirmBox, isPostable, session } from "../core.js";
+import { onAction, esc, money, toast, icon, canAct, todayISO, round2, confirmBox, isPostable, session } from "../core.js";
 import { loadAccounts } from "./shared.js";
 import { postJournalEntry } from "./post-entry.js";
 
@@ -76,7 +76,7 @@ export async function viewRecurring(body) {
     }
   });
 
-  body.querySelector("#rc-post")?.addEventListener("click", async () => {
+  onAction(body.querySelector("#rc-post"), async () => {
     const due = templates.filter((t) => t.active !== false && t.nextDate <= todayISO());
     if (!due.length) return toast("Nothing is due", "info");
     const ok = await confirmBox(`Post ${due.length} due entr${due.length === 1 ? "y" : "ies"} now?`, { title: "Post due entries", confirmText: "Post" });

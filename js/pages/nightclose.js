@@ -1,7 +1,7 @@
 // Night close, in three tabs: End of day report (view, preview, print), End of day process (close and reopen days,
 // with a review first), and Reopen log (every reopening, with its reason).
 import { db, collection, doc, getDoc, getDocs, query, where, orderBy, limit } from "../firebase.js";
-import { esc, money, icon, toast, confirmBox, openModal, todayISO, settings, dmy } from "../core.js";
+import { onAction, esc, money, icon, toast, confirmBox, openModal, todayISO, settings, dmy } from "../core.js";
 import { post } from "../api.js";
 
 const TABS = [["report", "End of day report", "reports"], ["process", "End of day process", "check"], ["log", "Reopen log", "history"]];
@@ -23,6 +23,7 @@ let today = "";
 let closes = new Map();
 let active = "report";
 let reportDate = "";
+let reportKind = "full";
 let current = null;
 
 export async function render(el) {
@@ -78,13 +79,22 @@ function reportView(el, view) {
   view.innerHTML = `
     <section class="card">
       <header class="card-head"><h3>${icon("reports")}<span>End of day report</span></h3></header>
-      <div class="nc-filter">
-        <label>Report date<input type="date" id="nc-date" value="${reportDate}" max="${today}" /></label>
-        <label>Report<select id="nc-kind">${KINDS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></label>
-        <button class="btn ghost sm" type="button" id="nc-preview">${icon("reports")}<span>Preview</span></button>
-        <button class="btn primary sm" type="button" id="nc-print">${icon("print")}<span>Print</span></button>
+      <div class="nc-split">
+        <nav class="nc-list" aria-label="Reports">
+          ${KINDS.map(([v, l]) => `<button type="button" class="nc-pick ${v === reportKind ? "active" : ""}" data-kind="${v}">${esc(l)}</button>`).join("")}
+        </nav>
+        <div class="nc-main">
+          <div class="nc-filter">
+            <label>Report date<input type="date" id="nc-date" value="${reportDate}" max="${today}" /></label>
+            <div class="nc-actions">
+              <button class="btn ghost sm" type="button" id="nc-preview">${icon("reports")}<span>Preview</span></button>
+              <button class="btn primary sm" type="button" id="nc-print">${icon("print")}<span>Print</span></button>
+              <button class="btn ghost sm" type="button" id="nc-refresh">${icon("refresh")}<span>Refresh</span></button>
+            </div>
+          </div>
+          <div id="nc-report" class="nc-print-area"><p class="muted">Loading the report…</p></div>
+        </div>
       </div>
-      <div id="nc-report" class="nc-print-area"><p class="muted">Loading the report…</p></div>
     </section>`;
   view.querySelector("#nc-date").addEventListener("change", (e) => {
     const v = e.target.value;
@@ -92,9 +102,14 @@ function reportView(el, view) {
     e.target.value = reportDate;
     loadReport(el, reportDate);
   });
-  view.querySelector("#nc-kind").addEventListener("change", () => drawReport(el));
+  view.querySelectorAll("[data-kind]").forEach((b) => b.addEventListener("click", () => {
+    reportKind = b.dataset.kind;
+    view.querySelectorAll("[data-kind]").forEach((x) => x.classList.toggle("active", x === b));
+    drawReport(el);
+  }));
   view.querySelector("#nc-preview").addEventListener("click", () => openPreview(el));
   view.querySelector("#nc-print").addEventListener("click", () => window.print());
+  view.querySelector("#nc-refresh").addEventListener("click", () => loadReport(el, reportDate));
   loadReport(el, reportDate);
 }
 
@@ -120,14 +135,12 @@ async function loadReport(el, date) {
 
 function drawReport(el) {
   const box = el.querySelector("#nc-report");
-  const kind = el.querySelector("#nc-kind")?.value || "full";
-  if (box && current) box.innerHTML = reportHtml(kind, current);
+  if (box && current) box.innerHTML = reportHtml(reportKind, current);
 }
 
 function openPreview(el) {
   if (!current) return;
-  const kind = el.querySelector("#nc-kind").value;
-  openModal(`${kindLabel(kind)} · ${current.date}`, `<div class="nc-report-preview">${reportHtml(kind, current)}</div>
+  openModal(`${kindLabel(reportKind)} · ${current.date}`, `<div class="nc-report-preview">${reportHtml(reportKind, current)}</div>
     <div class="form-actions"><button type="button" class="btn ghost" data-cancel>Close</button></div>`, (body, close) => {
     body.querySelector("[data-cancel]").addEventListener("click", close);
   });
@@ -252,72 +265,72 @@ async function collectChecks(date) {
   return checks;
 }
 
-/** Shows the review before closing. Blocking items stop the close; warnings need a tick to go ahead. */
+/**
+ * One click runs the whole end of day process: the app checks the day, records the warnings,
+ * totals and freezes it, and saves it. Only open cash shifts stop it, because those must be closed first.
+ */
 function openReview(el, date) {
-  openModal(`End of day process · ${date}`, `<div id="nc-review" class="form-grid"><p class="muted span-2">Checking the day…</p></div>`, async (body, close) => {
-    const checks = await collectChecks(date);
-    const blocking = checks.filter((c) => c.severity === "block");
-    const warns = checks.filter((c) => c.severity === "warn");
+  const steps = () => [
+    { label: "Checking open shifts, bills, cash and approvals", state: "pending" },
+    { label: "Totalling the day's sales, returns and voids, and freezing the day", state: "pending" },
+    { label: "Saving the day and recording it in the audit log", state: "pending" },
+  ];
+  openModal(`End of day process · ${date}`, `<div id="nc-review" class="form-grid"></div>`, (body, close) => {
     const box = body.querySelector("#nc-review");
-    box.innerHTML = `
-      ${checks.length ? "" : `<p class="span-2"><strong>All checks passed.</strong> Nothing is left open and the cash balances.</p>`}
-      <ul class="nc-checks span-2">${checks.map((c, i) => `<li class="nc-check ${c.severity}">
-        <div><strong>${c.severity === "block" ? "Must fix" : "Check"}:</strong> ${esc(c.title)}<div class="muted small">${esc(c.detail)}</div></div>
-        <div>${c.fix?.page ? `<a class="btn ghost sm" href="#/${c.fix.page}?back=nightclose|${esc(date)}">${icon("arrowLeft")}<span>${esc(c.fix.label)}</span></a>` : c.fix?.report ? `<button class="btn ghost sm" type="button" data-view-report="${i}">${icon("reports")}<span>${esc(c.fix.label)}</span></button>` : ""}</div>
-      </li>`).join("")}</ul>
-      ${warns.length ? `<label class="check span-2"><input type="checkbox" id="nc-accept" /> <span>I have checked these and want to run the end of day process anyway. They will be recorded with the day.</span></label>` : ""}
-      <div class="form-actions span-2"><button type="button" class="btn ghost" data-cancel>Cancel</button>
-        <button class="btn primary" type="button" id="nc-run">${icon("check")}<span>Run end of day process</span></button></div>`;
-    const run = box.querySelector("#nc-run");
-    const accept = box.querySelector("#nc-accept");
-    const refreshButton = () => { run.disabled = blocking.length > 0 || (warns.length > 0 && !accept?.checked); };
-    accept?.addEventListener("change", refreshButton);
-    refreshButton();
-    box.querySelector("[data-cancel]").addEventListener("click", close);
-    box.querySelectorAll("[data-view-report]").forEach((b) => b.addEventListener("click", () => {
-      close();
-      reportDate = date;
-      showTab(el, "report");
-    }));
-    run.addEventListener("click", async () => {
-      run.disabled = true;
-      const steps = [
-        { label: "Checked the day's open items", state: "done" },
-        { label: "Totalling the day's sales, returns and voids, and freezing the day", state: "running" },
-        { label: "Saving the day and recording it in the audit log", state: "pending" },
-      ];
-      const started = Date.now();
-      const show = (note = "") => {
-        box.innerHTML = `
-          <h4 class="span-2">Running the end of day process for ${esc(date)}</h4>
-          <ol class="nc-progress span-2">${steps.map((st) => `<li class="nc-step ${st.state}">
-            <span class="nc-dot" aria-hidden="true">${st.state === "done" ? "✓" : st.state === "failed" ? "!" : st.state === "running" ? "…" : ""}</span>
-            <span>${esc(st.label)}${st.state === "running" ? ` <span class="muted small">· working (${Math.round((Date.now() - started) / 1000)}s)</span>` : ""}</span>
-          </li>`).join("")}</ol>
-          ${note ? `<p class="span-2 muted small">${esc(note)}</p>` : ""}
-          <div class="form-actions span-2"><button type="button" class="btn ghost" data-cancel>Close this window</button></div>`;
-        box.querySelector("[data-cancel]").addEventListener("click", close);
-      };
-      show("The day is being totalled on the server. Keep this window open until it finishes.");
-      const timer = setInterval(() => { if (box.isConnected && steps[1].state === "running") show("The day is being totalled on the server. Keep this window open until it finishes."); }, 1000);
+    const st = steps();
+    const started = Date.now();
+    let timer = null;
+    const draw = (note = "", extra = "", actions = "") => {
+      box.innerHTML = `
+        <h4 class="span-2">End of day process for ${esc(date)}</h4>
+        <ol class="nc-progress span-2">${st.map((x) => `<li class="nc-step ${x.state}">
+          <span class="nc-dot" aria-hidden="true">${x.state === "done" ? "✓" : x.state === "failed" ? "!" : x.state === "running" ? "…" : ""}</span>
+          <span>${esc(x.label)}${x.state === "running" ? ` <span class="muted small">· working (${Math.round((Date.now() - started) / 1000)}s)</span>` : ""}</span>
+        </li>`).join("")}</ol>
+        ${note ? `<p class="span-2 ${extra ? "" : "muted small"}">${note}</p>` : ""}
+        ${extra}
+        <div class="form-actions span-2">${actions || `<button type="button" class="btn ghost" data-cancel>Close this window</button>`}</div>`;
+      box.querySelector("[data-cancel]")?.addEventListener("click", close);
+      box.querySelector("[data-start]")?.addEventListener("click", run);
+    };
+    const run = async () => {
+      draw("The app is working through the day. Keep this window open until it finishes.");
+      timer = setInterval(() => { if (box.isConnected && st.some((x) => x.state === "running")) draw("The app is working through the day. Keep this window open until it finishes."); }, 1000);
       try {
-        const warnings = warns.map((c) => c.title);
+        // 1. Checks. Open cash shifts block the process; everything else is recorded as a warning.
+        st[0].state = "running"; draw("");
+        const checks = await collectChecks(date);
+        const blocking = checks.filter((c) => c.severity === "block");
+        const warnings = checks.filter((c) => c.severity === "warn").map((c) => c.title);
+        if (blocking.length) {
+          clearInterval(timer);
+          st[0].state = "failed";
+          const list = `<ul class="nc-checks span-2">${blocking.map((c) => `<li class="nc-check block"><div><strong>Must fix:</strong> ${esc(c.title)}<div class="muted small">${esc(c.detail)}</div></div></li>`).join("")}</ul>`;
+          draw("The day was not closed. Close these first, then start the process again. Nothing was changed.", list);
+          toast("The day was not closed. See the list.", "error");
+          return;
+        }
+        st[0].state = "done";
+        // 2 and 3. The server totals, freezes and saves the day.
+        st[1].state = "running"; draw("");
         const r = await post("/api/till", { action: "nightclose", op: "close", date, warnings }, { secure: true });
         clearInterval(timer);
-        steps[1].state = "done";
-        steps[2].state = "done";
-        show(`Finished. Net ${money(r.summary?.net || 0)} for ${date}.`);
+        st[1].state = "done";
+        st[2].state = "done";
+        const warnNote = warnings.length ? `<p class="span-2 small">Recorded with the day: ${warnings.map(esc).join("; ")}.</p>` : "";
+        draw(`Finished. Net ${money(r.summary?.net || 0)} for ${esc(date)}.`, warnNote, `<button type="button" class="btn primary" data-cancel>Done</button>`);
         toast(`${date} closed. Net ${money(r.summary?.net || 0)}.`, "success");
         await refresh(el);
-        setTimeout(() => close(), 900);
       } catch (err) {
         clearInterval(timer);
-        steps[1].state = "failed";
-        steps[2].state = "pending";
-        show(`Not closed: ${err.message} Nothing was changed. Fix it and run the process again.`);
+        st.forEach((x) => { if (x.state === "running") x.state = "failed"; });
+        draw(`Not closed: ${esc(err.message)} Nothing was changed. Fix it and start the process again.`);
         toast(err.message, "error");
       }
-    });
+    };
+    draw("", "", `<button type="button" class="btn ghost" data-cancel>Cancel</button><button type="button" class="btn primary" data-start>${icon("check")}<span>Start end of day process</span></button>`);
+    box.querySelector("#nc-intro")?.remove();
+    box.insertAdjacentHTML("afterbegin", `<p class="span-2 muted" id="nc-intro">The app checks the day, records any warnings with it, totals it, freezes it and saves it. Start it once; you do not need to go through the checks one by one. Open cash shifts are the only thing that stops it.</p>`);
   });
 }
 

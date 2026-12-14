@@ -161,7 +161,7 @@ export async function render(el) {
   ["#r-from", "#r-to", "#r-days"].forEach((s) => el.querySelector(s).addEventListener("change", load));
   el.querySelector("#r-group").addEventListener("change", load);
 
-  el.querySelector("#r-pdf").addEventListener("click", async () => {
+  onAction(el.querySelector("#r-pdf"), async () => {
     const k = kind();
     download(fileName(label(k), "pdf"), await makePdf([k], label(k)), "application/pdf");
   });
@@ -169,7 +169,7 @@ export async function render(el) {
     const k = kind();
     download(fileName(label(k), "xlsx"), makeXlsx([k]), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   });
-  el.querySelector("#r-all-pdf").addEventListener("click", async () => {
+  onAction(el.querySelector("#r-all-pdf"), async () => {
     download(fileName("All reports", "pdf"), await makePdf(allKeys(), `${shopTitle()} · All reports`), "application/pdf");
   });
   el.querySelector("#r-all-xlsx").addEventListener("click", () => {

@@ -1,7 +1,7 @@
 // Bank reconciliation tab: match a pasted bank or wallet statement to the journal for one account.
 // A statement line matches a book line with the same amount and a date within three days (nearest first).
 import { db, collection, addDoc, serverTimestamp } from "../firebase.js";
-import { esc, money, toast, canAct, session, icon, round2 } from "../core.js";
+import { onAction, esc, money, toast, canAct, session, icon, round2 } from "../core.js";
 import { loadAccounts, journalBetween, addDaysISO, dayDiff, monthRange, monthsBack } from "./shared.js";
 
 const DATE_TOLERANCE_DAYS = 3;
@@ -64,7 +64,7 @@ export async function viewBankRec(body) {
       <div id="br-out"></div>
     </section>`;
 
-  body.querySelector("#br-run").addEventListener("click", async () => {
+  onAction(body.querySelector("#br-run"), async () => {
     const acc = body.querySelector("#br-acc").value;
     const from = body.querySelector("#br-from").value;
     const to = body.querySelector("#br-to").value;
@@ -102,7 +102,7 @@ export async function viewBankRec(body) {
       ${table("Matched", matches.map((m) => `<tr><td data-label="Statement">${esc(m.s.date)} ${esc(m.s.description)}</td><td data-label="Book">${esc(m.b.date)} ${esc(m.b.jvNo)}</td><td data-label="Amount" class="r">${money(m.s.amount)}</td></tr>`), ["Statement", "Book", "Amount"])}
       ${canSave ? `<div class="form-actions"><button class="btn primary" id="br-save" type="button">${icon("check")}<span>Save reconciliation</span></button></div>` : ""}`;
 
-    out.querySelector("#br-save")?.addEventListener("click", async () => {
+    onAction(out.querySelector("#br-save"), async () => {
       try {
         await addDoc(collection(db, "bankRecs"), {
           account: acc, from, to, statementLines: statement.length, matched: matches.length,
