@@ -210,14 +210,55 @@ export async function runDailyWhatsApp(now = new Date()) {
   const { cfg } = await loadWaConfig();
   if (!cfg.enabled || !cfg.active) return { skipped: "WhatsApp is off" };
   const t = cfg.triggers || {};
-  if (!t.reminders && !t.stockAlert) return { skipped: "no daily triggers are on" };
+  if (!t.reminders && !t.stockAlert && !t.refillReminders && !t.birthdays) return { skipped: "no daily triggers are on" };
   const day = dayOf(now);
   const state = adminDb().doc("settings/waDaily");
   if ((await state.get()).data()?.lastDay === day) return { skipped: "already ran today", day };
   await state.set({ lastDay: day, lastRunAt: FieldValue.serverTimestamp() }, { merge: true });
 
   const cc = cfg.defaultCountryCode || "880";
-  const out = { day, reminders: 0, stockAlerts: 0, failed: 0 };
+  const out = { day, reminders: 0, stockAlerts: 0, refills: 0, birthdays: 0, failed: 0 };
+  const customerDocs = async () => (await adminDb().collection("customers").get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+
+  // Refill reminders: customers who bought before, but not in the last 60 days, and were not reminded in that time.
+  if (t.refillReminders) {
+    const cutoff = (days) => dayOf(new Date(now.getTime() - days * 86400000));
+    const recent = await adminDb().collection("sales").where("date", ">=", cutoff(365)).get();
+    const lastSale = new Map();
+    for (const s of recent.docs) {
+      const d = s.data();
+      if (d.customerId && (!lastSale.get(d.customerId) || d.date > lastSale.get(d.customerId))) lastSale.set(d.customerId, d.date);
+    }
+    const limit60 = cutoff(60);
+    const lapsed = (await customerDocs())
+      .filter((c) => c.phone && normalizePhone(c.phone, cc).length >= 8)
+      .filter((c) => lastSale.has(c.id) && lastSale.get(c.id) < limit60)
+      .filter((c) => !c.waRefillSentOn || c.waRefillSentOn < limit60)
+      .slice(0, 50);
+    for (const c of lapsed) {
+      try {
+        await sendMessage({ to: c.phone, docKey: "refill", data: { name: c.name || "" }, recipient: "customers", kind: "auto", name: c.name || "" });
+        await adminDb().doc(`customers/${c.id}`).set({ waRefillSentOn: day }, { merge: true });
+        out.refills++;
+      } catch {
+        out.failed++;
+      }
+    }
+  }
+
+  // Birthdays: customers whose birthday (MM-DD or YYYY-MM-DD) is today in Qatar.
+  if (t.birthdays) {
+    const mmdd = day.slice(5);
+    const today = (await customerDocs()).filter((c) => String(c.birthday || "").slice(-5) === mmdd && c.phone && normalizePhone(c.phone, cc).length >= 8).slice(0, 50);
+    for (const c of today) {
+      try {
+        await sendMessage({ to: c.phone, docKey: "birthday", data: { name: c.name || "" }, recipient: "customers", kind: "auto", name: c.name || "" });
+        out.birthdays++;
+      } catch {
+        out.failed++;
+      }
+    }
+  }
 
   if (t.reminders) {
     const snap = await adminDb().collection("customers").get();
@@ -257,6 +298,27 @@ export async function runDailyWhatsApp(now = new Date()) {
     }
   }
   return out;
+}
+
+/**
+ * Sends the void details to the shop owner's numbers when the voidAlerts trigger is on. Best effort: a failure
+ * never stops the void itself, which has already been saved when this runs.
+ */
+export async function notifyVoid(info) {
+  try {
+    const { cfg } = await loadWaConfig();
+    if (!cfg.enabled || !cfg.active || !cfg.triggers?.voidAlerts) return;
+    const owners = String(cfg.ownerPhones || "").split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
+    for (const to of owners) {
+      try {
+        await sendMessage({ to, docKey: "voidAlert", data: info, recipient: "staff", kind: "auto" });
+      } catch (err) {
+        console.error("Void alert not sent:", err.message);
+      }
+    }
+  } catch (err) {
+    console.error("Void alert not sent:", err.message);
+  }
 }
 
 /** Sends a picture (the thermal receipt) as a WhatsApp image. dataUrl is a PNG or JPEG of at most 1 MB. */

@@ -25,15 +25,15 @@ export function orderCardHtml(products) {
       <td data-label="Order qty"><input type="number" min="1" step="1" inputmode="numeric" data-oq="${esc(p.id)}" value="${p.orderQty || suggestQty(p)}" aria-label="Order quantity" /></td>
       <td data-label="Note"><input data-on="${esc(p.id)}" value="${esc(p.orderNote || "")}" placeholder="Supplier, pack size, urgent…" aria-label="Note" /></td>
       <td class="actions">
-        <button class="icon-btn sm" data-osave="${esc(p.id)}" aria-label="Save line">${icon("check")}</button>
-        <button class="icon-btn sm hover-danger" data-orm="${esc(p.id)}" aria-label="Remove from order list">${icon("x")}</button>
+        <button class="icon-btn sm" data-needs="inventory:editOrder" data-osave="${esc(p.id)}" aria-label="Save line">${icon("check")}</button>
+        <button class="icon-btn sm hover-danger" data-needs="inventory:editOrder" data-orm="${esc(p.id)}" aria-label="Remove from order list">${icon("x")}</button>
       </td>
     </tr>`).join("");
 
   const suggestHtml = suggested.map((p) => `
     <li class="pill warn">
       <span><strong>${esc(p.name)}</strong> · ${Number(p.stock) || 0} ${esc(baseName(p))} left · reorder at ${Number(p.reorderLevel) || 0}</span>
-      <button class="btn ghost sm" data-oadd="${esc(p.id)}">${icon("plus")}<span>Add to order list</span></button>
+      <button class="btn ghost sm" data-needs="inventory:editOrder" data-oadd="${esc(p.id)}">${icon("plus")}<span>Add to order list</span></button>
     </li>`).join("");
 
   return `

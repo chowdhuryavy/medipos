@@ -47,7 +47,7 @@ export async function render(el) {
         <small class="muted span-2" id="pur-due-hint"></small>
       </form>
 
-      <div class="lines-head"><h3>Items</h3><button class="btn ghost sm" id="pur-add" type="button">${icon("plus")}<span>Add item</span></button></div>
+      <div class="lines-head"><h3>Items</h3><button class="btn ghost sm" id="pur-add" data-needs="purchasing:newPurchase" type="button">${icon("plus")}<span>Add item</span></button></div>
       <div class="table-wrap">
         <table class="lines-table stack-mobile">
           <thead><tr><th>Product</th><th class="r">Qty</th><th class="r">Unit cost</th><th>Batch no.</th><th>Expiry</th><th class="r">Line total</th><th></th></tr></thead>
@@ -59,7 +59,7 @@ export async function render(el) {
         <div><span>VAT (input)</span><strong id="pur-vat">—</strong></div>
         <div class="grand"><span>Total</span><strong id="pur-total">—</strong></div>
       </div>
-      <div class="form-actions"><button class="btn primary" id="pur-save" type="button">${icon("check")}<span>Post purchase</span></button></div>
+      <div class="form-actions"><button class="btn primary" id="pur-save" data-needs="purchasing:newPurchase" type="button">${icon("check")}<span>Post purchase</span></button></div>
     </section>` : ""}
 
     <section class="card ${canPost ? "hidden" : ""}" id="pur-hist"></section>
@@ -367,7 +367,7 @@ async function loadPayables(el) {
           : `<div class="pay-meter ${r.used >= 90 ? "danger" : r.used >= 70 ? "warn" : ""}"><span style="width:${r.used}%"></span></div><small class="muted">${r.used}% of ${money(r.s.creditLimit)}</small>`}</td>
         <td data-label="Next due">${r.next ? esc(r.next) : "—"}</td>
         <td data-label="Overdue" class="r">${r.overdue ? `<span class="badge danger">${money(r.overdue)}</span>` : "—"}</td>
-        <td>${canPay ? `<button class="btn ghost sm" type="button" data-pay="${esc(r.s.id)}">Pay</button>` : ""}</td></tr>`).join("")
+        <td>${canPay ? `<button class="btn ghost sm" data-needs="purchasing:payBill" type="button" data-pay="${esc(r.s.id)}">Pay</button>` : ""}</td></tr>`).join("")
         || `<tr><td colspan="6" class="muted center">Nothing is owed to suppliers</td></tr>`}</tbody>
     </table></div>
     <div class="lines-head"><h3>Open bills</h3></div>

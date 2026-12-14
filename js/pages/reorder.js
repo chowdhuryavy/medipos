@@ -75,7 +75,7 @@ export async function render(el) {
             <td data-label="Days of cover" class="r">${Number.isFinite(r.cover) ? r.cover.toFixed(0) : "—"}</td>
             <td data-label="Status"><span class="badge ${STATUS[r.status].cls}">${STATUS[r.status].label}</span></td>
             <td data-label="Suggested order" class="r">${r.suggested || "—"}</td>
-            <td class="actions">${canEdit && r.suggested && !r.p.orderMarked ? `<button class="btn ghost sm" data-mark="${esc(r.p.id)}" data-qty="${r.suggested}" type="button">${icon("check")}<span>Add to order list</span></button>` : r.p.orderMarked ? `<span class="muted small">On order list</span>` : ""}</td>
+            <td class="actions">${canEdit && r.suggested && !r.p.orderMarked ? `<button class="btn ghost sm" data-needs="reorder:addToOrder" data-mark="${esc(r.p.id)}" data-qty="${r.suggested}" type="button">${icon("check")}<span>Add to order list</span></button>` : r.p.orderMarked ? `<span class="muted small">On order list</span>` : ""}</td>
           </tr>`).join("") || `<tr><td colspan="7" class="muted center">Nothing to reorder. Every product that sold is covered.</td></tr>`}</tbody>
       </table></div>
       <p class="muted small">Products with no sales in the period are not listed.</p>`;

@@ -36,7 +36,7 @@ export async function render(el) {
       <label>Message<textarea id="rf-text" rows="3" maxlength="600">${esc(DEFAULT_TEMPLATE)}</textarea></label>
       <p class="muted small">{name} and {shop} are filled in for each customer.</p>
       <div id="rf-list"><div class="skeleton"></div></div>
-      <div class="form-actions"><button class="btn primary" id="rf-send" type="button">${icon("whatsapp")}<span>Send reminders</span></button></div>
+      <div class="form-actions"><button class="btn primary" id="rf-send" data-needs="refill:sendReminders" type="button">${icon("whatsapp")}<span>Send reminders</span></button></div>
       <div id="rf-result" class="muted small"></div>
     </section>`;
 

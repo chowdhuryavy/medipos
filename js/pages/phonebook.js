@@ -21,7 +21,7 @@ export async function render(el) {
       <button class="tab active" data-pb="all" role="tab"><span>All</span></button>
       <button class="tab" data-pb="customers" role="tab"><span>Customers</span></button>
       <button class="tab" data-pb="suppliers" role="tab"><span>Suppliers</span></button>
-      ${canAdd ? `<button class="tab" data-pb="add" role="tab">${icon("userPlus")}<span>Add number</span></button>` : ""}
+      ${canAdd ? `<button class="tab" data-needs="phonebook:addNumber" data-pb="add" role="tab">${icon("userPlus")}<span>Add number</span></button>` : ""}
     </div>
     <div id="pb-body"><div class="skeleton"></div></div>`;
   const body = el.querySelector("#pb-body");

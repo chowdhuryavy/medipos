@@ -188,7 +188,7 @@ export async function render(el) {
     const opening = round2(Number(new FormData(e.target).get("amount")));
     if (!(opening >= 0)) throw new Error("Enter the cash counted in the drawer.");
     await addDoc(collection(db, "shifts"), {
-      status: "open", openingCash: opening, openedAt: serverTimestamp(),
+      status: "open", date: todayISO(), openingCash: opening, openedAt: serverTimestamp(),
       openedBy: session.name, openedByUid: session.uid,
     });
     await audit("shift.open", { openingCash: opening });
@@ -249,7 +249,7 @@ function openForm(canAct) {
       <p class="muted small">Count the cash in the drawer before the first sale. Sales can't be charged until a shift is open.</p>
       ${canAct ? `<form id="sh-open" class="stack">
         <label>Opening cash<input name="amount" type="number" inputmode="decimal" min="0" step="0.01" required /></label>
-        <div class="form-actions"><button class="btn primary" type="submit">${icon("check")}<span>Open shift</span></button></div>
+        <div class="form-actions"><button class="btn primary" type="submit" data-needs="pos:openShift">${icon("check")}<span>Open shift</span></button></div>
       </form>` : `<p class="muted small">Ask a cashier or administrator to open the shift.</p>`}
     </section>`;
 }
@@ -269,12 +269,12 @@ function openCard(s, canAct) {
         <label>Counted cash<input id="sh-counted" type="number" inputmode="decimal" min="0" step="0.01" required placeholder="Count the drawer" /></label>
         <p id="sh-diff" class="shift-diff" aria-live="polite"></p>
         <label>Note (required if the count differs)<textarea id="sh-note" rows="2" placeholder="Reason for any difference"></textarea></label>
-        <div class="form-actions"><button class="btn primary" type="submit">${icon("check")}<span>Close shift</span></button></div>
+        <div class="form-actions"><button class="btn primary" type="submit" data-needs="pos:closeShift">${icon("check")}<span>Close shift</span></button></div>
       </form>` : `<p class="muted small">Only a cashier or administrator can close the shift.</p>`}
       <div class="form-actions"><button class="btn ghost" type="button" data-report="${esc(s.id)}">${icon("print")}<span>Print report so far</span></button></div>
       ${canAct("pos", "add") ? `<form id="sh-drawer" class="stack">
         <label>Open the cash drawer with no sale (reason is required and is logged)<input name="reason" maxlength="120" required placeholder="e.g. change for a customer" /></label>
-        <div class="form-actions"><button class="btn ghost" type="submit">${icon("cart")}<span>Open drawer</span></button></div>
+        <div class="form-actions"><button class="btn ghost" type="submit" data-needs="pos:openDrawer">${icon("cart")}<span>Open drawer</span></button></div>
       </form>` : ""}
     </section>`;
 }
@@ -292,6 +292,6 @@ function historyTable(list, admin = false) {
       <td data-label="Difference" class="num">${s.status === "open" ? "" : `<span class="badge ${num(s.difference) === 0 ? "ok" : "danger"}">${money(num(s.difference))}</span>`}</td>
       <td data-label="Closed by">${esc(s.closedBy || (s.status === "open" ? "Still open" : ""))}</td>
       <td data-label="Report"><button class="btn ghost sm" type="button" data-report="${esc(s.id)}">${icon("print")}<span>Report</span></button></td>
-      ${admin ? `<td data-label="Delete"><button class="btn ghost sm danger-text" type="button" data-delete-shift="${esc(s.id)}">Delete</button></td>` : ""}
+      ${admin ? `<td data-label="Delete"><button class="btn ghost sm danger-text" data-needs="pos:deleteShift" type="button" data-delete-shift="${esc(s.id)}">Delete</button></td>` : ""}
     </tr>`).join("")}</tbody></table></div>`;
 }

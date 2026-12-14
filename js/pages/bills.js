@@ -244,7 +244,7 @@ const openRow = (b) => `
     </div>
     <div class="row-actions">
       <button class="btn primary sm" data-open-bill="${esc(b.id)}">Open</button>
-      <button class="btn ghost sm" data-void-open="${esc(b.id)}">Void</button>
+      <button class="btn ghost sm" data-needs="pos:void" data-void-open="${esc(b.id)}">Void</button>
       ${canDelete() ? `<button class="btn ghost sm danger-text" data-delete-open="${esc(b.id)}">Delete</button>` : ""}
     </div>
   </div>`;
@@ -340,7 +340,7 @@ async function closedTab(body, ctx = {}) {
           <td class="sel-col"><input type="checkbox" class="sel-box" data-sel="${esc(s.id)}" aria-label="Select this bill" /></td>
           <td>${esc(s.invoiceNo || "")}</td><td>${fmtDateTime(s.createdAt)}</td><td>${esc(s.cashier || "")}</td>
           <td>${esc(s.paymentLabel || s.payment || "")}</td><td class="r">${money(s.total)}</td><td>${statusText(s)}</td>
-          <td class="r row-actions"><button type="button" class="btn ghost sm" data-reprint="${esc(s.id)}">${icon("print")}<span>Reprint</span></button>${s.status === "voided" ? "" : `<button type="button" class="btn ghost sm" data-reopen-sale="${esc(s.id)}">Reopen</button><button type="button" class="btn ghost sm" data-void-sale="${esc(s.id)}">Void</button>`}${canDeleteSale() ? `<button type="button" class="btn ghost sm danger-text" data-delete-sale="${esc(s.id)}">Delete</button>` : ""}</td></tr>`).join("")
+          <td class="r row-actions"><button type="button" class="btn ghost sm" data-reprint="${esc(s.id)}">${icon("print")}<span>Reprint</span></button>${s.status === "voided" ? "" : `<button type="button" class="btn ghost sm" data-needs="pos:reopenSale" data-reopen-sale="${esc(s.id)}">Reopen</button><button type="button" class="btn ghost sm" data-needs="pos:void" data-void-sale="${esc(s.id)}">Void</button>`}${canDeleteSale() ? `<button type="button" class="btn ghost sm danger-text" data-needs="pos:deleteSale" data-delete-sale="${esc(s.id)}">Delete</button>` : ""}</td></tr>`).join("")
           : `<tr><td colspan="8" class="muted">${total ? "No bills match this filter." : "No closed bills yet."}</td></tr>`}</tbody>
       </table></div>`,
     bulk: [
@@ -424,7 +424,7 @@ async function voidTab(body, ctx = {}) {
           <td class="sel-col"><input type="checkbox" class="sel-box" data-sel="${esc(keyOf(r))}" aria-label="Select this record" /></td>
           <td>${fmtDateTime(r.when)}</td><td>${esc(r.kind)}</td><td>${esc(r.ref || "")}</td><td>${esc(r.reason || "")}</td>
           <td>${esc(r.by || "")}</td><td class="r">${money(r.total || 0)}</td>
-          <td class="r">${canDelete() ? `<button type="button" class="btn ghost sm danger-text" data-delete-void="${esc(r.id)}" data-coll="${esc(r.coll)}">Delete</button>` : ""}</td></tr>`).join("")
+          <td class="r">${canDelete() ? `<button type="button" class="btn ghost sm danger-text" data-needs="pos:deleteSale" data-delete-void="${esc(r.id)}" data-coll="${esc(r.coll)}">Delete</button>` : ""}</td></tr>`).join("")
           : `<tr><td colspan="8" class="muted">${total ? "No voids match this filter." : "No voids yet."}</td></tr>`}</tbody>
       </table></div>`,
     bulk: [

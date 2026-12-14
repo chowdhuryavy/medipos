@@ -118,14 +118,75 @@ export const EXTRA_ACTS = {
   "admin-roles": ["edit"], "admin-branding": ["edit"], "admin-email": ["edit"], "admin-reports": ["edit"], "admin-backup": ["edit"],
   "admin-integrations": ["edit"], "admin-reset": ["delete"],
 };
+// Buttons that have their own permission. Each is checked in the database on the write it makes, and the screen shows the button only when allowed.
+export const BUTTONS = {
+  nightclose: [
+    { key: "closeDay", label: "Close a day" },
+    { key: "reopenDay", label: "Reopen a closed day" },
+  ],
+  pos: [
+    { key: "discount", label: "Apply discount" },
+    { key: "walletCashIn", label: "Wallet cash-in" },
+    { key: "walletCashOut", label: "Wallet cash-out" },
+    { key: "recharge", label: "Mobile recharge" },
+    { key: "void", label: "Void bill" },
+    { key: "openShift", label: "Open cash shift" },
+    { key: "closeShift", label: "Close cash shift" },
+    { key: "openDrawer", label: "Open cash drawer" },
+    { key: "deleteShift", label: "Delete shift record" },
+    { key: "deleteSale", label: "Delete sale record" },
+    { key: "reopenSale", label: "Reopen sale" },
+  ],
+  returns: [
+    { key: "returnItems", label: "Return items" },
+    { key: "voidItems", label: "Void selected items" },
+    { key: "voidSale", label: "Void whole sale" },
+  ],
+  inventory: [
+    { key: "newProduct", label: "New product" },
+    { key: "editProduct", label: "Edit product" },
+    { key: "stockMove", label: "Stock in / out" },
+    { key: "deactivate", label: "Deactivate or reactivate product" },
+    { key: "purgeProduct", label: "Delete product permanently" },
+    { key: "importProducts", label: "Import products" },
+    { key: "editOrder", label: "Change order list" },
+  ],
+  purchasing: [
+    { key: "newPurchase", label: "Post purchase" },
+    { key: "payBill", label: "Pay supplier bill" },
+  ],
+  partners: [
+    { key: "newPartner", label: "Add customer or supplier" },
+    { key: "editPartner", label: "Edit customer or supplier" },
+    { key: "deletePartner", label: "Delete customer or supplier" },
+    { key: "settleBalance", label: "Receive or pay balance" },
+  ],
+  cyclecount: [{ key: "postCount", label: "Post count differences" }],
+  expiryactions: [{ key: "writeOffExpired", label: "Write off expired stock" }],
+  reorder: [{ key: "addToOrder", label: "Add to order list" }],
+  refill: [{ key: "sendReminders", label: "Send refill reminders" }],
+  whatsapp: [
+    { key: "sendMessage", label: "Send message" },
+    { key: "broadcast", label: "Send broadcast" },
+  ],
+  phonebook: [
+    { key: "addNumber", label: "Add number" },
+    { key: "editNumber", label: "Edit number" },
+    { key: "deleteNumber", label: "Delete number" },
+  ],
+};
+export const BUTTON_LABEL = Object.fromEntries(Object.values(BUTTONS).flat().map((b) => [b.key, b.label]));
+const buttonKeysOf = (page) => (BUTTONS[page] || []).map((b) => b.key);
 // True when the matrix shows a tick box for this screen and action.
-export const actOn = (page, act) => act === "view" || act === "print" || !!AREA_OF_PAGE[page] || (EXTRA_ACTS[page] || []).includes(act);
+export const actOn = (page, act) => act === "view" || act === "print" || !!AREA_OF_PAGE[page] || (EXTRA_ACTS[page] || []).includes(act) || buttonKeysOf(page).includes(act);
 // Turns older screen and area lists into actions. Viewing and printing follow the screen; add, edit and delete follow its data area.
 export function actionsFromLists(pages = [], write = []) {
   const out = {};
   for (const p of pages) {
     const acts = ["view", "print"];
     if (AREA_OF_PAGE[p] && write.includes(AREA_OF_PAGE[p])) acts.push("add", "edit", "delete");
+    // Older roles saved without button permissions keep what they had: whoever could sell gets the sell buttons.
+    if (buttonKeysOf(p).length && (!AREA_OF_PAGE[p] || write.includes(AREA_OF_PAGE[p]))) acts.push(...buttonKeysOf(p));
     out[p] = acts;
   }
   return out;
@@ -136,6 +197,14 @@ export const effectiveActions = () => session.role === "admin"
   : session.access
   ? (session.access.actions ?? actionsFromLists(session.access.pages || [], session.access.write || []))
   : (roles[session.role]?.actions ?? actionsFromLists(effectivePages(), effectiveWrite()));
+/** Hides every button marked data-needs="screen:action" that this person may not use. Run after a page is drawn. */
+export function gateButtons(root) {
+  root.querySelectorAll("[data-needs]").forEach((el) => {
+    const [page, act] = el.dataset.needs.split(":");
+    if (!canAct(page, act)) el.hidden = true;
+  });
+}
+
 export const canAct = (page, act) => session.role === "admin" || (!!session.role && (effectiveActions()[page] || []).includes(act));
 
 // A saved role: its per-screen actions when the admin set them, otherwise the older screen and area lists.
@@ -145,7 +214,7 @@ function roleFromSaved(s, key) {
   if (s.actions && typeof s.actions === "object") {
     const actions = {};
     for (const p of Object.keys(s.actions)) {
-      if (Array.isArray(s.actions[p]) && s.actions[p].includes("view")) actions[p] = s.actions[p].filter((a) => ACTIONS.includes(a));
+      if (Array.isArray(s.actions[p]) && s.actions[p].includes("view")) actions[p] = s.actions[p].filter((a) => ACTIONS.includes(a) || buttonKeysOf(p).includes(a));
     }
     const pages = Object.keys(actions);
     const write = [...new Set(Object.keys(AREA_OF_PAGE).filter((p) => (actions[p] || []).some((a) => DATA_ACTS.includes(a))).map((p) => AREA_OF_PAGE[p]))];

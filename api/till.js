@@ -6,6 +6,7 @@ import { adminDb } from "../server/firebase-admin.js";
 import { storeBills, openBill } from "../server/bills.js";
 import { checkSalePrices } from "../server/price-check.js";
 import { normalizePhone } from "../js/whatsapp-docs.js";
+import { processNightClose } from "../server/nightclose.js";
 
 // One endpoint for till actions and WhatsApp. It stays a single function because the Hobby plan allows 12 per deployment.
 //   POST /api/till                      till actions (return, approval-request, approval-act) and WhatsApp staff actions (send, broadcast, read)
@@ -77,6 +78,7 @@ const dispatch = handle(async (req) => {
   const staff = await tillStaff(req);
   if (action === "return") return processReturn(staff, req.body);
   const canDo = (page, act) => staffActs(staff, page, act).then(() => true, () => false);
+  if (action === "nightclose") return processNightClose(staff, req.body, canDo);
   if (action === "approval-request") return createRequest(staff, req.body, canDo);
   if (action === "approval-act") return actOnRequest(staff, req.body, canDo);
   if (action === "bill") return storeBills(staff, req.body);
@@ -95,6 +97,9 @@ const dispatch = handle(async (req) => {
   if (WA_ACTIONS.includes(action)) {
     const body = req.body;
     await assertWhatsApp(staff, body);
+    // Each button has its own saved permission. Automatic receipts are sent for the sale that was just made, so they follow the sale's checks.
+    if (action === "send" && body.kind !== "auto") await staffActs(staff, "whatsapp", "sendMessage");
+    if (action === "broadcast") await staffActs(staff, "whatsapp", "broadcast");
     if (action === "send" && body.kind === "auto" && !(await hasWhatsAppPage(staff))) await assertAutomaticRecipient(body);
     if (action === "send") {
       return sendMessage({ to: body.to, text: body.text, docKey: body.docKey, data: body.data, recipient: body.recipient, kind: body.kind, by: staff.name, name: body.name });

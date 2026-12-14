@@ -82,9 +82,9 @@ async function showSale(el, invoiceNo) {
       <form id="rt-form" class="form-grid">
         <label class="span-2">Reason<input name="reason" minlength="3" required placeholder="e.g. wrong strength, damaged pack" /></label>
         <div class="form-actions span-2">
-          <button class="btn ghost" type="button" id="rt-void-sel" ${hasService || voided ? "disabled" : ""}>${icon("x")}<span>Void selected items</span></button>
-          <button class="btn ghost" type="button" id="rt-void" ${hasService || voided ? "disabled" : ""}>${icon("x")}<span>Void whole sale</span></button>
-          <button class="btn primary" type="submit" ${hasService || voided ? "disabled" : ""}>${icon("check")}<span>Return selected items</span></button>
+          <button class="btn ghost" type="button" data-needs="returns:voidItems" id="rt-void-sel" ${hasService || voided ? "disabled" : ""}>${icon("x")}<span>Void selected items</span></button>
+          <button class="btn ghost" type="button" data-needs="returns:voidSale" id="rt-void" ${hasService || voided ? "disabled" : ""}>${icon("x")}<span>Void whole sale</span></button>
+          <button class="btn primary" type="submit" data-needs="returns:returnItems" ${hasService || voided ? "disabled" : ""}>${icon("check")}<span>Return selected items</span></button>
         </div>
       </form>
     </section>`;

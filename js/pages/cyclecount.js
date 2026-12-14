@@ -21,7 +21,7 @@ export async function render(el) {
       <p class="muted small">Type what is on the shelf for each product you counted. Leave the others blank. Quantities are in the smallest unit. Each change is posted to the journal.</p>
       <div class="form-grid"><label>Search<input id="cc-q" type="search" placeholder="Product name" /></label></div>
       <div id="cc-out"><div class="skeleton"></div></div>
-      <div class="form-actions"><button class="btn primary" id="cc-post" type="button">${icon("check")}<span>Post differences</span></button></div>
+      <div class="form-actions"><button class="btn primary" id="cc-post" data-needs="cyclecount:postCount" type="button">${icon("check")}<span>Post differences</span></button></div>
       <div id="cc-result" class="muted small"></div>
     </section>`;
 

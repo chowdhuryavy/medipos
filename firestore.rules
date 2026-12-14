@@ -123,6 +123,12 @@ service cloud.firestore {
         || request.auth.uid in sectionOf(k).get('approverUids', [])
         || (k == 'journal' && size(sectionOf(k).get('approverRoles', [])) + size(sectionOf(k).get('approverUids', [])) == 0 && can('accounting', 'edit'));
     }
+    // A day closed by night close (nightCloses/{date} with status closed) is frozen for POS records.
+    function dayClosed(d) {
+      return d is string && d.size() == 10
+        && exists(/databases/$(database)/documents/nightCloses/$(d))
+        && get(/databases/$(database)/documents/nightCloses/$(d)).data.status == 'closed';
+    }
     function anyApprover() {
       return isApproverFor('discount') || isApproverFor('void') || isApproverFor('return') || isApproverFor('reopen') || isApproverFor('journal');
     }
@@ -187,11 +193,19 @@ service cloud.firestore {
     // ───── catalogue ─────
     match /products/{id} {
       allow read: if isActive();
-      allow create: if can('inventory', 'add');
-      allow delete: if can('inventory', 'delete');
-      // Inventory staff may change anything. Purchasing may change stock and cost.
+      // Each button has its own permission: New product, Import products, Edit product, Stock adjust,
+      // Deactivate, Delete (purge), Change order list, Add to order list, and the cycle count and write-off posts.
+      allow create: if can('inventory', 'newProduct') || can('inventory', 'importProducts');
+      allow delete: if can('inventory', 'purgeProduct');
+      // Inventory staff with Edit product may change anything. Purchasing may change stock and cost.
       // Sales may only change stock (never prices, names or costs).
-      allow update: if can('inventory', 'edit')
+      allow update: if can('inventory', 'editProduct')
+        || (can('inventory', 'deactivate') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active', 'updatedAt']))
+        || (can('inventory', 'stockMove') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'updatedAt']))
+        || (can('inventory', 'editOrder') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['orderMarked', 'orderQty', 'orderNote', 'updatedAt']))
+        || (can('reorder', 'addToOrder') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['orderMarked', 'orderQty', 'updatedAt']))
+        || (can('cyclecount', 'postCount') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'updatedAt']))
+        || (can('expiryactions', 'writeOffExpired') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'updatedAt']))
         || (can('admin-reset', 'delete')
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'updatedAt']))
         || (can('purchasing', 'edit')
@@ -202,19 +216,22 @@ service cloud.firestore {
     }
     match /batches/{id} {
       allow read: if isActive();
-      allow create: if can('inventory', 'add') || can('purchasing', 'add');
-      allow update: if can('inventory', 'edit')
+      allow create: if can('inventory', 'newProduct') || can('purchasing', 'newPurchase');
+      allow update: if can('inventory', 'editProduct')
+        || (can('expiryactions', 'writeOffExpired') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remaining'])
+            && request.resource.data.remaining <= resource.data.remaining)
         || (can('pos', 'edit') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remaining'])
             && request.resource.data.remaining <= resource.data.remaining)
         || (can('purchasing', 'edit') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remaining']));
-      allow delete: if can('inventory', 'delete') || can('admin-reset', 'delete');
+      allow delete: if can('inventory', 'purgeProduct') || can('admin-reset', 'delete');
     }
 
     // ───── customers & suppliers ─────
     match /customers/{id} {
       allow read: if isActive();
-      allow create: if can('partners', 'add');
-      allow update: if can('partners', 'edit')
+      // Each button has its own permission: New partner or Add number (phone book), Edit, Settle balance, Delete.
+      allow create: if can('partners', 'newPartner') || can('phonebook', 'addNumber');
+      allow update: if can('partners', 'editPartner') || can('partners', 'settleBalance') || can('phonebook', 'editNumber')
         // A sale on account only raises the balance; payments and reversals are made by Accounting or the server.
         || (can('pos', 'edit') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'updatedAt'])
             && request.resource.data.get('balance', 0) >= resource.data.get('balance', 0)
@@ -223,31 +240,39 @@ service cloud.firestore {
                 || request.resource.data.get('balance', 0) <= resource.data.get('creditLimit', 0)
                 || request.resource.data.get('balance', 0) <= resource.data.get('balance', 0)))
         || (can('admin-reset', 'delete') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'updatedAt']));
-      allow delete: if can('partners', 'delete');
+      allow delete: if can('partners', 'deletePartner') || can('phonebook', 'deleteNumber');
     }
     match /suppliers/{id} {
       allow read: if isActive();
-      allow create: if can('purchasing', 'add') || can('partners', 'add');
-      allow update: if can('purchasing', 'edit') || can('partners', 'edit')
+      allow create: if can('purchasing', 'newPurchase') || can('partners', 'newPartner') || can('phonebook', 'addNumber');
+      allow update: if can('purchasing', 'edit') || can('partners', 'editPartner') || can('partners', 'settleBalance') || can('phonebook', 'editNumber')
         || (can('admin-reset', 'delete') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'updatedAt']));
-      allow delete: if can('partners', 'delete');
+      allow delete: if can('partners', 'deletePartner') || can('phonebook', 'deleteNumber');
     }
 
     // ───── transactions (append-only) ─────
     match /sales/{id} {
-      allow read: if can('pos', 'view') || can('dashboard', 'view') || can('reports', 'view') || can('accounting', 'view') || can('returns', 'view');
+      allow read: if can('pos', 'view') || can('dashboard', 'view') || can('reports', 'view') || can('accounting', 'view') || can('returns', 'view') || can('branches', 'view');
       // A discount above the cashier limit (settings/general.maxDiscountPct) needs an administrator's approval:
       // an approvals/{id} record made for this same cashier, for at least this discount, and not yet expired.
+      // Each button needs its own permission: any discount needs Apply discount; each wallet or recharge service needs its own button.
       allow create: if can('pos', 'add') && (
         request.resource.data.discountPct <= discountLimit()
         || discountExempt()
         || discountApprovalOk(request.resource.data.get('approvalId', null), request.resource.data.discountPct)
-      );
+      )
+        && (request.resource.data.get('discount', 0) == 0 || can('pos', 'discount'))
+        && request.resource.data.serviceTypes is list
+        && (!('cashin' in request.resource.data.serviceTypes) || can('pos', 'walletCashIn'))
+        && (!('cashout' in request.resource.data.serviceTypes) || can('pos', 'walletCashOut'))
+        && (!('recharge' in request.resource.data.serviceTypes) || can('pos', 'recharge'))
+        && !dayClosed(request.resource.data.get('date', ''));
       // Voiding or reopening a closed sale (staff with the till) only changes its status and void fields.
       // Voids are written by the server only (it checks the administrator's password), so the till cannot set voided here.
-      allow update: if isAdmin();
+      // A closed day is frozen: an administrator changes or deletes its sales only after it is reopened.
+      allow update: if isAdmin() && !dayClosed(resource.data.get('date', ''));
       // Deleting a sale leaves its stock and journal entries in place, so only an administrator may do it.
-      allow delete: if isAdmin();
+      allow delete: if isAdmin() && !dayClosed(resource.data.get('date', ''));
     }
     // Returns and voids are written only by the server, after the approver's password is checked.
     match /returns/{id} {
@@ -263,7 +288,7 @@ service cloud.firestore {
     // Discount approvals: written by the server only.
     match /approvals/{id} {
       // Created and given by the server only. The requester and the approvers read them.
-      allow read: if can('admin-reset', 'delete') || can('admin-audit', 'view')
+      allow read: if can('approvals', 'view') || can('admin-reset', 'delete') || can('admin-audit', 'view')
         || (isActive() && (resource.data.requestedByUid == request.auth.uid || anyApprover()));
       allow create: if false;
       allow delete: if can('admin-reset', 'delete');
@@ -277,7 +302,7 @@ service cloud.firestore {
       match /bills/{bid} {
         allow read: if can('purchasing', 'view') || can('accounting', 'view') || can('reports', 'view');
         // A bill is a photo or PDF of at most about 900 KB, written once with the posting it belongs to.
-        allow create: if can('purchasing', 'add')
+        allow create: if can('purchasing', 'newPurchase')
           && request.resource.data.keys().hasOnly(['name', 'type', 'size', 'data', 'uploadedBy', 'uploadedByUid', 'uploadedAt', 'copied'])
           && request.resource.data.type in ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
           && request.resource.data.data is string && request.resource.data.data.size() <= 900000
@@ -287,10 +312,10 @@ service cloud.firestore {
         allow delete: if can('purchasing', 'delete');
       }
       allow read: if can('purchasing', 'view') || can('reports', 'view') || can('accounting', 'view') || can('partners', 'edit');
-      allow create: if can('purchasing', 'add');
+      allow create: if can('purchasing', 'newPurchase');
       // Paying a supplier only marks bills as paid. Otherwise a posted bill is never changed.
       // Paid can only go up and never beyond the bill total, so a bill cannot be cleared without a payment.
-      allow update: if (can('partners', 'edit') || can('purchasing', 'edit'))
+      allow update: if (can('purchasing', 'payBill') || can('partners', 'settleBalance') || can('purchasing', 'edit'))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid', 'status', 'paidAt'])
         && request.resource.data.paid >= resource.data.paid
         && request.resource.data.paid <= resource.data.total;
@@ -466,6 +491,12 @@ service cloud.firestore {
     }
 
     // ───── system ─────
+    // Night close: one document per business day. Written by the server only (Close day and Reopen day).
+    match /nightCloses/{date} {
+      allow read: if can('nightclose', 'view') || can('reports', 'view') || can('pos', 'view') || isAdmin();
+      allow create, update, delete: if false;
+    }
+
     // Receipt and purchase numbers can only move forward, so they cannot be reset to reuse a number.
     match /counters/{id} {
       allow read: if isActive();
@@ -551,13 +582,14 @@ service cloud.firestore {
     // Cash shifts: opened with a counted float and closed with a counted cash figure, by the same person.
     match /shifts/{id} {
       allow read: if isActive();
-      allow create: if can('pos', 'add') && request.resource.data.status == 'open' && request.resource.data.openedByUid == request.auth.uid;
-      allow update: if can('pos', 'edit') && resource.data.status == 'open' && request.resource.data.status == 'closed'
+      allow create: if can('pos', 'openShift') && request.resource.data.status == 'open' && request.resource.data.openedByUid == request.auth.uid
+        && !dayClosed(request.resource.data.get('date', ''));
+      allow update: if can('pos', 'closeShift') && resource.data.status == 'open' && !dayClosed(resource.data.get('date', '')) && request.resource.data.status == 'closed'
         && request.resource.data.closedByUid == request.auth.uid
         && request.resource.data.openedByUid == resource.data.openedByUid
         && request.resource.data.openingCash == resource.data.openingCash;
       // Deleting a shift record (for example a test shift) follows the Delete action on Sell. Sales are not changed.
-      allow delete: if can('pos', 'delete');
+      allow delete: if can('pos', 'deleteShift') && !dayClosed(resource.data.get('date', ''));
     }
 
     // Prescription register: append-only. Sales users record; readers of reports, accounting and the sale screen can view.
@@ -594,7 +626,7 @@ service cloud.firestore {
     // Voids: every bill, open bill, item or sale voided, with its reason. Kept for the record: no change or delete.
     match /voidedBills/{id} {
       allow read: if can('pos', 'view') || can('returns', 'view') || can('reports', 'view');
-      allow create: if can('pos', 'add');
+      allow create: if can('pos', 'void');
       allow update: if false;
       // Deleting a void record follows the Delete action on Sell.
       allow delete: if can('pos', 'delete');

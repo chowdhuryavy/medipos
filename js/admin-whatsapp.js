@@ -121,6 +121,10 @@ const TRIGGERS = [
   { key: "lpo", label: "Purchase order saved: send the LPO to the supplier", note: "Needs the supplier's phone number." },
   { key: "return", label: "Return saved: send the return / credit note to the customer", note: "Needs the customer's phone number." },
   { key: "stockAlert", label: "Every day: low stock and expiry alert to the staff numbers", note: "Items at or below reorder level, and batches expiring within 60 days." },
+  { key: "refillReminders", label: "Every day: refill reminders to customers who have not bought for 60 days", note: "Up to 50 customers a day, once every 60 days each. Needs the customer's phone number." },
+  { key: "birthdays", label: "Every day: birthday greetings to customers whose birthday is today", note: "Needs the birthday and phone number on the customer's record." },
+  { key: "voidAlerts", label: "Any sale voided: send the details to the shop owner", note: "Every full or partial void of a completed sale, with the items, refund, reason and who approved it. Goes to the owner numbers below." },
+  { key: "creditSale", label: "Sale on account: send the customer a balance notice", note: "Sent after a sale on account. Needs the customer's phone number." },
   { key: "reminders", label: "Every day: payment reminders to customers with an overdue balance", note: "Up to 50 customers a day. Needs a Payment reminder template approved by Meta." },
 ];
 
@@ -142,6 +146,7 @@ export async function viewWhatsAppTriggers(body) {
           <label class="check"><input type="checkbox" name="otpReset" ${otp.reset ? "checked" : ""} /> <span>Password reset codes</span></label>
           <label class="span-2">Authentication template name (from Meta)<input name="otpTemplate" value="${esc(cfg.otpTemplate || "")}" autocomplete="off" /></label>
         </fieldset>
+        <label class="span-2">Shop owner WhatsApp numbers (for void alerts, one per line or separated by commas)<textarea name="ownerPhones" rows="2">${esc(cfg.ownerPhones || "")}</textarea></label>
         <label class="span-2">Staff WhatsApp numbers for summaries and alerts (one per line or separated by commas)<textarea name="staffPhones" rows="3">${esc(cfg.staffPhones || "")}</textarea></label>
         <div class="form-actions span-2"><button class="btn primary" type="submit">${icon("check")}<span>Save triggers</span></button></div>
       </form>
@@ -154,6 +159,7 @@ export async function viewWhatsAppTriggers(body) {
       otp: { login: f.get("otpLogin") === "on", reset: f.get("otpReset") === "on" },
       otpTemplate: String(f.get("otpTemplate") || "").trim(),
       staffPhones: String(f.get("staffPhones") || "").trim(),
+      ownerPhones: String(f.get("ownerPhones") || "").trim(),
       updatedAt: serverTimestamp(),
     }, { merge: true });
     await audit("whatsapp.triggers", { triggers });

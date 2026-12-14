@@ -9,7 +9,7 @@ import { startUpdateWatch } from "./updates.js";
 import { firebaseConfig, APP_NAME, APP_VERSION } from "./config.js";
 import { designCredit } from "./credit.js";
 import { startIdleLogout, stopIdleLogout } from "./idle.js";
-import { session, roles, settings, whatsapp, icon, esc, can, loadSettings, DEFAULT_ROLES, openModal, toast, confirmBox, alertBox, withTimeout } from "./core.js";
+import { session, roles, settings, whatsapp, icon, esc, can, loadSettings, DEFAULT_ROLES, openModal, toast, confirmBox, alertBox, withTimeout, gateButtons } from "./core.js";
 import { startNotifications, toggleNotifications, runStockChecks } from "./notifications.js";
 import "./scanner.js";
 
@@ -20,6 +20,7 @@ const PAGES = {
   pos: "Sell",
   bills: "Bills",
   shift: "Cash shift",
+  nightclose: "Night close",
   import: "Import products",
   activity: "Staff activity",
   prescriptions: "Prescriptions",
@@ -48,14 +49,14 @@ const PAGES = {
 };
 const PAGE_TITLE = { ...PAGES, pos: "Point of Sale", partners: "Customers & Suppliers", admin: "Administration" };
 const PAGE_ICON = {
-  dashboard: "dashboard", pos: "cart", bills: "receipt", shift: "clock", import: "upload", activity: "history",
+  dashboard: "dashboard", pos: "cart", nightclose: "calendar", bills: "receipt", shift: "clock", import: "upload", activity: "history",
   reorder: "refresh", expiryactions: "calendar", aging: "wallet", vat: "file", alerts: "alert", staffsessions: "users", deliveries: "whatsapp", approvals: "check", livetoday: "sun", branches: "building", refill: "whatsapp", cyclecount: "sync",
   prescriptions: "pill", whatsapp: "whatsapp", phonebook: "phone", inventory: "inventory", purchasing: "truck",
   partners: "partners", accounting: "accounting", reports: "chart", salesreports: "currency", returns: "arrowLeft", admin: "admin",
 };
 // Each sidebar page has its own colour: a coloured tile behind its white icon.
 const PAGE_COLOR = {
-  dashboard: "#0ea5e9", pos: "#22c55e", bills: "#f97316", shift: "#6366f1", import: "#a855f7", activity: "#64748b",
+  dashboard: "#0ea5e9", pos: "#22c55e", nightclose: "#0f766e", bills: "#f97316", shift: "#6366f1", import: "#a855f7", activity: "#64748b",
   reorder: "#0d9488", expiryactions: "#b45309", aging: "#db2777", vat: "#0369a1", alerts: "#dc2626", staffsessions: "#475569", deliveries: "#128C7E", approvals: "#16a34a", livetoday: "#38bdf8", branches: "#0f766e", refill: "#075E54", cyclecount: "#a16207",
   prescriptions: "#ec4899", whatsapp: "#25D366", phonebook: "#14b8a6", inventory: "#ca8a04", purchasing: "#65a30d",
   partners: "#2563eb", accounting: "#7c3aed", reports: "#78716c", salesreports: "#c026d3", returns: "#be123c", admin: "#1e3a8a",
@@ -605,7 +606,7 @@ function navItems() {
 // Sidebar sections: pages are grouped by what people do with them. Pages not listed here go under "More".
 const NAV_GROUPS = [
   ["Today", ["dashboard", "livetoday", "alerts"]],
-  ["Sell", ["pos", "bills", "shift", "returns", "prescriptions"]],
+  ["Sell", ["pos", "bills", "shift", "returns", "prescriptions", "nightclose"]],
   ["Stock", ["inventory", "import", "cyclecount", "reorder", "expiryactions", "purchasing"]],
   ["Customers & suppliers", ["partners", "phonebook"]],
   ["WhatsApp", ["whatsapp", "deliveries", "refill"]],
@@ -787,6 +788,16 @@ async function route(opts = {}) {
     if (token !== routeToken) return;
     el.innerHTML = "";
     await withTimeout(mod.render(el), 25000);
+    gateButtons(el);
+    // Opened from a night close check: a link back to that day's end of day process.
+    const back = new URLSearchParams(location.hash.split("?")[1] || "").get("back");
+    if (back && back.includes("|")) {
+      const [target, day] = back.split("|");
+      const bar = document.createElement("div");
+      bar.className = "back-banner";
+      bar.innerHTML = `<a class="btn ghost sm" href="#/${esc(target)}?date=${encodeURIComponent(day)}&review=1">${icon("arrowLeft")}<span>Back to end of day process for ${esc(day)}</span></a>`;
+      el.prepend(bar);
+    }
     // After a save or delete, the same tab that was open is shown again.
     if (restoreTabs && restoreTabs.page === page) {
       const keep = restoreTabs.selectors;

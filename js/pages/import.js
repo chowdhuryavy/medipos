@@ -114,7 +114,7 @@ export async function render(el) {
         <form id="im-form" class="stack">
           <label>CSV file<input id="im-file" type="file" accept=".csv,text/csv" required /></label>
           <div id="im-preview"></div>
-          <div class="form-actions"><button class="btn primary" type="submit" id="im-go" disabled>${icon("check")}<span>Import products</span></button></div>
+          <div class="form-actions"><button class="btn primary" type="submit" id="im-go" data-needs="inventory:importProducts" disabled>${icon("check")}<span>Import products</span></button></div>
         </form>
       </section>
     </div>`;

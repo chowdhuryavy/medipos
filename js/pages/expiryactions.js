@@ -77,7 +77,7 @@ export async function render(el) {
             <td data-label="Surplus" class="r">${r.surplus}</td>
             <td data-label="Suggested action"><span class="badge ${ACTION_TEXT[r.action].cls}">${ACTION_TEXT[r.action].label}</span>
               ${r.discount ? `<small class="muted block">Start with about ${r.discount}% off the surplus</small>` : ""}
-              ${r.action === "write-off" && r.left > 0 ? `<button class="btn ghost sm" type="button" data-wo="${esc(r.b.id)}">${icon("trash")}<span>Write off ${r.left} as expired</span></button>` : ""}
+              ${r.action === "write-off" && r.left > 0 ? `<button class="btn ghost sm" data-needs="expiryactions:writeOffExpired" type="button" data-wo="${esc(r.b.id)}">${icon("trash")}<span>Write off ${r.left} as expired</span></button>` : ""}
               ${r.action === "return-or-discount" || r.action === "discount" ? `<small class="muted block">Sell it, discount it, or return it to the supplier from Purchasing</small>` : ""}</td>
           </tr>`).join("") || `<tr><td colspan="7" class="muted center">No batches expire in this period.</td></tr>`}</tbody>
       </table></div>`;

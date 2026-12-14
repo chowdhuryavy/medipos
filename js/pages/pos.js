@@ -1,6 +1,6 @@
 import { takeResumeBill } from "../handoff.js";
 import { reserveJv, writeVoucher, postWithVoucher } from "../journal.js";
-import { autoSendReceipt } from "../whatsapp-auto.js";
+import { autoSendReceipt, autoSendToParty } from "../whatsapp-auto.js";
 import { db, collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, query, where, orderBy, limit, runTransaction, serverTimestamp, increment, quietWrites } from "../firebase.js";
 import { post } from "../api.js";
 import { billTab } from "./bills.js";
@@ -96,9 +96,9 @@ export async function render(el) {
         </div>
         </div>
         ${settings.posServiceButtons ? `<div class="service-bar" role="group" aria-label="Services">
-          <button class="svc-btn" data-svc="recharge">${icon("plus")}<span>Mobile recharge</span></button>
-          <button class="svc-btn" data-svc="cashin">${icon("plus")}<span>Wallet cash-in</span></button>
-          <button class="svc-btn" data-svc="cashout">${icon("plus")}<span>Wallet cash-out</span></button>
+          <button class="svc-btn" data-needs="pos:recharge" data-svc="recharge">${icon("plus")}<span>Mobile recharge</span></button>
+          <button class="svc-btn" data-needs="pos:walletCashIn" data-svc="cashin">${icon("plus")}<span>Wallet cash-in</span></button>
+          <button class="svc-btn" data-needs="pos:walletCashOut" data-svc="cashout">${icon("plus")}<span>Wallet cash-out</span></button>
         </div>` : ""}
         <div class="cat-bar">
           <div class="cat-chips-wrap" id="p-catwrap">
@@ -127,7 +127,7 @@ export async function render(el) {
           <button type="button" class="act-tile" data-proxy="#p-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span><kbd>F2</kbd></button>
           <button type="button" class="act-tile" data-proxy="#p-hold"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><span>Hold Bill</span><kbd>F8</kbd></button>
           <button type="button" class="act-tile" data-proxy="#p-held"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Retrieve Bill</span></button>
-          <button type="button" class="act-tile" id="p-discbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>Discount</span></button>
+          <button type="button" class="act-tile" id="p-discbtn" data-needs="pos:discount"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>Discount</span></button>
         </div>
       </section>
 
@@ -1214,6 +1214,14 @@ export async function render(el) {
         invoiceNo: sale.invoiceNo, date: todayISO(), total: sale.total, items: sale.lines,
         customerId: customer?.id || null, paymentLabel: payRows.map((p) => p.method?.label).filter(Boolean).join(" + "),
       });
+      // Automatic WhatsApp balance notice when part of the sale went on the customer's account.
+      const onAccount = payRows.filter((r) => r.method?.credit).reduce((s, r) => s + (Number(r.applied) || 0), 0);
+      if (onAccount > 0 && customer?.phone) {
+        autoSendToParty("creditSale", {
+          phone: customer.phone, docKey: "creditNotice", recipient: "customers", name: customer.name || "",
+          data: { ref: sale.invoiceNo || "", date: todayISO(), total: sale.total, items: (sale.lines || []).map((i) => ({ name: i.name, qty: i.qty, total: Number(i.lineTotal) || 0 })), balance: (Number(customer.balance) || 0) + onAccount },
+        });
+      }
       afterSale(lines, sale);
       clearBill();
       paintGrid();
@@ -1484,6 +1492,7 @@ async function completeSale({ lines, billDisc = null, payments, customer, tender
       branch: session.branch || settings.shopName || "",
       items,
       subtotal: goods.subtotal, discount: goods.discount, discountPct: storedPct,
+      serviceTypes: [...new Set(services.map((s) => s.serviceType))],
       billDiscount: billDisc ? { name: billDisc.name || "", mode: billDisc.mode, value: Number(billDisc.value) || 0, reference: billDisc.reference || "" } : null,
       net: saleNet, vat: goods.vat, total: saleTotal, cogs: cogsTotal, priceExtra,
       serviceFees: feesTotal, serviceCount: services.length, transfersIn, transfersOut, collect,

@@ -87,8 +87,8 @@ export async function render(el) {
           <option value="inactive">Inactive</option>
         </select>
         <div class="grow"></div>
-        <button class="btn ghost" id="i-stock">${icon("sync")}<span>Stock in / out</span></button>
-        <button class="btn primary" id="i-new">${icon("plus")}<span>New product</span></button>
+        <button class="btn ghost" id="i-stock" data-needs="inventory:stockMove">${icon("sync")}<span>Stock in / out</span></button>
+        <button class="btn primary" id="i-new" data-needs="inventory:newProduct">${icon("plus")}<span>New product</span></button>
       </div>
       <div class="table-wrap">
         <table class="stack-mobile" id="i-table">
@@ -135,12 +135,12 @@ export async function render(el) {
         <td data-label="Next expiry">${r.nearest ? `<span class="badge ${r.expiredQty ? "danger" : r.soonQty ? "warn" : "ok"}">${esc(r.nearest)}</span>` : "—"}</td>
         <td data-label="Value" class="r">${money(r.value)}</td>
         <td class="actions">
-          <button class="icon-btn sm" data-adjust="${esc(r.id)}" aria-label="Adjust stock">${icon("sync")}</button>
-          <button class="icon-btn sm" data-edit="${esc(r.id)}" aria-label="Edit product">${icon("edit")}</button>
+          <button class="icon-btn sm" data-needs="inventory:stockMove" data-adjust="${esc(r.id)}" aria-label="Adjust stock">${icon("sync")}</button>
+          <button class="icon-btn sm" data-needs="inventory:editProduct" data-edit="${esc(r.id)}" aria-label="Edit product">${icon("edit")}</button>
           ${active(r)
-            ? `<button class="icon-btn sm hover-danger" data-off="${esc(r.id)}" aria-label="Deactivate" title="Deactivate: hide from sale and purchase, keep the record">${icon("trash")}</button>`
-            : `<button class="icon-btn sm" data-on="${esc(r.id)}" aria-label="Reactivate">${icon("check")}</button>
-              <button class="icon-btn sm hover-danger" data-purge="${esc(r.id)}" aria-label="Delete permanently" ${(Number(r.stock) || 0) > 0 ? "disabled" : ""} title="${(Number(r.stock) || 0) > 0 ? "Inactive, but still has stock: adjust the stock to zero before deleting" : "Delete permanently"}">${icon("trash")}</button>`}
+            ? `<button class="icon-btn sm hover-danger" data-needs="inventory:deactivate" data-off="${esc(r.id)}" aria-label="Deactivate" title="Deactivate: hide from sale and purchase, keep the record">${icon("trash")}</button>`
+            : `<button class="icon-btn sm" data-needs="inventory:deactivate" data-on="${esc(r.id)}" aria-label="Reactivate">${icon("check")}</button>
+              <button class="icon-btn sm hover-danger" data-needs="inventory:purgeProduct" data-purge="${esc(r.id)}" aria-label="Delete permanently" ${(Number(r.stock) || 0) > 0 ? "disabled" : ""} title="${(Number(r.stock) || 0) > 0 ? "Inactive, but still has stock: adjust the stock to zero before deleting" : "Delete permanently"}">${icon("trash")}</button>`}
         </td>
       </tr>`).join("") || `<tr><td colspan="10" class="muted center">No products match. Try another search or filter.</td></tr>`;
   }

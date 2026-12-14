@@ -16,7 +16,7 @@ import { nextExpenseCode, expenseCategories } from "../expense-categories.js";
 import { showRouteLoader, hideRouteLoader, LOADING_STYLES } from "../splash.js";
 import {
   session, roles, DEFAULT_ROLES, WRITE_AREAS, settings, DEFAULT_SETTINGS, esc, icon, toast, openModal, confirmBox, alertBox,
-  audit, ensureChartOfAccounts, fmtDateTime, money, ACTIONS, AREA_OF_PAGE, actionsFromLists, actOn, canAct,
+  audit, ensureChartOfAccounts, fmtDateTime, money, ACTIONS, AREA_OF_PAGE, actionsFromLists, actOn, canAct, BUTTONS, BUTTON_LABEL,
 } from "../core.js";
 
 const WRITE_LABEL = {
@@ -56,7 +56,7 @@ const TABS = [
   ["audit", "Activity log", "search"],
 ];
 const PAGE_NAMES = {
-  dashboard: "Dashboard", pos: "Sell", shift: "Cash shift", prescriptions: "Prescriptions & doctors", whatsapp: "WhatsApp inbox and sending", phonebook: "Phonebook (saved numbers)", inventory: "Inventory", import: "Import products", purchasing: "Purchasing", partners: "Customers & suppliers",
+  dashboard: "Dashboard", pos: "Sell", nightclose: "Night close", shift: "Cash shift", prescriptions: "Prescriptions & doctors", whatsapp: "WhatsApp inbox and sending", phonebook: "Phonebook (saved numbers)", inventory: "Inventory", import: "Import products", purchasing: "Purchasing", partners: "Customers & suppliers",
   accounting: "Accounting", reports: "Business reports", returns: "Returns & voids", activity: "Staff activity", admin: "Administration",
   "admin-staff": "Admin · Staff and locked accounts", "admin-settings": "Admin · Shop & rules, app version, health and button style",
   "admin-lists": "Admin · Lists & payments", "admin-discounts": "Admin · Discounts", "admin-roles": "Admin · Role access",
@@ -1177,7 +1177,16 @@ function viewRoles(body) {
             ? `<td class="c"><span class="mx-dot">—</span></td>`
             : `<td class="c mx-me"><label class="mx-toggle"><input type="checkbox" name="act__${p}__${act}" ${locked || (acts[p] || []).includes(act) ? "checked" : ""} ${locked ? "disabled" : ""} aria-label="${ROLE_ACT_LABEL[act]} ${esc(PAGE_NAMES[p])}" /><span></span></label></td>`).join("")}
         </tr>`).join("")}</tbody>
-    </table></div>`;
+    </table></div>
+    ${Object.keys(BUTTONS).length ? `<h4 class="mx-subhead">Buttons</h4>
+    <div class="table-wrap"><table class="mx-table">
+      <thead><tr><th>Button</th><th class="c mx-me">Allowed</th></tr></thead>
+      <tbody>${Object.entries(BUTTONS).flatMap(([p, list]) => list.map((b) => `
+        <tr>
+          <th scope="row"><span class="mx-name"><span>${esc(PAGE_NAMES[p])}<small class="mx-desc">${esc(b.label)}</small></span></span></th>
+          <td class="c mx-me"><label class="mx-toggle"><input type="checkbox" name="act__${p}__${b.key}" ${locked || (acts[p] || []).includes(b.key) ? "checked" : ""} ${locked ? "disabled" : ""} aria-label="${esc(b.label)} in ${esc(PAGE_NAMES[p])}" /><span></span></label></td>
+        </tr>`)).join("")}</tbody>
+    </table></div>` : ""}`;
 
   // How many screens allow each action, for the summary column.
   const actionTotals = (acts) => ACTIONS
@@ -1296,7 +1305,7 @@ function viewRoles(body) {
           const existing = (!isNew && roles[key]?.actions) || {};
           for (const p of PAGE_KEYS) {
             if (!viewerSees(p)) { if (existing[p]) actions[p] = existing[p]; continue; }
-            const acts = ACTIONS.filter((a) => actOn(p, a) && f.get(`act__${p}__${a}`) === "on");
+            const acts = [...ACTIONS, ...(BUTTONS[p] || []).map((b) => b.key)].filter((a) => actOn(p, a) && f.get(`act__${p}__${a}`) === "on");
             if (acts.length && !acts.includes("view")) acts.unshift("view");
             if (acts.includes("view")) actions[p] = acts;
           }
@@ -1612,7 +1621,7 @@ function renderStaffAccess(root, u, { close, reload }) {
       const has = hasAct(p, act);
       const inRole = (roleActions(st.role)[p] || []).includes(act);
       const mode = isAdminRole() || has === inRole ? "role" : has ? "allow" : "deny";
-      return `<td class="c mx-me"><select class="mx-state mx-${mode}" data-pact="${p}" data-act="${act}" aria-label="${esc(ACT_LABEL[act])} ${esc(PAGE_NAMES[p])} for this person" ${isAdminRole() ? "disabled" : ""}>
+      return `<td class="c mx-me"><select class="mx-state mx-${mode}" data-pact="${p}" data-act="${act}" aria-label="${esc(ACT_LABEL[act] || BUTTON_LABEL[act])} ${esc(PAGE_NAMES[p])} for this person" ${isAdminRole() ? "disabled" : ""}>
         <option value="role" ${mode === "role" ? "selected" : ""}>Role: ${inRole ? "yes" : "no"}</option>
         <option value="allow" ${mode === "allow" ? "selected" : ""}>Allow</option>
         <option value="deny" ${mode === "deny" ? "selected" : ""}>Deny</option>
@@ -1629,11 +1638,24 @@ function renderStaffAccess(root, u, { close, reload }) {
         </tr>`;
     }).join("");
     const head = `<tr><th>Screen</th>${ACTIONS.map((a) => `<th class="c mx-me">${ACT_LABEL[a]}</th>`).join("")}<th class="c">Compared to role</th></tr>`;
+    // Buttons with their own permission, one row each.
+    const buttonRows = Object.entries(BUTTONS).flatMap(([p, list]) => list.map((b) => {
+      const inRole = (roleActions(st.role)[p] || []).includes(b.key);
+      const status = isAdminRole() ? `<span class="mx-same">Always</span>` : (hasAct(p, b.key) === inRole ? `<span class="mx-same">Same as role</span>` : `<span class="mx-add">Changed</span>`);
+      return `<tr><th scope="row"><span class="mx-name"><span>${esc(PAGE_NAMES[p])}<small class="mx-desc">${esc(b.label)}</small></span></span></th>
+        ${cell(p, b.key)}<td class="c">${status}</td></tr>`;
+    })).join("");
+    const buttonsTable = buttonRows ? `
+      <h4 class="mx-subhead">Buttons</h4>
+      <div class="table-wrap"><table class="mx-table">
+        <thead><tr><th>Button</th><th class="c mx-me">Allowed</th><th class="c">Compared to role</th></tr></thead>
+        <tbody>${buttonRows}</tbody>
+      </table></div>` : "";
     return `
       <div class="table-wrap"><table class="mx-table">
         <thead>${head}</thead>
         <tbody>${rows}</tbody>
-      </table></div>`;
+      </table></div>${buttonsTable}`;
   };
   const matrixCard = () => `
     <section class="card">

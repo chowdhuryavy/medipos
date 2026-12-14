@@ -3099,3 +3099,25 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 .empty-note { border: 1px dashed var(--line, #cfd6dd); border-radius: 10px; padding: 14px 16px; margin: 10px 0; background: var(--surface-2, transparent); }
 .empty-note strong { display: block; margin-bottom: 4px; }
 .empty-note p { margin: 0; }
+
+/* Anything marked hidden stays hidden, including buttons removed by permission. */
+[hidden] { display: none !important; }
+
+/* Heading above the button permission table */
+.mx-subhead { margin: 18px 0 8px; font-size: 14px; }
+
+/* Night close: the End of day report shown under a day. */
+.nc-report { padding: 12px 4px; }
+.nc-report h4 { margin: 0 0 6px; }
+.nc-report h5 { margin: 14px 0 6px; }
+.nc-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 8px 0; }
+.nc-cards > div { display: flex; flex-direction: column; padding: 8px 10px; border: 1px solid var(--line, #e2e8f0); border-radius: 10px; }
+
+/* Night close: report date and print. */
+.nc-filter { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 8px; }
+@media print {
+  body * { visibility: hidden !important; }
+  .nc-print-area, .nc-print-area * { visibility: visible !important; }
+  .nc-print-area { position: absolute; left: 0; top: 0; width: 100%; }
+  .nc-filter, .back-banner, .sidebar, .topbar { display: none !important; }
+}

@@ -33,7 +33,7 @@ function paint(body, type, list, reload) {
     <div class="toolbar">
       <div class="search-bar">${icon("search")}<input id="pt-q" type="search" placeholder="Search by name or phone" /></div>
       <div class="grow"></div>
-      <button class="btn primary" id="pt-new">${icon("plus")}<span>New ${isCustomer ? "customer" : "supplier"}</span></button>
+      <button class="btn primary" id="pt-new" data-needs="partners:newPartner">${icon("plus")}<span>New ${isCustomer ? "customer" : "supplier"}</span></button>
     </div>
     <div class="table-wrap"><table class="stack-mobile">
       <thead><tr><th>Name</th><th>Phone</th><th>${isCustomer ? "Credit limit" : "Terms"}</th><th class="r">${isCustomer ? "Owes you" : "You owe"}</th><th></th></tr></thead>
@@ -51,9 +51,9 @@ function paint(body, type, list, reload) {
         <td data-label="${isCustomer ? "Credit limit" : "Terms"}">${isCustomer ? money(r.creditLimit || 0) : (r.creditDays ? `${r.creditDays} days${r.creditLimit ? ` · limit ${money(r.creditLimit)}` : ""}` : esc(r.terms || "—"))}</td>
         <td data-label="Balance" class="r"><span class="badge ${(r.balance || 0) > 0 ? "warn" : "ok"}">${money(r.balance || 0)}</span></td>
         <td class="actions">
-          ${(r.balance || 0) > 0 ? `<button class="btn ghost sm" data-settle="${esc(r.id)}">${isCustomer ? "Receive" : "Pay"}</button>` : ""}
-          <button class="icon-btn sm" data-edit="${esc(r.id)}" aria-label="Edit">${icon("edit")}</button>
-          ${canDelete ? `<button class="icon-btn sm hover-danger" data-del="${esc(r.id)}" aria-label="Delete">${icon("trash")}</button>` : ""}
+          ${(r.balance || 0) > 0 ? `<button class="btn ghost sm" data-needs="partners:settleBalance" data-settle="${esc(r.id)}">${isCustomer ? "Receive" : "Pay"}</button>` : ""}
+          <button class="icon-btn sm" data-needs="partners:editPartner" data-edit="${esc(r.id)}" aria-label="Edit">${icon("edit")}</button>
+          ${canDelete ? `<button class="icon-btn sm hover-danger" data-needs="partners:deletePartner" data-del="${esc(r.id)}" aria-label="Delete">${icon("trash")}</button>` : ""}
         </td>
       </tr>`).join("") || `<tr><td colspan="5" class="muted center">Nothing here yet. Tap “New” to add one.</td></tr>`;
   };
@@ -86,7 +86,8 @@ function openForm(type, p, reload) {
       <label>Email<input name="email" type="email" inputmode="email" value="${esc(p?.email || "")}" /></label>
       <label class="span-2">Address<input name="address" value="${esc(p?.address || "")}" /></label>
       ${isCustomer
-        ? `<label>Credit limit<input name="creditLimit" type="number" inputmode="decimal" min="0" step="0.01" value="${p?.creditLimit ?? 0}" /></label>`
+        ? `<label>Credit limit<input name="creditLimit" type="number" inputmode="decimal" min="0" step="0.01" value="${p?.creditLimit ?? 0}" /></label>
+           <label>Birthday<input name="birthday" type="date" value="${esc(p?.birthday || "")}" /></label>`
         : `<label>Credit period (days)<input name="creditDays" type="number" inputmode="numeric" min="0" step="1" placeholder="0 = pay on purchase" value="${p?.creditDays ?? 0}" /></label>
            <label>Credit limit<input name="creditLimit" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0 = no limit" value="${p?.creditLimit ?? 0}" /></label>
            <label class="span-2">Terms note<input name="terms" placeholder="e.g. 2% discount if paid within 7 days" value="${esc(p?.terms || "")}" /></label>`}
@@ -107,7 +108,10 @@ function openForm(type, p, reload) {
         updatedAt: serverTimestamp(),
       };
       if (!data.name) return fieldError(e.target, "name", "Name is required");
-      if (isCustomer) data.creditLimit = Number(fd.get("creditLimit")) || 0;
+      if (isCustomer) {
+        data.creditLimit = Number(fd.get("creditLimit")) || 0;
+        data.birthday = String(fd.get("birthday") || "");
+      }
       else {
         data.terms = String(fd.get("terms") || "").trim();
         data.creditDays = Math.max(0, Math.round(Number(fd.get("creditDays")) || 0));

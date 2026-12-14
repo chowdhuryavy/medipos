@@ -6,6 +6,8 @@ import { httpError } from "./errors.js";
 import { loadPolicy, consumeApproval } from "./approvals.js";
 import { needsApprovalFor } from "../js/approval-core.js";
 import { localNow } from "./report-job.js";
+import { notifyVoid } from "./whatsapp.js";
+import { assertDayOpen } from "./nightclose.js";
 import { planReturn, applyAgg, summarize, returnJournal, refundSplits, fullyReturned, round2, ACCOUNTS } from "./till-calc.js";
 
 const DEFAULT_TZ = "Asia/Qatar";
@@ -58,6 +60,13 @@ export async function staffCan(staff, page, writeArea) {
 /** Records a return or a void. Stock and money go back in one transaction, and the journal gets a numbered reversal. */
 export async function processReturn(staff, body) {
   await staffCan(staff, "returns", "pos");
+  // Each button has its own saved permission: a return, a void of selected items, a void of the whole sale, or a reopen.
+  const isVoid = body.kind === "void";
+  if (isVoid && body.reopen === true) await staffActs(staff, "pos", "reopenSale");
+  else if (isVoid) {
+    await staffActs(staff, "pos", "void");
+    await staffActs(staff, "returns", Array.isArray(body.lines) && body.lines.length ? "voidItems" : "voidSale");
+  } else await staffActs(staff, "returns", "returnItems");
   const kind = body.kind === "void" ? "void" : "return";
   const reason = String(body.reason || "").trim();
   if (reason.length < 3) throw httpError(400, "Write the reason for this (at least 3 letters).");
@@ -76,11 +85,13 @@ export async function processReturn(staff, body) {
   const jvRef = db.collection("journal").doc();
   const shop = general.shopName || "";
 
-  return db.runTransaction(async (tx) => {
+  let alertInfo = null;
+  const result = await db.runTransaction(async (tx) => {
     const sSnap = await tx.get(saleRef);
     if (!sSnap.exists) throw httpError(404, "Sale not found.");
     const sale = sSnap.data();
     if (sale.status === "voided") throw httpError(400, "This sale was already voided.");
+    await assertDayOpen(tx, db, sale.date);
     const aSnap = await tx.get(aggRef);
     const agg = aSnap.exists ? aSnap.data() : {};
     const method = (general.paymentMethods || []).find((m) => m.key === sale.payment) || { account: sale.paymentAccount, credit: sale.payment === "credit" };
@@ -189,7 +200,14 @@ export async function processReturn(staff, body) {
       details: { invoiceNo: sale.invoiceNo, total: totals.total, approvedBy: approverInfo.name, jvNo, reason },
       at: FieldValue.serverTimestamp(),
     });
+    alertInfo = {
+      ref: sale.invoiceNo, date: shopDate, status: newStatus, customer: sale.customerName || "Walk-in",
+      items: plan.map((p) => ({ name: p.name, qty: p.qty, total: p.total })), total: totals.total,
+      reason, staff: staff.name, approver: approverInfo.name, jvNo,
+    };
     return { ok: true, returnId: retRef.id, jvNo, refund: totals.total, status: newStatus, approvedBy: approverInfo.name };
   });
+  if (kind === "void" && alertInfo) await notifyVoid(alertInfo);
+  return result;
 }
 
