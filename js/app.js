@@ -600,11 +600,14 @@ function navItems() {
 
 // Sidebar sections: pages are grouped by what people do with them. Pages not listed here go under "More".
 const NAV_GROUPS = [
-  ["Sell", ["dashboard", "livetoday", "pos", "bills", "shift", "prescriptions", "refill", "whatsapp"]],
-  ["Stock & parties", ["inventory", "cyclecount", "reorder", "expiryactions", "import", "purchasing", "partners", "phonebook"]],
-  ["Money & reports", ["accounting", "approvals", "branches", "aging", "vat", "alerts", "staffsessions", "deliveries", "reports"]],
+  ["Today", ["dashboard", "livetoday", "alerts"]],
+  ["Sell", ["pos", "bills", "shift", "returns", "prescriptions"]],
+  ["Stock", ["inventory", "import", "cyclecount", "reorder", "expiryactions", "purchasing"]],
+  ["Customers & suppliers", ["partners", "aging", "phonebook", "whatsapp", "deliveries", "refill"]],
+  ["Accounting & reports", ["accounting", "approvals", "vat", "reports", "salesreports", "branches"]],
+  ["Team & admin", ["staffsessions", "activity", "admin"]],
 ];
-// Administration is not listed here, so it sits in "More" with Returns.
+// Every screen has one group above. "More" only catches a screen that is in none of them.
 // Groups kept at the bottom of the sidebar, under the other pages.
 const PINNED_GROUPS = [];
 function navLinks(groups, withHeader = true) {
