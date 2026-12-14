@@ -1,5 +1,5 @@
 import { shopZone, shiftISO } from "../js/timezones.js";
-import { businessDateFrom, RECORD_WINDOW_DAYS } from "../js/business-date.js";
+import { businessDateFrom, clampToStart, isDay, RECORD_WINDOW_DAYS } from "../js/business-date.js";
 // Night close: once a day is closed, its POS records (sales, returns, voids and cash shifts) are frozen.
 // Only someone with Close day or Reopen day (Night close on the Role access screen) can change that.
 import { FieldValue } from "firebase-admin/firestore";
@@ -99,7 +99,7 @@ export async function currentBusinessDate(db, general, now = new Date()) {
   const snap = await db.collection("nightCloses").where("date", ">=", shiftISO(calendar, -RECORD_WINDOW_DAYS)).get();
   const map = new Map();
   snap.forEach((d) => map.set(d.id, d.data().status));
-  return businessDateFrom(map) || businessDateOf(now, general, tz);
+  return clampToStart(businessDateFrom(map) || businessDateOf(now, general, tz), general.operationStart);
 }
 
 /** The business date: the calendar date, but until the night run time it is still the previous day (clock fallback). */
@@ -144,6 +144,7 @@ export async function runAutoNightRun(now = new Date()) {
   const { date, minutes } = localNow(now, tz);
   if (minutes < runMinutesOf(general)) return { skipped: "before the run time" };
   const target = previousDay(date);
+  if (isDay(general.operationStart) && target < general.operationStart) return { skipped: `${target} is before the operation start date` };
   // An older day that nobody has closed is left for a person to close; the run never skips over it.
   const business = await currentBusinessDate(db, general, now);
   if (business < target) return { skipped: `${business} is still open, so the run waits for a person to close it` };

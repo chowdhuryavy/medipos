@@ -313,6 +313,7 @@ const FIELDS = [
   ["Automatic night run", [
     ["nightRunEnabled", "Run the night close automatically at the time below", "bool"],
     ["nightRunTime", "Night run time, 24-hour (e.g. 02:00). The business date changes at this time and the previous day is closed then.", "text"],
+    ["operationStart", "Operation start date (yyyy-mm-dd). The business starts on this day, and earlier days are not processed. Leave empty to start from the first record.", "text"],
   ]],
   ["Money & tax", [
     ["currency", "Currency code (e.g. QAR, SAR, USD, AED, BDT)", "text"],

@@ -5,7 +5,7 @@ import { onAction, esc, money, icon, toast, confirmBox, openModal, todayISO, set
 import { post } from "../api.js";
 import { branding, shopNameFull } from "../branding.js";
 
-const TABS = [["report", "End of day report", "reports"], ["process", "End of day process", "check"], ["log", "Reopen log", "history"]];
+const TABS = [["report", "End of day report", "reports"], ["process", "End of day process", "check"], ["months", "Closed months", "calendar"], ["log", "Reopen log", "history"]];
 const KINDS = [
   ["full", "Full end of day report"], ["sales", "Sales summary"], ["items", "Item sales and profit"], ["payments", "Payments"],
   ["discounts", "Discounts"], ["customers", "Customers"], ["returns", "Returns and voids"], ["shifts", "Cash shifts"],
@@ -54,7 +54,7 @@ export async function render(el) {
 
 async function loadCloses(el) {
   try {
-    const snap = await getDocs(query(collection(db, "nightCloses"), orderBy("date", "desc"), limit(60)));
+    const snap = await getDocs(query(collection(db, "nightCloses"), orderBy("date", "desc"), limit(400)));
     closes = new Map(snap.docs.map((d) => [d.id, d.data()]));
     return true;
   } catch (err) {
@@ -75,6 +75,7 @@ function showTab(el, tab) {
   const view = el.querySelector("#nc-view");
   if (tab === "report") return reportView(el, view);
   if (tab === "process") return processView(el, view);
+  if (tab === "months") return monthsView(el, view);
   return logView(view);
 }
 
@@ -340,11 +341,12 @@ function reportHtml(kind, d) {
 /* ───────── End of day process ───────── */
 
 function processView(el, view) {
-  const days = Array.from({ length: 15 }, (_, i) => shiftDay(today, -i));
+  // Only the current business date is processed here. Earlier days are in the report (date picker) and the Reopen log.
+  const days = [today];
   view.innerHTML = `
     <section class="card">
       <header class="card-head"><h3>${icon("check")}<span>End of day process</span></h3></header>
-      <p class="muted small eod-note">A closed day is frozen. Closing runs the checks, records any warnings with the day, and saves it. Reopening needs a reason.</p>
+      <p class="muted small eod-note">Only the current business date is listed. Closing runs the checks, records any warnings with the day, and saves it. Earlier days are in the End of day report (choose the date) and the Reopen log.</p>
       <ul class="eod-list">
         ${days.map((d) => {
           const rec = closes.get(d);
@@ -376,6 +378,51 @@ function processView(el, view) {
   view.querySelectorAll("[data-report]").forEach((b) => b.addEventListener("click", () => { reportDate = b.dataset.report; showTab(el, "report"); }));
   view.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => openReview(el, b.dataset.close)));
   view.querySelectorAll("[data-reopen]").forEach((b) => b.addEventListener("click", () => reopenDay(el, b.dataset.reopen)));
+}
+
+/* ───────── Closed months ───────── */
+
+/** Closed days grouped by month, each month opens to its days. Days before the operation start date are left out. */
+function monthsView(el, view) {
+  const start = settings.operationStart;
+  const byMonth = new Map();
+  for (const [date, rec] of closes) {
+    if (rec.status !== "closed" && rec.status !== "reopened") continue;
+    if (start && /^\d{4}-\d{2}-\d{2}$/.test(start) && date < start) continue;
+    const m = date.slice(0, 7);
+    if (!byMonth.has(m)) byMonth.set(m, []);
+    byMonth.get(m).push({ date, rec });
+  }
+  const months = [...byMonth.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
+  const label = (m) => {
+    const [y, mo] = m.split("-").map(Number);
+    return new Date(y, mo - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  };
+  view.innerHTML = `
+    <section class="card">
+      <header class="card-head"><h3>${icon("calendar")}<span>Closed months</span></h3></header>
+      <p class="muted small eod-note">Each month lists its closed days. Open a month to see its days, the report for a day, or reopen a day.</p>
+      ${months.length ? months.map(([m, days]) => {
+        const closed = days.filter((d) => d.rec.status === "closed");
+        const sales = closed.reduce((t, d) => t + num(d.rec.summary?.sales), 0);
+        const net = closed.reduce((t, d) => t + num(d.rec.summary?.net), 0);
+        return `<details class="eod-month">
+          <summary><strong>${esc(label(m))}</strong>
+            <span class="muted small">${closed.length} closed${days.length > closed.length ? `, ${days.length - closed.length} reopened` : ""} · ${num(sales)} sales · Net ${money(net)}</span></summary>
+          <ul class="eod-list">${days.sort((a, b) => (a.date < b.date ? 1 : -1)).map(({ date, rec }) => `
+            <li class="eod-row">
+              <div class="eod-day"><strong>${date}</strong><span class="eod-meta"><span class="pill ${rec.status === "closed" ? "ok" : ""}">${rec.status === "closed" ? "Closed" : "Reopened"}</span></span></div>
+              <div class="eod-figs">${rec.summary ? `<span><small>Sales</small>${num(rec.summary.sales)}</span><span><small>Net</small>${money(rec.summary.net || 0)}</span>` : ""}</div>
+              <div class="eod-actions">
+                <button class="btn ghost sm" type="button" data-mreport="${date}">${icon("reports")}<span>Report</span></button>
+                ${rec.status === "closed" ? `<button class="btn ghost sm" type="button" data-mreopen="${date}" data-needs="nightclose:reopenDay">${icon("arrowLeft")}<span>Reopen day</span></button>` : ""}
+              </div>
+            </li>`).join("")}</ul>
+        </details>`;
+      }).join("") : `<div class="empty-state">${icon("calendar")}<h3>No closed months yet</h3><p class="muted">Closed days appear here, grouped by month.</p></div>`}
+    </section>`;
+  view.querySelectorAll("[data-mreport]").forEach((b) => b.addEventListener("click", () => { reportDate = b.dataset.mreport; showTab(el, "report"); }));
+  view.querySelectorAll("[data-mreopen]").forEach((b) => b.addEventListener("click", () => reopenDay(el, b.dataset.mreopen)));
 }
 
 /* ───────── Reopen log ───────── */

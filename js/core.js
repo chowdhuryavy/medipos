@@ -1,7 +1,7 @@
 import { shopZone, dateIn, minutesIn, shiftISO, stampIn } from "./timezones.js";
 import { DEFAULT_EMAIL_FOOTER, DEFAULT_OTP_MINUTES } from "./email-defaults.js";
 import { db, doc, getDoc, setDoc, addDoc, collection, serverTimestamp, sessionId } from "./firebase.js";
-import { businessDateFrom } from "./business-date.js";
+import { businessDateFrom, clampToStart } from "./business-date.js";
 
 /* ───────────────────────── admin-editable settings ─────────────────────────
    Defaults live here. The admin overrides them in Firestore
@@ -11,6 +11,8 @@ export const DEFAULT_SETTINGS = {
   // Automatic night run: when on, the business date changes at this time and the previous day is closed then.
   nightRunEnabled: false,
   nightRunTime: "02:00",
+  // Operation start date (yyyy-mm-dd): the business starts on this day. Empty means no start date.
+  operationStart: "",
   shopName: "My Pharmacy",
   shopAddress: "",
   shopPhone: "",
@@ -375,11 +377,10 @@ const runMinutesFor = (cfg) => {
 export function businessDate(now = new Date(), cfg = settings) {
   const zone = shopZoneNow(cfg);
   const fromRecords = dayStatus ? businessDateFrom(dayStatus) : null;
-  if (fromRecords) return fromRecords;
+  if (fromRecords) return clampToStart(fromRecords, cfg?.operationStart);
   const calendar = dateIn(now, zone);
-  if (!cfg?.nightRunEnabled) return calendar;
-  if (minutesIn(now, zone) >= runMinutesFor(cfg)) return calendar;
-  return shiftISO(calendar, -1);
+  if (!cfg?.nightRunEnabled || minutesIn(now, zone) >= runMinutesFor(cfg)) return clampToStart(calendar, cfg?.operationStart);
+  return clampToStart(shiftISO(calendar, -1), cfg?.operationStart);
 }
 /** The actual date on this device (the system or computer date). */
 const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
