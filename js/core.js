@@ -93,16 +93,20 @@ export const DEFAULT_ROLES = {
   accountant:  { label: "Accountant",    pages: ["dashboard", "accounting", "reports", "aging", "vat", "purchasing", "partners", "phonebook"], write: ["accounting"] },
 };
 
+// Every screen the Administrator gets, always: the built-in list, the screens that were added later, and all of Administration.
+// Nothing saved for the admin (a role matrix or a personal access list) can take these away.
+export const ADMIN_SCREENS = [...new Set([...DEFAULT_ROLES.admin.pages, "import", "activity", "prescriptions", "salesreports", ...ADMIN_PAGES])];
+
 // Filled by loadSettings() from settings/roles in Firestore; edited by the admin.
 export const roles = structuredClone(DEFAULT_ROLES);
 
 export const session = { uid: null, name: "", email: "", role: null, access: null, branch: "" };
 // A person's own screens and areas (set by an administrator) replace the role's lists; null means the role's lists apply.
-export const effectivePages = () => session.access?.pages ?? roles[session.role]?.pages ?? [];
-export const effectiveWrite = () => session.access?.write ?? roles[session.role]?.write ?? [];
+export const effectivePages = () => session.role === "admin" ? ADMIN_SCREENS : (session.access?.pages ?? roles[session.role]?.pages ?? []);
+export const effectiveWrite = () => session.role === "admin" ? [...WRITE_AREAS] : (session.access?.write ?? roles[session.role]?.write ?? []);
 
-export const can = (page) => !!session.role && effectivePages().includes(page);
-export const canWrite = (area) => !!session.role && effectiveWrite().includes(area);
+export const can = (page) => session.role === "admin" || (!!session.role && effectivePages().includes(page));
+export const canWrite = (area) => session.role === "admin" || (!!session.role && effectiveWrite().includes(area));
 
 /* Per-screen actions: view, add, edit, delete, print. Matches the rules: add/edit/delete follow the screen's data area. */
 export const ACTIONS = ["view", "add", "edit", "delete", "print", "close"];
@@ -127,7 +131,9 @@ export function actionsFromLists(pages = [], write = []) {
   return out;
 }
 // A person's own actions win; otherwise the role's actions; otherwise the older lists.
-export const effectiveActions = () => session.access
+export const effectiveActions = () => session.role === "admin"
+  ? actionsFromLists(ADMIN_SCREENS, WRITE_AREAS)
+  : session.access
   ? (session.access.actions ?? actionsFromLists(session.access.pages || [], session.access.write || []))
   : (roles[session.role]?.actions ?? actionsFromLists(effectivePages(), effectiveWrite()));
 export const canAct = (page, act) => session.role === "admin" || (!!session.role && (effectiveActions()[page] || []).includes(act));
@@ -161,15 +167,18 @@ export function withTimeout(promise, ms = 15000) {
 
 /** Loads shop settings and role permissions from Firestore, merged over the defaults. */
 export async function loadSettings() {
-  const g = await getDoc(doc(db, "settings", "general"));
+  // The three settings documents are read together, so start-up waits for one round trip, not three.
+  const [g, w, r] = await Promise.all([
+    getDoc(doc(db, "settings", "general")),
+    getDoc(doc(db, "settings", "whatsapp")).catch(() => null),
+    getDoc(doc(db, "settings", "roles")),
+  ]);
   Object.assign(settings, structuredClone(DEFAULT_SETTINGS), g.exists() ? g.data() : {});
   applyAppFont();
-  const w = await getDoc(doc(db, "settings", "whatsapp")).catch(() => null);
   const wd = w?.exists() ? w.data() : {};
   whatsapp.enabled = wd.enabled === true;
   whatsapp.active = wd.active === true;
   whatsapp.cfg = wd;
-  const r = await getDoc(doc(db, "settings", "roles"));
   const saved = r.exists() ? r.data() : {};
   // Every role in the database is loaded, including roles the admin created.
   // Once roles are saved, the database is the only list: a role the admin deleted stays deleted.

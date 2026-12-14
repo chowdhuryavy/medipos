@@ -15,11 +15,14 @@ function showBootError(err) {
 window.addEventListener("error", (e) => showBootError(e.error || e.message));
 window.addEventListener("unhandledrejection", (e) => showBootError(e.reason));
 
-// If nothing has started after 12 seconds, say so.
-setTimeout(() => {
+// If the start-up has made no progress for 12 seconds, say so. Progress (each loader draw) keeps it from firing early.
+window.bootProgressAt = Date.now();
+const watchdog = setInterval(() => {
+  if (!stillBooting()) return clearInterval(watchdog);
+  if (Date.now() - window.bootProgressAt < 12000) return;
   const m = splashMsg();
-  if (stillBooting() && m) m.textContent = "This is taking longer than usual. Check your internet, then close and reopen the page.";
-}, 12000);
+  if (m) m.textContent = "This is taking longer than usual. Check your internet, then close and reopen the page.";
+}, 2000);
 
 // Load the app. A failure to load it shows its real message on this screen.
 import "./required-marks.js";
