@@ -4,6 +4,7 @@ import { setBusy } from "./core.js";
 import { initLang, getLang, setLang } from "./i18n.js";
 import { auth, db, onAuthStateChanged, signInWithEmailAndPassword, signOut, updatePassword, startSessionLog, logActivity, reauthenticateWithCredential, EmailAuthProvider, doc, getDoc, setDoc, updateDoc, serverTimestamp } from "./firebase.js";
 import { loadBranding, branding, logoHtml, shopLabel } from "./branding.js";
+import { startDayWatch, behindNote } from "./day-watch.js";
 import { passwordFields } from "./password-ui.js";
 import { post } from "./api.js";
 import { showSplash, showRouteLoader, hideRouteLoader } from "./splash.js";
@@ -732,7 +733,7 @@ function buildShell() {
     const text = clockFmt.format(new Date());
     const title = clockZone || Intl.DateTimeFormat().resolvedOptions().timeZone || "";
     const bizEl = document.getElementById("biz-date");
-    if (bizEl) bizEl.textContent = `Business date ${dmy(todayISO())}`;
+    if (bizEl) bizEl.textContent = `Business date ${dmy(todayISO())}${behindNote()}`;
     const top = document.getElementById("clock");
     if (top) { top.textContent = text; top.title = title; }
   };
@@ -741,6 +742,7 @@ function buildShell() {
   // Once a second, so the time is always live.
   clockTimer = setInterval(tick, 1000);
   startNotifications();
+  startDayWatch();
   runStockChecks();
 }
 

@@ -1,6 +1,7 @@
 import { shopZone, dateIn, minutesIn, shiftISO, stampIn } from "./timezones.js";
 import { DEFAULT_EMAIL_FOOTER, DEFAULT_OTP_MINUTES } from "./email-defaults.js";
 import { db, doc, getDoc, setDoc, addDoc, collection, serverTimestamp, sessionId } from "./firebase.js";
+import { businessDateFrom } from "./business-date.js";
 
 /* ───────────────────────── admin-editable settings ─────────────────────────
    Defaults live here. The admin overrides them in Firestore
@@ -361,14 +362,36 @@ export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&a
 /** The shop's time zone (from its country), with the device zone only as a last resort. */
 export const shopZoneNow = (cfg = settings) => shopZone(cfg, Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
 // The business date: the calendar date in the shop's time zone, but until the night run time it is still the previous day.
+/** End of day records (date to status) from the live watch. Null when they are not loaded or cannot be read. */
+let dayStatus = null;
+export function setDayRecords(map) { dayStatus = map && map.size ? map : null; }
+
+const runMinutesFor = (cfg) => {
+  const m = /^(\d{2}):(\d{2})$/.exec(String(cfg?.nightRunTime || ""));
+  return m ? Number(m[1]) * 60 + Number(m[2]) : 120;
+};
+
+/** The business date: the day still open for sales. Follows the end of day records; the clock is the fallback. */
 export function businessDate(now = new Date(), cfg = settings) {
   const zone = shopZoneNow(cfg);
+  const fromRecords = dayStatus ? businessDateFrom(dayStatus) : null;
+  if (fromRecords) return fromRecords;
   const calendar = dateIn(now, zone);
   if (!cfg?.nightRunEnabled) return calendar;
-  const m = /^(\d{2}):(\d{2})$/.exec(String(cfg.nightRunTime || ""));
-  const runMinutes = m ? Number(m[1]) * 60 + Number(m[2]) : 120;
-  if (minutesIn(now, zone) >= runMinutes) return calendar;
+  if (minutesIn(now, zone) >= runMinutesFor(cfg)) return calendar;
   return shiftISO(calendar, -1);
+}
+/** The actual date on this device (the system or computer date). */
+const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+export const calendarToday = () => dateIn(new Date(), deviceZone());
+/** Set when the calendar is ahead of the business date and the night run time has passed (or the night run is off). */
+export function endOfDayPending(now = new Date(), cfg = settings) {
+  const zone = shopZoneNow(cfg);
+  const calendar = dateIn(now, deviceZone());
+  const business = businessDate(now, cfg);
+  if (business >= calendar) return null;
+  if (cfg?.nightRunEnabled && minutesIn(now, zone) < runMinutesFor(cfg)) return null;
+  return { business, calendar };
 }
 export const todayISO = () => businessDate(new Date());
 /** "2026-01-01" shown as "01.01.26". */

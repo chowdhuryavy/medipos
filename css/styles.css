@@ -3171,28 +3171,42 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 .nc-step-text { display: grid; gap: 2px; }
 .nc-step-note { font-size: 12.5px; }
 
-/* Professional report layout (in the app and in the report tab). */
-.rp-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; border-bottom: 2px solid #0f766e; padding-bottom: 10px; margin-bottom: 10px; }
-.rp-shop { font-size: 20px; font-weight: 700; }
-.rp-title { text-align: right; }
-.rp-title h4 { margin: 0; font-size: 18px; color: #0f766e; }
-.rp-meta { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 6px; color: var(--muted, #64748b); }
-.rp-sec { margin-top: 16px; }
-.rp-sec h5 { border-bottom: 1px solid var(--line, #e2e8f0); padding-bottom: 4px; }
-.table tfoot th { font-weight: 700; }
-
-/* In-app report: shown as a document sheet, same look as the printed report. */
-.nc-main .nc-report.rp { background: #fff; border: 1px solid var(--line, #e2e8f0); border-radius: 12px; padding: 22px 24px; }
-.nc-main .rp-head { border-bottom: 2px solid #0f766e; }
-.nc-main .rp-sec h5 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted, #64748b); margin: 0 0 8px; }
-.nc-main .rp-foot { margin-top: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
-.nc-main .rp-foot div { border-top: 1px solid #94a3b8; padding-top: 6px; font-size: 12px; color: var(--muted, #64748b); }
-.nc-main .rp-note { margin-top: 12px; font-size: 11px; color: #94a3b8; text-align: center; }
-.nc-main .rp-meta { font-size: 13px; }
-
+/* ───── Report letterhead and layout (in the app, in the report tab and when printed) ───── */
+.nc-report-root { color: #0f172a; }
+.rp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; padding-bottom: 14px; border-bottom: 3px solid var(--rp, #0f766e); }
+.rp-brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.rp-logo { max-height: 60px; max-width: 150px; object-fit: contain; flex: 0 0 auto; }
+.rp-shop { font-size: 20px; font-weight: 700; line-height: 1.2; }
+.rp-bn { font-size: 14px; color: #475569; margin-top: 2px; }
+.rp-contact { font-size: 12px; color: #64748b; margin-top: 4px; }
+.rp-title { text-align: right; flex: 0 0 auto; }
+.rp-kind { font-size: 17px; font-weight: 700; color: var(--rp, #0f766e); text-transform: uppercase; letter-spacing: .04em; }
+.rp-date { font-size: 13px; color: #475569; margin-top: 4px; }
+.rp-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 12px 0 4px; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; }
+.rp-meta > div { padding: 8px 12px; border-right: 1px solid #e2e8f0; background: #f8fafc; }
+.rp-meta > div:last-child { border-right: 0; }
+.rp-meta span { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #64748b; }
+.rp-meta strong { font-size: 13px; font-weight: 600; }
+.rp-sec { margin-top: 18px; page-break-inside: avoid; }
+.rp-sec h5 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--rp, #0f766e); margin: 0 0 6px; padding-bottom: 4px; border-bottom: 1px solid #e2e8f0; }
+.rp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rp-table th { background: #f1f5f9; color: #334155; font-weight: 700; text-align: left; padding: 7px 8px; border-bottom: 1px solid #cbd5e1; }
+.rp-table td { padding: 6px 8px; border-bottom: 1px solid #f1f5f9; }
+.rp-table th.r, .rp-table td.r { text-align: right; font-variant-numeric: tabular-nums; }
+.rp-table tbody tr:nth-child(even) td { background: #fbfdff; }
+.rp-table tfoot th { background: #fff; border-top: 2px solid #cbd5e1; border-bottom: 0; }
+.rp-foot { margin-top: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.rp-foot div { border-top: 1px solid #94a3b8; padding-top: 6px; font-size: 12px; color: #475569; }
+.rp-note { margin-top: 14px; font-size: 11px; color: #94a3b8; text-align: center; }
+.rp-empty { margin: 16px 0 4px; padding: 12px 14px; border-radius: 8px; background: #f8fafc; border: 1px dashed #cbd5e1; color: #64748b; }
+@media print { .rp-head, .rp-meta, .rp-sec h5 { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 @media (max-width: 560px) {
-  .rp-head { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .rp-head { flex-direction: column; align-items: flex-start; gap: 10px; }
   .rp-title { text-align: left; }
+  .rp-meta { grid-template-columns: 1fr; }
+  .rp-meta > div { border-right: 0; border-bottom: 1px solid #e2e8f0; }
   .rp-foot { grid-template-columns: 1fr; gap: 18px; }
 }
-.rp-empty { margin: 14px 0 4px; padding: 12px 14px; border-radius: 10px; background: #f8fafc; border: 1px dashed #cbd5e1; color: var(--muted, #64748b); }
+
+/* In-app report sheet: white paper panel inside the End of day report page. */
+.nc-main .nc-report.rp { background: #fff; border: 1px solid var(--line, #e2e8f0); border-radius: 12px; padding: 22px 24px; }

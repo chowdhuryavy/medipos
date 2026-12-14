@@ -3,6 +3,7 @@
 import { db, collection, doc, getDoc, getDocs, query, where, orderBy, limit } from "../firebase.js";
 import { onAction, esc, money, icon, toast, confirmBox, openModal, todayISO, settings, session, dmy, shopZoneNow } from "../core.js";
 import { post } from "../api.js";
+import { branding, shopNameFull } from "../branding.js";
 
 const TABS = [["report", "End of day report", "reports"], ["process", "End of day process", "check"], ["log", "Reopen log", "history"]];
 const KINDS = [
@@ -151,42 +152,17 @@ function openPreview() {
   const title = `${kindLabel(reportKind)} · ${current.date}`;
   w.document.open();
   w.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>${esc(title)}</title>
+    <link rel="stylesheet" href="/css/styles.css" />
     <style>
-      body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #0f172a; margin: 0; background: #f1f5f9; }
+      body { background: #e2e8f0; margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
       .bar { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 20px; background: #0f172a; color: #e2e8f0; font-size: 14px; }
       .bar button { padding: 8px 16px; border: 0; border-radius: 8px; background: #14b8a6; color: #042f2e; font: inherit; font-weight: 700; cursor: pointer; }
       .page { max-width: 210mm; margin: 24px auto; background: #fff; padding: 14mm 16mm; box-shadow: 0 4px 18px rgba(15,23,42,.18); }
-      h4 { font-size: 20px; margin: 0 0 8px; }
-      h5 { font-size: 14px; margin: 18px 0 6px; text-transform: uppercase; letter-spacing: .04em; color: #475569; }
-      .muted, .small { color: #64748b; font-size: 13px; }
-      table { width: 100%; border-collapse: collapse; font-size: 14px; }
-      th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #e2e8f0; }
-      th { color: #475569; font-weight: 600; }
-      td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
-      .nc-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 10px 0; }
-      .nc-cards > div { display: flex; flex-direction: column; padding: 9px 11px; border: 1px solid #e2e8f0; border-radius: 10px; }
-      .nc-cards strong { font-size: 16px; font-variant-numeric: tabular-nums; }
-      .rp-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; border-bottom: 2px solid #0f766e; padding-bottom: 10px; margin-bottom: 10px; }
-      .rp-shop { font-size: 20px; font-weight: 700; }
-      .rp-title { text-align: right; }
-      .rp-title h4 { margin: 0; font-size: 18px; color: #0f766e; }
-      .rp-meta { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 6px; color: #475569; }
-      .rp-sec { margin-top: 16px; page-break-inside: avoid; }
-      .rp-sec h5 { border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
-      tfoot th { font-weight: 700; border-top: 2px solid #e2e8f0; }
-      .rp-foot { margin-top: 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 32px; page-break-inside: avoid; }
-      .rp-foot div { border-top: 1px solid #94a3b8; padding-top: 6px; font-size: 12px; color: #475569; }
-      .rp-note { margin-top: 14px; font-size: 11px; color: #94a3b8; text-align: center; }
-      tbody tr:nth-child(even) td { background: #f8fafc; }
-      thead { display: table-header-group; }
-      tr { page-break-inside: avoid; }
       @page { size: A4; margin: 14mm; }
-      .rp-empty { margin: 14px 0 4px; padding: 12px 14px; border-radius: 8px; background: #f8fafc; border: 1px dashed #cbd5e1; color: #64748b; }
-      @media (max-width: 560px) { .rp-head { flex-direction: column; align-items: flex-start; gap: 4px; } .rp-title { text-align: left; } .rp-foot { grid-template-columns: 1fr; gap: 18px; } }
-      @media print { body { background: #fff; } .page { box-shadow: none; margin: 0; padding: 0; max-width: none; } .bar { display: none; } .rp-head { border-bottom-width: 2px; } }
+      @media print { body { background: #fff; } .page { box-shadow: none; margin: 0; padding: 0; max-width: none; } .bar { display: none; } }
     </style></head><body>
       <div class="bar"><span>${esc(title)}</span><button type="button" id="np-print">Print or save as PDF</button></div>
-      <div class="page"><div class="nc-report rp">${reportHtml(reportKind, current)}</div></div>
+      <div class="page">${reportHtml(reportKind, current)}</div>
     </body></html>`);
   w.document.close();
   w.document.getElementById("np-print")?.addEventListener("click", () => w.print());
@@ -215,7 +191,7 @@ function reportHtml(kind, d) {
   const pct = (part, whole) => (whole ? `${Math.round((part / whole) * 1000) / 10}%` : "—");
   const NUMERIC = /^(Count|Qty|Total|Amount|Net|Gross|VAT|Cost|Profit|Margin|Expected|Counted|Difference|Discount|Change|Fees|Given|Share|Opening|Cash in|Cash out|Taxable|Revenue|On credit)/;
   const table = (head, rows, foot = "") => rows.length
-    ? `<div class="table-wrap"><table class="table"><thead><tr>${head.map((h) => `<th${NUMERIC.test(h) ? ' class="r"' : ""}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody>${foot}</table></div>`
+    ? `<div class="table-wrap"><table class="table rp-table"><thead><tr>${head.map((h) => `<th${NUMERIC.test(h) ? ' class="r"' : ""}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody>${foot}</table></div>`
     : `<p class="muted small">Nothing recorded for this day.</p>`;
   const td = (v, right = false) => `<td${right ? ' class="r"' : ""}>${v}</td>`;
   const cards = (pairs) => `<div class="nc-cards">${pairs.map(([l, v]) => `<div><span class="muted small">${esc(l)}</span><strong>${v}</strong></div>`).join("")}</div>`;
@@ -333,19 +309,32 @@ function reportHtml(kind, d) {
     services: [section("Services", servicesT())],
   }[kind] || [];
 
-  const head = `<header class="rp-head">
-      <div><div class="rp-shop">${esc(settings.shopName || "")}</div>${settings.shopNameBn ? `<div class="muted small">${esc(settings.shopNameBn)}</div>` : ""}</div>
-      <div class="rp-title"><h4>${esc(kindLabel(kind))}</h4><div class="small">Business date ${esc(dmy(date))}</div></div>
+  const color = /^#[0-9a-f]{6}$/i.test(branding.brandColor || "") ? branding.brandColor : "#0f766e";
+  const contact = [settings.shopAddress, settings.shopPhone ? `Tel ${settings.shopPhone}` : "", settings.taxNumber ? `Tax no. ${settings.taxNumber}` : ""].filter(Boolean);
+  const head = `<div class="nc-report-root" style="--rp:${esc(color)}">
+    <header class="rp-head">
+      <div class="rp-brand">
+        ${branding.logoUrl ? `<img class="rp-logo" src="${esc(branding.logoUrl)}" alt="" />` : ""}
+        <div>
+          <div class="rp-shop">${esc(shopNameFull(settings))}</div>
+          ${settings.shopNameBn ? `<div class="rp-bn">${esc(settings.shopNameBn)}</div>` : ""}
+          ${contact.length ? `<div class="rp-contact">${contact.map(esc).join(" · ")}</div>` : ""}
+        </div>
+      </div>
+      <div class="rp-title">
+        <div class="rp-kind">${esc(kindLabel(kind))}</div>
+        <div class="rp-date">Business date <strong>${esc(dmy(date))}</strong></div>
+      </div>
     </header>
-    <div class="rp-meta small">
-      <span><strong>Status:</strong> ${status}</span>
-      ${rec?.by ? `<span><strong>Closed by:</strong> ${esc(rec.by)}</span>` : ""}
-      <span><strong>Printed:</strong> ${esc(new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }))}${session?.name ? ` by ${esc(session.name)}` : ""}</span>
+    <div class="rp-meta">
+      <div><span>Status</span><strong>${status}</strong></div>
+      <div><span>Closed by</span><strong>${esc(rec?.by || "—")}</strong></div>
+      <div><span>Printed</span><strong>${esc(new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }))}${session?.name ? ` by ${esc(session.name)}` : ""}</strong></div>
     </div>`;
   const foot = `<footer class="rp-foot"><div>Prepared by${session?.name ? `: ${esc(session.name)}` : ""}</div><div>Checked and approved by</div></footer>
-    <p class="rp-note">${esc(settings.shopName || "")} · ${esc(kindLabel(kind))} · Business date ${esc(dmy(date))} · Generated by MediPOS</p>`;
+    <p class="rp-note">${esc(shopNameFull(settings))} · ${esc(kindLabel(kind))} · Business date ${esc(dmy(date))} · Generated by MediPOS</p>`;
   const notice = `<p class="rp-empty">No sales, returns or cash shifts were recorded on ${esc(dmy(date))}.</p>`;
-  return `<div class="nc-report rp">${head}${nothing ? notice : body.join("")}${foot}</div>`;
+  return `<div class="nc-report rp">${head}${nothing ? notice : body.join("")}${foot}</div></div>`;
 }
 
 /* ───────── End of day process ───────── */

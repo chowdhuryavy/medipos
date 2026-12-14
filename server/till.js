@@ -1,4 +1,3 @@
-import { shopZone } from "../js/timezones.js";
 // Till actions that must not run in the browser: returns, voids and discount approvals.
 // Each one checks the signed-in cashier's permissions and an administrator's password on the server.
 import { FieldValue } from "firebase-admin/firestore";
@@ -8,7 +7,7 @@ import { loadPolicy, consumeApproval } from "./approvals.js";
 import { needsApprovalFor } from "../js/approval-core.js";
 import { localNow } from "./report-job.js";
 import { notifyVoid } from "./whatsapp.js";
-import { assertDayOpen, businessDateOf } from "./nightclose.js";
+import { assertDayOpen, currentBusinessDate } from "./nightclose.js";
 import { planReturn, applyAgg, summarize, returnJournal, refundSplits, fullyReturned, round2, ACCOUNTS } from "./till-calc.js";
 
 
@@ -77,7 +76,7 @@ export async function processReturn(staff, body) {
 
   const db = adminDb();
   const general = (await db.doc("settings/general").get()).data() || {};
-  const shopDate = businessDateOf(new Date(), general, shopZone(general));
+  const shopDate = await currentBusinessDate(db, general, new Date());
   const saleRef = db.collection("sales").doc(saleId);
   const aggRef = db.collection("saleReturns").doc(saleId);
   const counterRef = db.doc("counters/main");
