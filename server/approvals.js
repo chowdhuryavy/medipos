@@ -73,6 +73,14 @@ export async function createRequest(staff, body, canDo) {
     required: sec.requiredApprovals, steps: sec.steps, approverRoles: sec.approverRoles, approverUids: sec.approverUids,
     fallback: sec.fallback, approvals: [],
   });
+  // Bell reminder for whoever can approve it (by role, or named). Failure here must not block the request.
+  const LABEL = { discount: "discount", void: "void", return: "refund", reopen: "reopen", journal: "journal entry" };
+  await adminDb().collection("notifications").add({
+    roles: sec.approverRoles, uids: sec.approverUids,
+    title: `Approval needed: ${LABEL[kind] || kind}`.slice(0, 160),
+    body: `${staff.name || "A staff member"} asked for approval. Open the Approval queue to review it.`.slice(0, 400),
+    kind: "approval", link: "approvals", readBy: [], createdBy: "system", createdAt: new Date(),
+  }).catch(() => {});
   return { id: ref.id, status: "pending", needed: sec.requiredApprovals };
 }
 

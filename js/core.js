@@ -281,6 +281,9 @@ export function kpiTone(label = "") {
   return "brand";
 }
 
+/** A short card that says what a page shows and why it may be empty, so a blank page does not look broken. */
+export const emptyNote = (title, text) => `<div class="empty-note"><strong>${esc(title)}</strong><p class="muted small">${esc(text)}</p></div>`;
+
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const todayISO = () => new Date().toLocaleDateString("en-CA");
 /** A Firestore timestamp's date in the shop's own clock, as "2026-12-14". */

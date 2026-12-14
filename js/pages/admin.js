@@ -1523,7 +1523,7 @@ const PAGE_DESC = {
   accounting: "Vouchers, ledger, statements, expenses, periods, approvals, ageing, tax, bank reconciliation, customer ledger, supplier returns and owner summary. Voucher counter reset needs Reset transactions",
   reports: "Sales, stock and accounting reports, including revenue comparison, daily POS sales and menu engineering",
   returns: "Returns and voids",
-  activity: "Staff activity log",
+  activity: "Everything staff did, from the audit log, with a Sessions view",
   admin: "Opens Administration. Each area below is ticked on its own",
   "admin-staff": "Create, change and lock staff accounts",
   "admin-settings": "Shop details, rules, app version, health and button style",
@@ -1543,11 +1543,11 @@ const PAGE_DESC = {
   aging: "Customer balances by how long they have been owed",
   vat: "VAT summary for a chosen period",
   alerts: "Stock, expiry and other alerts",
-  staffsessions: "Sign-in sessions of staff members",
+  staffsessions: "Who signed in, when, and what they did in each session. Opens the Sessions view of Staff activity",
   deliveries: "WhatsApp delivery messages and their status",
   approvals: "Requests waiting for you, your own requests, and posting approved journal entries",
   livetoday: "Today's sales and activity, updating as they happen",
-  branches: "Branch list and branch figures",
+  branches: "Sales by branch for a chosen period. Branches are set on each staff profile",
   refill: "Reminders for refills that are due",
   cyclecount: "Stock counts that check the shelf against the system",
   salesreports: "Sales reports for a chosen period",
@@ -1583,6 +1583,7 @@ function renderStaffAccess(root, u, { close, reload }) {
   // Working copy: per screen, the list of actions this person may take. Nothing is saved until "Save changes".
   const st = {
     name: u.name || "",
+    branch: u.branch || "",
     active: u.active !== false,
     requireOtp: !!u.requireOtp,
     role: u.role || roleKeys[0],
@@ -1676,6 +1677,8 @@ function renderStaffAccess(root, u, { close, reload }) {
           <section class="card">
             <header class="card-head"><h3>Profile</h3></header>
             <label class="sa-field">Full name<input id="sa-name" value="${esc(st.name)}" maxlength="60" /></label>
+            <label class="sa-field">Branch<input id="sa-branch" value="${esc(st.branch)}" maxlength="60" placeholder="Shop name if left empty" /></label>
+            <p class="muted small">Sales this person makes are recorded under this branch on the Branches report.</p>
             <label class="sa-switch-row"><input type="checkbox" id="sa-active" ${st.active ? "checked" : ""} ${isSelf ? "disabled" : ""} />
               <span><strong>Account active</strong><small>${isSelf ? "You cannot disable your own account." : "A disabled person cannot sign in."}</small></span></label>
             <label class="sa-switch-row"><input type="checkbox" id="sa-otp" ${st.requireOtp ? "checked" : ""} />
@@ -1717,6 +1720,7 @@ function renderStaffAccess(root, u, { close, reload }) {
   function bind() {
     root.querySelectorAll("[data-back]").forEach((b) => b.addEventListener("click", () => close()));
     root.querySelector("#sa-name").addEventListener("input", (e) => { st.name = e.target.value; });
+    root.querySelector("#sa-branch").addEventListener("input", (e) => { st.branch = e.target.value; });
     root.querySelector("#sa-active").addEventListener("change", (e) => { st.active = e.target.checked; });
     root.querySelector("#sa-otp").addEventListener("change", (e) => { st.requireOtp = e.target.checked; });
     root.querySelector("#sa-remove-all")?.addEventListener("click", () => {
@@ -1776,7 +1780,7 @@ function renderStaffAccess(root, u, { close, reload }) {
       const differs = [...allPages].some((p) => JSON.stringify([...(st.actions[p] || [])].sort()) !== JSON.stringify([...(roleLists[p] || [])].sort()));
       const access = st.custom && differs && !isAdminRole() ? { pages, write, actions: structuredClone(st.actions) } : null;
       await updateDoc(doc(db, "users", uid), {
-        name, active: st.active, requireOtp: st.requireOtp, role: st.role, access, updatedAt: serverTimestamp(),
+        name, branch: st.branch.trim(), active: st.active, requireOtp: st.requireOtp, role: st.role, access, updatedAt: serverTimestamp(),
       });
       await audit("user.access", { id: uid, role: st.role, custom: !!access, requireOtp: st.requireOtp });
       toast("Saved. The change applies the next time they sign in.", "success");

@@ -603,9 +603,10 @@ const NAV_GROUPS = [
   ["Today", ["dashboard", "livetoday", "alerts"]],
   ["Sell", ["pos", "bills", "shift", "returns", "prescriptions"]],
   ["Stock", ["inventory", "import", "cyclecount", "reorder", "expiryactions", "purchasing"]],
-  ["Customers & suppliers", ["partners", "aging", "phonebook", "whatsapp", "deliveries", "refill"]],
-  ["Accounting & reports", ["accounting", "approvals", "vat", "reports", "salesreports", "branches"]],
-  ["Team & admin", ["staffsessions", "activity", "admin"]],
+  ["Customers & suppliers", ["partners", "phonebook"]],
+  ["WhatsApp", ["whatsapp", "deliveries", "refill"]],
+  ["Accounting & reports", ["accounting", "aging", "vat", "reports", "salesreports", "branches"]],
+  ["Team & admin", ["approvals", "staffsessions", "activity", "admin"]],
 ];
 // Every screen has one group above. "More" only catches a screen that is in none of them.
 // Groups kept at the bottom of the sidebar, under the other pages.

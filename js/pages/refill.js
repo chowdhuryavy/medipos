@@ -1,7 +1,7 @@
 // Refill reminders: customers who have not bought for a chosen number of days. Sends a WhatsApp reminder you review first.
 // Only send to customers who have agreed to hear from the shop. Messages are capped at 100 per run.
 import { db, collection, getDocs, query, where } from "../firebase.js";
-import { esc, icon, toast, settings, confirmBox, audit } from "../core.js";
+import { esc, icon, toast, settings, confirmBox, audit, emptyNote } from "../core.js";
 import { post } from "../api.js";
 import { daysAgoISO } from "../sales-rate.js";
 
@@ -56,6 +56,10 @@ export async function render(el) {
   const paint = () => {
     const days = Math.max(7, Number(el.querySelector("#rf-days").value) || 60);
     shown = lapsedCustomers(customers, lastSaleBy, days, today).slice(0, MAX_PER_RUN);
+    if (!shown.length) {
+      el.querySelector("#rf-list").innerHTML = emptyNote("No one is due a reminder", "Customers appear here when they have not bought for the number of days chosen above. Try a shorter period to see more.");
+      return;
+    }
     el.querySelector("#rf-list").innerHTML = `
       <div class="table-wrap"><table class="stack-mobile">
         <thead><tr><th>Customer</th><th>Phone</th><th>Last purchase</th></tr></thead>

@@ -55,8 +55,25 @@ export async function notifyOnce(id, payload) {
 }
 
 /** Starts the live listener for this person's notifications. Stops itself when the screen is gone. */
+// Notifications for this person by role, and those addressed to them by name (for example an approval they were asked to give).
+let roleDocs = [];
+let namedDocs = [];
+let unsubNamed = null;
+const byNewest = (a, b) => ms(b.createdAt) - ms(a.createdAt);
+const mergeItems = () => {
+  const map = new Map();
+  [...roleDocs, ...namedDocs].forEach((n) => map.set(n.id, n));
+  return [...map.values()].sort(byNewest);
+};
+
 export function startNotifications() {
   if (unsub) unsub();
+  if (unsubNamed) unsubNamed();
+  unsubNamed = onSnapshot(query(collection(db, "notifications"), where("uids", "array-contains", session.uid), limit(100)), (snap) => {
+    namedDocs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    items = mergeItems();
+    if (document.getElementById("bell-btn")) { paintBadge(); if (open) paintPanel(); }
+  }, () => {});
   stateLoaded = loadState().then(() => { if (document.getElementById("bell-btn")) { paintBadge(); if (open) paintPanel(); } });
   const q = query(collection(db, "notifications"), where("roles", "array-contains", session.role), limit(200));
   unsub = onSnapshot(q, (snap) => {
@@ -64,7 +81,8 @@ export function startNotifications() {
     // The first result can come from the local cache, which may be stale. Wait for the server before showing counts.
     const fromCache = snap.metadata.fromCache;
     const fresh = ready && !fromCache ? snap.docChanges().filter((c) => c.type === "added").map((c) => c.doc.id) : [];
-    items = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
+    roleDocs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    items = mergeItems();
     if (fromCache) return;
     const firstLoad = !ready;
     ready = true;

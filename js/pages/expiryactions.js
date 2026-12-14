@@ -1,7 +1,8 @@
 // Expiry actions: for every batch that will expire soon, compares what is left with what the medicine is expected to sell
 // before its expiry date, and suggests what to do with the rest: sell it first, discount it, return it, or write it off.
 import { db, collection, getDocs, query, where } from "../firebase.js";
-import { esc, icon, toast } from "../core.js";
+import { esc, icon, toast, confirmBox } from "../core.js";
+import { writeOff } from "./inventory.js";
 import { baseName } from "../packs.js";
 import { salesRates, daysUntil } from "../sales-rate.js";
 
@@ -76,7 +77,8 @@ export async function render(el) {
             <td data-label="Surplus" class="r">${r.surplus}</td>
             <td data-label="Suggested action"><span class="badge ${ACTION_TEXT[r.action].cls}">${ACTION_TEXT[r.action].label}</span>
               ${r.discount ? `<small class="muted block">Start with about ${r.discount}% off the surplus</small>` : ""}
-              ${r.action === "write-off" ? `<small class="muted block">Remove it from stock in Inventory → Stock in / out</small>` : ""}</td>
+              ${r.action === "write-off" && r.left > 0 ? `<button class="btn ghost sm" type="button" data-wo="${esc(r.b.id)}">${icon("trash")}<span>Write off ${r.left} as expired</span></button>` : ""}
+              ${r.action === "return-or-discount" || r.action === "discount" ? `<small class="muted block">Sell it, discount it, or return it to the supplier from Purchasing</small>` : ""}</td>
           </tr>`).join("") || `<tr><td colspan="7" class="muted center">No batches expire in this period.</td></tr>`}</tbody>
       </table></div>`;
   };
@@ -86,6 +88,26 @@ export async function render(el) {
     rates = await salesRates(Number(el.querySelector("#ea-days").value) || 60);
     paint();
   };
+  // Write off an expired batch: the same write-off as Inventory, for this batch only, after a confirmation.
+  el.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-wo]");
+    if (!btn) return;
+    const b = batches.find((x) => x.id === btn.dataset.wo);
+    if (!b) return;
+    const pieces = Number(b.remaining) || 0;
+    const name = names.get(b.productId)?.data()?.name || "this item";
+    const ok = await confirmBox(`Write off ${pieces} of ${name} from batch ${b.batchNo || "-"} as expired? It is removed from stock and posted to the journal.`, { title: "Write off expired stock", confirmText: "Write off", tone: "warn" });
+    if (!ok) return;
+    btn.disabled = true;
+    try {
+      await writeOff({ productId: b.productId, pieces, reason: "Expired", batchIds: [b.id] });
+      toast("Written off as expired", "success");
+      await load();
+    } catch (err) {
+      toast(err.message || "Could not write off", "error");
+      btn.disabled = false;
+    }
+  });
   el.querySelector("#ea-horizon").addEventListener("change", paint);
   el.querySelector("#ea-days").addEventListener("change", load);
   await load();

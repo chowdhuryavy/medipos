@@ -42,6 +42,29 @@ export function normaliseSection(raw = {}, fallback = "admin") {
 }
 
 /** The whole policy. `fallbackLimit` is the older Shop setup discount limit, used when no discount limit is saved. */
+// Limits per role and per person. A person's own limit wins, then their role's, then the default.
+// Keys: { roles: { <role>: n }, users: { <uid>: n } }. Blank or missing entries are left out.
+function cleanLimits(x, max) {
+  const clean = (m) => {
+    const out = {};
+    if (m && typeof m === "object") {
+      for (const [k, v] of Object.entries(m)) {
+        const n = Number(v);
+        if (v !== "" && v !== null && Number.isFinite(n) && n >= 0) out[k] = Math.min(max, n);
+      }
+    }
+    return out;
+  };
+  return { roles: clean(x?.roles), users: clean(x?.users) };
+}
+
+/** The limit that applies to this person: their own, else their role's, else the default. */
+export function effectiveLimit(base, limits, me) {
+  if (limits?.users && Object.prototype.hasOwnProperty.call(limits.users, me.uid)) return limits.users[me.uid];
+  if (limits?.roles && Object.prototype.hasOwnProperty.call(limits.roles, me.role)) return limits.roles[me.role];
+  return base;
+}
+
 export function normalisePolicy(raw = {}, fallbackLimit = 100) {
   const d = raw.discount || {};
   const r = raw.return || {};
@@ -51,9 +74,9 @@ export function normalisePolicy(raw = {}, fallbackLimit = 100) {
   const limitAmount = Math.max(0, num(r.limitAmount, 0));
   return {
     // How long a completed discount approval can be used, in minutes (1 to 60). Default 5.
-    discount: { ...normaliseSection(d, "admin"), limitPct, validMinutes: Math.min(60, Math.max(1, Math.round(num(d.validMinutes, DISCOUNT_APPROVAL_SECONDS / 60)))) },
+    discount: { ...normaliseSection(d, "admin"), limitPct, limits: cleanLimits(d.limits, 100), validMinutes: Math.min(60, Math.max(1, Math.round(num(d.validMinutes, DISCOUNT_APPROVAL_SECONDS / 60)))) },
     void: normaliseSection(raw.void, "admin"),
-    return: { ...normaliseSection(r, "admin"), limitAmount },
+    return: { ...normaliseSection(r, "admin"), limitAmount, limits: cleanLimits(r.limits, Number.MAX_SAFE_INTEGER) },
     reopen: normaliseSection(raw.reopen, "admin"),
     journal: { ...normaliseSection(j, "accounting"), threshold: threshold > 0 ? threshold : 0 },
   };
@@ -78,8 +101,11 @@ export function canApproveAny(sec, me) {
 export function needsApprovalFor(kind, value, policy, me) {
   const sec = policy[kind];
   if (!sec || !sec.enabled || isExempt(sec, me)) return false;
-  if (kind === "discount") return Number(value) > policy.discount.limitPct;
-  if (kind === "return") return policy.return.limitAmount === 0 || Number(value) > policy.return.limitAmount;
+  if (kind === "discount") return Number(value) > effectiveLimit(policy.discount.limitPct, policy.discount.limits, me);
+  if (kind === "return") {
+    const limit = effectiveLimit(policy.return.limitAmount, policy.return.limits, me);
+    return limit === 0 || Number(value) > limit;
+  }
   if (kind === "journal") {
     if (!(policy.journal.threshold > 0 && Number(value) > policy.journal.threshold)) return false;
     // With one approval required, an approver may post their own large entry directly.

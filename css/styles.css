@@ -1203,6 +1203,10 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--da
 .profile-link strong { text-decoration: underline; text-underline-offset: 3px; }
 .sa-remove-box { display: grid; gap: 6px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
 .sa-remove { color: #be123c; border-color: #be123c; justify-self: start; }
+.segmented { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--border); margin: 6px 0 14px; max-width: 100%; flex-wrap: wrap; }
+.segmented button { min-height: 40px; padding: 6px 16px; border: 0; border-radius: 9px; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.segmented button.on { background: var(--brand); color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.segmented button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .profile-link:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
 
 /* ───────── one loading screen: logo in a round badge, ring turning around it ───────── */
@@ -3090,3 +3094,8 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 #save-pill.show { opacity: 1; transform: none; }
 @media (max-width: 760px) { #save-pill { bottom: calc(var(--tabbar-h) + 12px); } }
 .save-spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .35); border-top-color: #fff; animation: spin .7s linear infinite; }
+
+/* Explanation card for a page or list with nothing to show yet */
+.empty-note { border: 1px dashed var(--line, #cfd6dd); border-radius: 10px; padding: 14px 16px; margin: 10px 0; background: var(--surface-2, transparent); }
+.empty-note strong { display: block; margin-bottom: 4px; }
+.empty-note p { margin: 0; }

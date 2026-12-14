@@ -101,9 +101,11 @@ service cloud.firestore {
     function journalPolicy() {
       return approvalPolicy().get('journal', {});
     }
-    // Discount limit for this sale screen: the saved limit, else the older Shop setup value.
+    // Discount limit for this person: their own limit, else their role's, else the saved default, else the older Shop setup value.
     function discountLimit() {
-      return discountPolicy().get('limitPct', get(/databases/$(database)/documents/settings/general).data.get('maxDiscountPct', 100));
+      return discountPolicy().get('limits', {}).get('users', {}).get(request.auth.uid,
+        discountPolicy().get('limits', {}).get('roles', {}).get(myProfile().role,
+          discountPolicy().get('limitPct', get(/databases/$(database)/documents/settings/general).data.get('maxDiscountPct', 100))));
     }
     function discountExempt() {
       return myProfile().role in discountPolicy().get('exemptRoles', [])
@@ -507,7 +509,8 @@ service cloud.firestore {
     }
     match /notifications/{id} {
       // Bell notifications: each person sees those addressed to their role (admins see all). Anyone active may raise one.
-      allow read: if isAdmin() || (isActive() && resource.data.roles.hasAny([myProfile().role]));
+      allow read: if isAdmin() || (isActive() && resource.data.roles.hasAny([myProfile().role]))
+        || (isActive() && 'uids' in resource.data && resource.data.uids.hasAny([request.auth.uid]));
       allow create: if isActive()
         && request.resource.data.keys().hasOnly(['roles', 'title', 'body', 'kind', 'link', 'readBy', 'createdBy', 'createdAt'])
         && request.resource.data.roles is list

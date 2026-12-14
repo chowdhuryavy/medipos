@@ -3,7 +3,7 @@
 // approved is posted from here, using that approval once.
 import { db, collection, getDocs, query, where, limit } from "./firebase.js";
 import { post } from "./api.js";
-import { esc, icon, toast, money, session, canAct } from "./core.js";
+import { esc, icon, toast, money, session, canAct, emptyNote } from "./core.js";
 import { loadPolicy, canApproveStep, canApproveAny, KINDS } from "./approval-policy.js";
 import { postJournalEntry } from "./accounting/post-entry.js";
 
@@ -73,7 +73,7 @@ export async function renderQueue(el, { title = "Approvals" } = {}) {
   const me = { uid: session.uid || "", role: session.role || "", accountingEdit: canAct("accounting", "edit") };
   const rows = await loadRows(policy, me);
   const out = el.querySelector("#aq-out");
-  if (!rows.length) { out.innerHTML = `<p class="muted center">Nothing waiting for you.</p>`; return; }
+  if (!rows.length) { out.innerHTML = emptyNote("Nothing waiting for you", "Requests appear here when a discount, void, refund, reopen or large journal entry needs someone else to approve it. Your own requests show here too, once you make one."); return; }
   out.innerHTML = `<div class="table-wrap"><table class="stack-mobile">
     <thead><tr><th>Type</th><th>Details</th><th>Requested by</th><th>Status</th><th></th></tr></thead>
     <tbody>${rows.map((r) => rowHtml(r, me)).join("")}</tbody></table></div>`;

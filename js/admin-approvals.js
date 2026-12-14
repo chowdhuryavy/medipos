@@ -39,6 +39,27 @@ function section(title, hint, fields) {
   return `<fieldset class="span-2"><legend>${esc(title)}</legend><p class="muted small">${esc(hint)}</p><div class="form-grid">${fields}</div></fieldset>`;
 }
 
+// Limits for particular roles or people. A blank box means "use the default above".
+function limitsBlock(kind, s, roleItems, people, unit) {
+  const lim = s.limits || { roles: {}, users: {} };
+  const field = (name, label, value) => `<label class="limit-field">${esc(label)}<span class="limit-input"><input name="${name}" type="number" min="0" ${unit === "pct" ? `max="100"` : ""} step="0.01" inputmode="decimal" value="${value ?? ""}" placeholder="default" /><small class="muted">${unit === "pct" ? "%" : "amount"}</small></span></label>`;
+  const roleFields = roleItems.map((r) => field(`${kind}-lim-role-${r.value}`, r.label, lim.roles[r.value])).join("");
+  const personFields = people.map((u) => field(`${kind}-lim-user-${u.value}`, u.label, lim.users[u.value])).join("");
+  return `<fieldset class="span-2"><legend>Limits for particular roles and people</legend>
+    <p class="muted small">Leave a box blank to use the default above. A person's own limit overrides their role's limit.</p>
+    <div class="form-grid">
+      <div class="span-2"><strong class="small">By role</strong><div class="limit-grid">${roleFields}</div></div>
+      <div class="span-2"><strong class="small">By person</strong><div class="limit-grid">${personFields || `<p class="muted small">No staff yet.</p>`}</div></div>
+    </div></fieldset>`;
+}
+// Reads the limit boxes back. Only boxes with a number are kept.
+function collectLimits(f, kind, roleItems, people) {
+  const out = { roles: {}, users: {} };
+  for (const r of roleItems) { const v = f.get(`${kind}-lim-role-${r.value}`); if (v !== null && v !== "") out.roles[r.value] = Number(v); }
+  for (const u of people) { const v = f.get(`${kind}-lim-user-${u.value}`); if (v !== null && v !== "") out.users[u.value] = Number(v); }
+  return out;
+}
+
 function kindBlock(kind, s, roleItems, people) {
   const info = INFO[kind];
   const steps = Array.from({ length: MAX_APPROVALS }, (_, i) => s.steps[i] || { roles: [], uids: [] });
@@ -74,7 +95,7 @@ function kindBlock(kind, s, roleItems, people) {
 
   return `<details class="span-2"><summary><strong>${esc(info.title)}</strong></summary>
     <div class="form-grid">
-      ${toggle}${limit}${count}
+      ${toggle}${limit}${kind === "discount" ? limitsBlock(kind, s, roleItems, people, "pct") : kind === "return" ? limitsBlock(kind, s, roleItems, people, "amount") : ""}${count}
       <p class="muted small span-2">${esc(info.note)} Approvals come in order, and each one needs a different person. Nobody can approve their own request.
         A step with nobody ticked uses approval 1's list.</p>
       ${stepBlocks}
@@ -132,6 +153,8 @@ export async function viewApprovalPolicy(body) {
       };
     }
     policy.discount.limitPct = limitPct;
+    policy.discount.limits = collectLimits(f, "discount", roleItems, people);
+    policy.return.limits = collectLimits(f, "return", roleItems, people);
     policy.discount.validMinutes = validMinutes;
     policy.return.limitAmount = limitAmount;
     policy.journal.threshold = threshold;
