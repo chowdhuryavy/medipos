@@ -670,12 +670,12 @@ function buildShell() {
         ${navGroups(items).some((g) => PINNED_GROUPS.includes(g.label)) ? `<nav class="nav nav-pinned" aria-label="Administration">
           ${navLinks(navGroups(items).filter((g) => PINNED_GROUPS.includes(g.label)), false)}
         </nav>` : ""}
-        ${designCredit()}
         <div class="sidebar-foot avatar-trigger" id="avatar-side" role="button" tabindex="0" aria-label="Your account">
           <div class="avatar-ring"><div class="avatar">${esc((session.name || "?").charAt(0).toUpperCase())}</div></div>
           <div class="who"><strong>${esc(session.name)}</strong><span class="role-pill">${esc(roles[session.role].label)}</span></div>
           <span class="foot-chev" aria-hidden="true">›</span>
         </div>
+        ${designCredit()}
       </aside>
       <div class="main">
         <header class="topbar">
