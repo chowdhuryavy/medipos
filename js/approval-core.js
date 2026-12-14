@@ -50,7 +50,8 @@ export function normalisePolicy(raw = {}, fallbackLimit = 100) {
   const threshold = num(j.threshold, 0);
   const limitAmount = Math.max(0, num(r.limitAmount, 0));
   return {
-    discount: { ...normaliseSection(d, "admin"), limitPct },
+    // How long a completed discount approval can be used, in minutes (1 to 60). Default 5.
+    discount: { ...normaliseSection(d, "admin"), limitPct, validMinutes: Math.min(60, Math.max(1, Math.round(num(d.validMinutes, DISCOUNT_APPROVAL_SECONDS / 60)))) },
     void: normaliseSection(raw.void, "admin"),
     return: { ...normaliseSection(r, "admin"), limitAmount },
     reopen: normaliseSection(raw.reopen, "admin"),

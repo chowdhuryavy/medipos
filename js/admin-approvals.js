@@ -45,7 +45,8 @@ function kindBlock(kind, s, roleItems, people) {
 
   const limit = kind === "discount"
     ? `<label>Discount limit (%)<input name="discount-limit" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="${s.limitPct}" required /></label>
-       <p class="muted small span-2">A discount above this needs approval. Set 100 so that no discount ever needs one.</p>`
+       <p class="muted small span-2">A discount above this needs approval. Set 100 so that no discount ever needs one.</p>
+       <label>Approved discount stays usable for (minutes, 1 to 60)<input name="discount-valid" type="number" min="1" max="60" step="1" inputmode="numeric" value="${s.validMinutes}" required /></label>`
     : kind === "return"
       ? `<label>Refund limit (amount)<input name="return-limit" type="number" min="0" step="0.01" inputmode="decimal" value="${s.limitAmount}" required /></label>
          <p class="muted small span-2">A refund above this needs approval. 0 means every refund needs approval.</p>`
@@ -107,6 +108,8 @@ export async function viewApprovalPolicy(body) {
     const f = new FormData(e.target);
     const pick = (n) => f.getAll(n).map(String);
     const limitPct = Number(f.get("discount-limit"));
+    const validMinutes = Math.round(Number(f.get("discount-valid")));
+    if (!(validMinutes >= 1 && validMinutes <= 60)) throw new Error("The approved discount validity must be between 1 and 60 minutes.");
     const limitAmount = Number(f.get("return-limit") || 0);
     const threshold = Number(f.get("journal-limit") || 0);
     if (!(limitPct >= 0 && limitPct <= 100)) throw new Error("The discount limit must be between 0 and 100.");
@@ -129,6 +132,7 @@ export async function viewApprovalPolicy(body) {
       };
     }
     policy.discount.limitPct = limitPct;
+    policy.discount.validMinutes = validMinutes;
     policy.return.limitAmount = limitAmount;
     policy.journal.threshold = threshold;
 

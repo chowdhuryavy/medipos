@@ -3,7 +3,7 @@
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { adminDb } from "./firebase-admin.js";
 import { httpError } from "./errors.js";
-import { normalisePolicy, needsApprovalFor, canApproveStep, approvalsStillNeeded, KINDS, DISCOUNT_APPROVAL_SECONDS } from "../js/approval-core.js";
+import { normalisePolicy, needsApprovalFor, canApproveStep, approvalsStillNeeded, KINDS } from "../js/approval-core.js";
 
 // The screen permission a person needs to ask for each kind of approval.
 const ASK_PERMISSION = { discount: ["pos", "add"], void: ["returns", "view"], return: ["returns", "view"], reopen: ["pos", "add"], journal: ["accounting", "add"] };
@@ -82,6 +82,8 @@ export async function actOnRequest(staff, body, canDo) {
   const db = adminDb();
   const ref = db.collection("approvals").doc(String(body.id || ""));
   const me = { uid: staff.uid, role: staff.profile.role, accountingEdit: await canDo("accounting", "edit") };
+  // The validity of a discount approval comes from the admin's setting, read before the transaction.
+  const validMs = (await loadPolicy()).discount.validMinutes * 60 * 1000;
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw httpError(404, "This approval was not found.");
@@ -100,8 +102,8 @@ export async function actOnRequest(staff, body, canDo) {
     const complete = approvals.length >= a.required;
     const update = { approvals, status: complete ? "approved" : "partly approved" };
     if (complete) update.approvedAt = FieldValue.serverTimestamp();
-    // A discount approval is usable for a short time once it is complete, as before.
-    if (complete && a.kind === "discount") update.expiresAt = Timestamp.fromMillis(Date.now() + DISCOUNT_APPROVAL_SECONDS * 1000);
+    // A discount approval is usable for the time the admin set, once it is complete.
+    if (complete && a.kind === "discount") update.expiresAt = Timestamp.fromMillis(Date.now() + validMs);
     tx.update(ref, update);
     return { status: update.status, needed: approvalsStillNeeded(sec, approvals.map((x) => x.uid)) };
   });
