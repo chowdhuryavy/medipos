@@ -2,6 +2,7 @@ import { reserveJv, writeVoucher, postWithVoucher } from "../journal.js";
 import { billInputHtml, readBillsFrom, uploadBills, viewBills } from "../bills.js";
 import { addDays, billDue, billRemaining, billStatus, dayDiff, allOpenBills, openPaySupplier } from "../payables.js";
 import { onSubmit, onAction, canWrite } from "../core.js";
+import { setBusy } from "../core.js";
 import { unitsOf, unitByKey, toPieces, unitOptions } from "../packs.js";
 import { db, collection, doc, getDocs, query, orderBy, limit, runTransaction, serverTimestamp, increment } from "../firebase.js";
 import { productDatalist, findProduct, displayName } from "../picker.js";
@@ -190,7 +191,7 @@ export async function render(el) {
     if (!valid.length) return toast("Add at least one item", "error");
     if (valid.some((l) => !l.expiry)) return toast("Every item needs an expiry date", "error");
     if (payment === "credit" && !form.get("dueDate")) return toast("Set the due date for this credit purchase", "error");
-    btn.disabled = true;
+    setBusy(btn, true);
     btn.classList.add("loading");
     try {
       const bills = await readBillsFrom(el.querySelector("#pur-form"));
@@ -208,7 +209,7 @@ export async function render(el) {
     } catch (err) {
       toast(err.message, "error");
     } finally {
-      btn.disabled = false;
+      setBusy(btn, false);
       btn.classList.remove("loading");
     }
   });

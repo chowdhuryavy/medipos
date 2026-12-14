@@ -2,6 +2,7 @@
 // A notification is shown to every role listed in its roles field. Admins always receive them.
 import { db, collection, doc, getDoc, getDocs, setDoc, query, where, limit, onSnapshot, writeBatch, arrayUnion, updateDoc, serverTimestamp } from "./firebase.js";
 import { session, roles, icon, esc, toast } from "./core.js";
+import { setBusy } from "./core.js";
 
 const KIND_ICON = { stock: "inventory", sale: "cart", float: "currency", report: "reports", expiry: "alert", system: "admin" };
 let unsub = null;
@@ -182,7 +183,7 @@ export function toggleNotifications() {
   panel.querySelector("[data-close]").addEventListener("click", closePanel);
   panel.querySelector("[data-clear]").addEventListener("click", async (e) => {
     const btn = e.currentTarget;
-    btn.disabled = true;
+    setBusy(btn, true);
     try {
       const shown = visible();
       await markRead(shown.filter(isUnread).map((x) => x.id));
@@ -200,18 +201,18 @@ export function toggleNotifications() {
     } catch (err) {
       toast(err.message, "error");
     } finally {
-      btn.disabled = false;
+      setBusy(btn, false);
     }
   });
   panel.querySelector("[data-readall]").addEventListener("click", async (e) => {
     const btn = e.currentTarget;
-    btn.disabled = true;
+    setBusy(btn, true);
     try {
       await markRead(visible().filter(isUnread).map((x) => x.id));
       toast("All notifications marked as read", "success");
     } catch (err) {
       toast(err.message, "error");
-      btn.disabled = false;
+      setBusy(btn, false);
     }
   });
   panel.querySelector(".np-list").addEventListener("click", async (e) => {

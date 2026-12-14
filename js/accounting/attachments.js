@@ -1,6 +1,7 @@
 // Attachments tab: a bill, invoice or receipt photo kept with a voucher. Files are stored in voucherFiles, one document each.
 import { db, collection, getDoc, getDocs, query, where, limit, deleteDoc, doc } from "../firebase.js";
 import { esc, money, toast, icon, canAct } from "../core.js";
+import { setBusy } from "../core.js";
 import { billInputHtml, readBillsFrom, uploadBills, openStoredBill } from "../bills.js";
 
 
@@ -47,14 +48,14 @@ export async function viewAttachments(body) {
       try {
         const bills = await readBillsFrom(e.target);
         if (!bills.length) return toast("Choose a file first", "error");
-        btn.disabled = true;
+        setBusy(btn, true);
         await uploadBills("voucher", jvNo, bills);
         toast("Attached", "success");
         show(jvNo);
       } catch (err) {
         toast(err.message, "error");
       } finally {
-        btn.disabled = false;
+        setBusy(btn, false);
       }
     });
   };

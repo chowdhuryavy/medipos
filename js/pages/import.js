@@ -1,6 +1,7 @@
 // Bulk product import: reads a CSV file, checks every row, shows a preview, then creates the valid products.
 // A product with an opening quantity is received as stock with its expiry date, the same way Inventory does it.
 import { db, collection, doc, getDocs, setDoc, writeBatch, serverTimestamp } from "../firebase.js";
+import { setBusy } from "../core.js";
 import { settings, session, audit, toast, esc, icon, onSubmit, downloadCSV } from "../core.js";
 import { receiveStock } from "./inventory.js";
 

@@ -5,6 +5,7 @@ import { db, collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, que
 import { post } from "../api.js";
 import { billTab } from "./bills.js";
 import { onAction, onSubmit, isPostable, fieldError } from "../core.js";
+import { setBusy } from "../core.js";
 import { printReceipt, choosePrint } from "../print.js";
 import { afterSaleHardware } from "../hardware.js";
 import { loadPolicy, discountNeedsApproval } from "../approval-policy.js";
@@ -1197,7 +1198,7 @@ export async function render(el) {
       try { approvalId = await requestAndWait("discount", { pct: storedPct }); } catch (err) { return toast(err.message, "error"); }
     }
     const btn = $("#p-charge");
-    btn.disabled = true;
+    setBusy(btn, true);
     btn.classList.add("loading");
     try {
       const customer = customers.find((c) => c.id === st.customerId) || null;
@@ -1233,7 +1234,7 @@ export async function render(el) {
       console.error(err);
       toast(err.message, "error");
     } finally {
-      btn.disabled = false;
+      setBusy(btn, false);
       btn.classList.remove("loading");
     }
   }

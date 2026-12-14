@@ -2,6 +2,7 @@
 // before its expiry date, and suggests what to do with the rest: sell it first, discount it, return it, or write it off.
 import { db, collection, getDocs, query, where } from "../firebase.js";
 import { esc, icon, toast, confirmBox } from "../core.js";
+import { setBusy } from "../core.js";
 import { writeOff } from "./inventory.js";
 import { baseName } from "../packs.js";
 import { salesRates, daysUntil } from "../sales-rate.js";
@@ -98,14 +99,14 @@ export async function render(el) {
     const name = names.get(b.productId)?.data()?.name || "this item";
     const ok = await confirmBox(`Write off ${pieces} of ${name} from batch ${b.batchNo || "-"} as expired? It is removed from stock and posted to the journal.`, { title: "Write off expired stock", confirmText: "Write off", tone: "warn" });
     if (!ok) return;
-    btn.disabled = true;
+    setBusy(btn, true);
     try {
       await writeOff({ productId: b.productId, pieces, reason: "Expired", batchIds: [b.id] });
       toast("Written off as expired", "success");
       await load();
     } catch (err) {
       toast(err.message || "Could not write off", "error");
-      btn.disabled = false;
+      setBusy(btn, false);
     }
   });
   el.querySelector("#ea-horizon").addEventListener("change", paint);

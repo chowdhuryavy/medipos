@@ -2,6 +2,7 @@
 // Broadcast (reminders to many customers or suppliers) and Contacts. Messages are sent by the server.
 import { db, collection, getDocs, query, where, orderBy, limit, onSnapshot } from "../firebase.js";
 import { esc, toast, icon, canAct, confirmBox, whatsapp, settings } from "../core.js";
+import { setBusy } from "../core.js";
 import { post } from "../api.js";
 import { WA_DOCUMENTS, docSettings, normalizePhone, waDocument } from "../whatsapp-docs.js";
 
@@ -148,7 +149,7 @@ function openChat(phone, name) {
     const text = e.target.text.value.trim();
     if (!text) return;
     const btn = e.target.querySelector("button");
-    btn.disabled = true;
+    setBusy(btn, true);
     try {
       await post("/api/till", { action: "send", to: phone, text, name }, { secure: true });
       e.target.text.value = "";
@@ -250,7 +251,7 @@ function broadcast() {
     const ok = await confirmBox(`Send to ${batch.length} recipient(s)${recipients.length > 50 ? ` (the first 50 of ${recipients.length})` : ""}?`, { title: "Send broadcast", confirmText: "Send" });
     if (!ok) return;
     const btn = form.querySelector('[type="submit"]');
-    btn.disabled = true;
+    setBusy(btn, true);
     document.getElementById("wa-bc-result").innerHTML = `<p class="muted small">Sending…</p>`;
     try {
       const r = await post("/api/till", { action: "broadcast", recipients: batch, docKey, text }, { secure: true });

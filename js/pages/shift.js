@@ -2,6 +2,7 @@
 // Expected cash = opening cash + cash sales − cash refunds, all since the shift opened. Sales can't be charged without an open shift.
 import { db, collection, doc, getDocs, addDoc, updateDoc, deleteDoc, query, where, orderBy, limit, serverTimestamp } from "../firebase.js";
 import { onAction, session, settings, money, esc, icon, toast, audit, onSubmit, confirmBox, canWrite, canAct, todayISO } from "../core.js";
+import { setBusy } from "../core.js";
 import { autoSendToStaff } from "../whatsapp-auto.js";
 import { printHtml } from "../print.js";
 import { openCashDrawer } from "../hardware.js";
@@ -156,14 +157,14 @@ export async function render(el) {
   el.querySelectorAll("[data-report]").forEach((b) => onAction(b, async () => {
     const shift = byId[b.dataset.report];
     if (!shift) return;
-    b.disabled = true;
+    setBusy(b, true);
     try {
       const r = await shiftReport(shift);
       printHtml(r.title, r.html);
     } catch (err) {
       toast(err.message || "Could not prepare the report", "error");
     } finally {
-      b.disabled = false;
+      setBusy(b, false);
     }
   }));
 

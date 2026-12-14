@@ -2,6 +2,7 @@
 // A loss is written off FEFO (the same way as a write-off); a gain is received into stock with an expiry date you enter.
 import { db, collection, getDocs, query, where } from "../firebase.js";
 import { onAction, esc, icon, toast, confirmBox, audit, todayISO } from "../core.js";
+import { setBusy } from "../core.js";
 import { postWithVoucher } from "../journal.js";
 import { baseName } from "../packs.js";
 import { receiveStock, writeOff } from "./inventory.js";
@@ -81,7 +82,7 @@ export async function render(el) {
     const ok = await confirmBox(`Post ${changes.length} stock difference${changes.length === 1 ? "" : "s"} to the journal?`, { title: "Post cycle count", confirmText: "Post" });
     if (!ok) return;
     const btn = el.querySelector("#cc-post");
-    btn.disabled = true;
+    setBusy(btn, true);
     const done = [];
     try {
       for (const { p, diff, expiry } of changes) {
@@ -101,7 +102,7 @@ export async function render(el) {
       if (done.length) await audit("cycle.count.partial", { posted: done.length, of: changes.length }).catch(() => {});
       toast(err.message, "error");
     } finally {
-      btn.disabled = false;
+      setBusy(btn, false);
     }
   });
 }

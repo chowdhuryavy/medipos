@@ -2,6 +2,7 @@
 // A product is marked when its stock will not last through the supplier's lead time plus a safety margin.
 import { db, collection, getDocs, doc, updateDoc, serverTimestamp } from "../firebase.js";
 import { esc, icon, toast, canWrite, audit } from "../core.js";
+import { setBusy } from "../core.js";
 import { baseName } from "../packs.js";
 import { salesRates } from "../sales-rate.js";
 
@@ -92,7 +93,7 @@ export async function render(el) {
   el.querySelector("#ro-table").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-mark]");
     if (!b) return;
-    b.disabled = true;
+    setBusy(b, true);
     try {
       await updateDoc(doc(db, "products", b.dataset.mark), { orderMarked: true, orderQty: Number(b.dataset.qty) || 1, updatedAt: serverTimestamp() });
       await audit("order.suggested", { productId: b.dataset.mark, qty: Number(b.dataset.qty) || 1 });
@@ -101,7 +102,7 @@ export async function render(el) {
       toast("Added to the order list", "success");
       paint();
     } catch (err) {
-      b.disabled = false;
+      setBusy(b, false);
       toast(err.message, "error");
     }
   });

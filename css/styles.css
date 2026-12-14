@@ -3180,3 +3180,19 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 .rp-sec { margin-top: 16px; }
 .rp-sec h5 { border-bottom: 1px solid var(--line, #e2e8f0); padding-bottom: 4px; }
 .table tfoot th { font-weight: 700; }
+
+/* In-app report: shown as a document sheet, same look as the printed report. */
+.nc-main .nc-report.rp { background: #fff; border: 1px solid var(--line, #e2e8f0); border-radius: 12px; padding: 22px 24px; }
+.nc-main .rp-head { border-bottom: 2px solid #0f766e; }
+.nc-main .rp-sec h5 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted, #64748b); margin: 0 0 8px; }
+.nc-main .rp-foot { margin-top: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.nc-main .rp-foot div { border-top: 1px solid #94a3b8; padding-top: 6px; font-size: 12px; color: var(--muted, #64748b); }
+.nc-main .rp-note { margin-top: 12px; font-size: 11px; color: #94a3b8; text-align: center; }
+.nc-main .rp-meta { font-size: 13px; }
+
+@media (max-width: 560px) {
+  .rp-head { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .rp-title { text-align: left; }
+  .rp-foot { grid-template-columns: 1fr; gap: 18px; }
+}
+.rp-empty { margin: 14px 0 4px; padding: 12px 14px; border-radius: 10px; background: #f8fafc; border: 1px dashed #cbd5e1; color: var(--muted, #64748b); }

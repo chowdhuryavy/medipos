@@ -1,5 +1,6 @@
 import { COUNTRIES, zoneOfCountry, validZone, shopZone } from "../timezones.js";
 import { onSubmit, onAction, onDelegated, withBusy, reloadKeepingPage, fieldError } from "../core.js";
+import { setBusy } from "../core.js";
 import { PAPER_OPTIONS } from "../print.js";
 import { VERSION } from "../version.js";
 import { waitForLiveVersion } from "../updates.js";
@@ -386,7 +387,7 @@ async function viewVersions(body) {
       : `<p class="muted">No earlier releases found.</p>`;
   };
   const loadMore = async (btn) => {
-    btn.disabled = true;
+    setBusy(btn, true);
     try {
       const page = await fetchPage(next);
       const seen = new Set(deployments.map((d) => d.version || d.id));
@@ -395,7 +396,7 @@ async function viewVersions(body) {
       draw();
     } catch (err) {
       toast(err.message, "error");
-      btn.disabled = false;
+      setBusy(btn, false);
     }
   };
   draw();
@@ -2440,8 +2441,6 @@ async function viewHealth(body) {
     </section>`;
   const out = body.querySelector("#hc-out");
   const run = async () => {
-    const btn = body.querySelector("#hc-run");
-    btn.disabled = true;
     out.innerHTML = `<div class="skeleton"></div>`;
     const results = [];
     const today = new Date().toLocaleDateString("en-CA");
@@ -2534,9 +2533,8 @@ async function viewHealth(body) {
       <ul class="hc-list">
         ${results.map((r) => `<li class="hc-row ${esc(r.status)}"><span class="hc-dot" aria-hidden="true"></span><strong>${esc(r.name)}</strong><span class="muted small">${esc(r.detail)}</span></li>`).join("")}
       </ul>`;
-    btn.disabled = false;
   };
-  body.querySelector("#hc-run").addEventListener("click", run);
+  onAction(body.querySelector("#hc-run"), run);
 }
 
 /* ───────── Email test (temporary): sends three dummy-code formats to you, to see how Gmail shows them ───────── */
@@ -2552,7 +2550,7 @@ async function viewEmailTest(body) {
   const out = body.querySelector("#et-out");
   onAction(body.querySelector("#et-run"), async (e) => {
     const btn = e.currentTarget;
-    btn.disabled = true;
+    setBusy(btn, true);
     out.innerHTML = `<div class="skeleton"></div>`;
     try {
       const { sentTo, results } = await post("/api/admin/mail", { action: "diagnostic" }, { secure: true });
@@ -2571,7 +2569,7 @@ async function viewEmailTest(body) {
     } catch (err) {
       out.innerHTML = `<p class="warn-text">${esc(err.message || "The test could not run")}</p>`;
     } finally {
-      btn.disabled = false;
+      setBusy(btn, false);
     }
   });
 }

@@ -710,6 +710,13 @@ export const paymentMethod = (key) => settings.paymentMethods.find((m) => m.key 
 /* ───────────────────────── busy buttons ─────────────────────────
    Every save, submit and action button shows a spinner and cannot be pressed twice while it runs. */
 
+/** Turns the spinner on or off on a button and disables it while on. Use it for any button that works for a while. */
+export function setBusy(el, on) {
+  if (!el) return;
+  el.disabled = !!on;
+  el.classList.toggle("loading", !!on);
+}
+
 export async function withBusy(el, fn) {
   if (!el) return fn();
   const wasDisabled = el.disabled;

@@ -2,6 +2,7 @@
 // Only send to customers who have agreed to hear from the shop. Messages are capped at 100 per run.
 import { db, collection, getDocs, query, where } from "../firebase.js";
 import { onAction, esc, icon, toast, settings, confirmBox, audit, emptyNote, todayISO } from "../core.js";
+import { setBusy } from "../core.js";
 import { post } from "../api.js";
 import { daysAgoISO } from "../sales-rate.js";
 
@@ -77,7 +78,7 @@ export async function render(el) {
     const ok = await confirmBox(`Send this reminder to ${shown.length} customer${shown.length === 1 ? "" : "s"} on WhatsApp?`, { title: "Send reminders", confirmText: "Send" });
     if (!ok) return;
     const btn = el.querySelector("#rf-send");
-    btn.disabled = true;
+    setBusy(btn, true);
     let sent = 0, failed = 0;
     const out = el.querySelector("#rf-result");
     for (const c of shown) {
@@ -91,6 +92,6 @@ export async function render(el) {
     }
     out.textContent = `Sent ${sent}${failed ? `, failed ${failed}` : ""}.`;
     await audit("refill.sent", { sent, failed });
-    btn.disabled = false;
+    setBusy(btn, false);
   });
 }

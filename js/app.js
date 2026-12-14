@@ -1,5 +1,6 @@
 import { shopZone } from "./timezones.js";
 import { effectivePages, onSubmit, onAction, withBusy, reloadKeepingPage, takeReturnPage } from "./core.js";
+import { setBusy } from "./core.js";
 import { initLang, getLang, setLang } from "./i18n.js";
 import { auth, db, onAuthStateChanged, signInWithEmailAndPassword, signOut, updatePassword, startSessionLog, logActivity, reauthenticateWithCredential, EmailAuthProvider, doc, getDoc, setDoc, updateDoc, serverTimestamp } from "./firebase.js";
 import { loadBranding, branding, logoHtml, shopLabel } from "./branding.js";
@@ -327,7 +328,7 @@ function showLogin(message = "", tone = "error", prefillEmail = "") {
     const password = String(form.password.value || "");
     if (!email || !password) return showLogin("Enter your email and password.");
     const btn = document.getElementById("login-btn");
-    btn.disabled = true;
+    setBusy(btn, true);
     btn.classList.add("loading");
     btn.querySelector("span").textContent = "Signing in…";
     // On a slow mobile connection, say so instead of leaving the button spinning with no explanation.
@@ -488,13 +489,13 @@ function showForcePasswordChange(user) {
   onSubmit(document.getElementById("fc-form"), async (e) => {
     e.preventDefault();
     if (!fields.valid()) return toast(fields.problem(), "error");
-    btn.disabled = true;
+    setBusy(btn, true);
     try {
       await updatePassword(user, fields.value());
       await updateDoc(doc(db, "users", user.uid), { mustChangePassword: false, passwordChangedAt: serverTimestamp() });
       reloadKeepingPage(0);
     } catch (err) {
-      btn.disabled = false;
+      setBusy(btn, false);
       if (err.code === "auth/requires-recent-login") {
         pendingMessage = "For security, sign in again and then change your password.";
         return signOut(auth, "reauth");
