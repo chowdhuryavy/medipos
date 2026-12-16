@@ -3247,16 +3247,44 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 .dmy-ico svg { width: 20px; height: 20px; }
 .dmy-pick { position: absolute; right: 0; top: 0; width: 46px; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
 
-/* Admin → Approvals & limits: live summary, unsaved marker, dimmed blocks that are switched off. */
-.apol-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin: 8px 0 12px; }
-.apol-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Admin → Approvals & limits: one panel per action, opened from tabs. Chips for roles and people. */
+.apol-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 14px; padding: 4px; border-radius: 14px; background: var(--surface-2, rgba(15, 118, 110, .06)); }
+.apol-tab { flex: 1 1 110px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 10px; border: 0; border-radius: 11px; background: transparent; color: var(--muted, #64748b); font: inherit; font-weight: 700; cursor: pointer; }
+.apol-tab.active { background: var(--surface, #fff); color: var(--brand, #0f766e); box-shadow: 0 4px 12px -8px rgba(2, 6, 23, .4); }
+.apol-tab.is-off .apol-state { color: #94a3b8; }
+.apol-state { font-size: 11px; font-weight: 700; color: #15803d; }
+.apol-tab.is-off .apol-state { color: #94a3b8; }
+.apol-panel { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--border, #e2e8f0); border-radius: 16px; background: var(--surface, #fff); }
+.apol-panel[hidden] { display: none; }
+.apol-panel.is-off { opacity: .75; }
+.apol-panel-head { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; }
+.apol-panel-head h4 { margin: 0 0 4px; }
+.apol-panel-head p { margin: 0; }
+.apol-switch { display: flex; gap: 8px; align-items: center; font-weight: 700; }
+.apol-rule { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--surface-2, rgba(15, 118, 110, .06)); font-size: 13.5px; line-height: 1.5; }
+.apol-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.apol-fields label { display: grid; gap: 6px; }
+.apol-fields small { font-weight: 400; }
+.apol-steps { display: grid; gap: 10px; }
+.apol-step { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--border, #cbd5e1); border-radius: 14px; }
+.apol-step[hidden] { display: none; }
+.apol-step-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.apol-num { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--brand, #0f766e); color: #fff; font-size: 12px; font-weight: 800; }
+.apol-chip-row { display: grid; gap: 6px; }
+.apol-chip-title { font-size: 11.5px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; color: var(--muted, #64748b); }
+.apol-chip { display: inline-flex; align-items: center; gap: 6px; margin: 0 6px 6px 0; padding: 6px 12px; border: 1px solid var(--border, #cbd5e1); border-radius: 999px; font-size: 13px; cursor: pointer; user-select: none; }
+.apol-chip input { margin: 0; }
+.apol-chip:has(input:checked) { border-color: var(--brand, #0f766e); background: rgba(15, 118, 110, .1); color: var(--brand, #0f766e); font-weight: 700; }
+.apol-exempt { border-style: solid; background: var(--surface-2, rgba(15, 118, 110, .04)); }
+.apol-more { padding: 10px 12px; border: 1px solid var(--border, #e2e8f0); border-radius: 12px; }
+.apol-more summary { cursor: pointer; font-weight: 700; }
+.apol-more[open] { display: grid; gap: 8px; }
+.apol-limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.apol-limit { display: grid; gap: 4px; font-size: 13px; }
+.apol-limit-input { display: flex; gap: 6px; align-items: center; }
+.apol-foot { display: flex; gap: 12px; align-items: center; justify-content: flex-end; flex-wrap: wrap; margin-top: 14px; }
 .apol-dirty { font-size: 12px; font-weight: 700; color: #b45309; background: #fef3c7; padding: 4px 10px; border-radius: 999px; }
 .apol-dirty[hidden] { display: none; }
-.apol-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 0 0 14px; }
-.apol-tile { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--border, #e2e8f0); border-radius: 14px; background: var(--surface, #fff); }
-.apol-tile.is-off { opacity: .6; }
-.apol-block.is-off > summary { opacity: .65; }
-.apol-block fieldset[hidden] { display: none; }
 
 /* Administration: find a screen, and the Shop settings rows that say what is still missing. */
 .adm-search { margin: 4px 0 10px; }
