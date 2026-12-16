@@ -3246,3 +3246,24 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 .dmy-ico { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--muted, #64748b); display: inline-flex; }
 .dmy-ico svg { width: 20px; height: 20px; }
 .dmy-pick { position: absolute; right: 0; top: 0; width: 46px; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+
+/* Admin → Approvals & limits: live summary, unsaved marker, dimmed blocks that are switched off. */
+.apol-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin: 8px 0 12px; }
+.apol-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.apol-dirty { font-size: 12px; font-weight: 700; color: #b45309; background: #fef3c7; padding: 4px 10px; border-radius: 999px; }
+.apol-dirty[hidden] { display: none; }
+.apol-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 0 0 14px; }
+.apol-tile { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--border, #e2e8f0); border-radius: 14px; background: var(--surface, #fff); }
+.apol-tile.is-off { opacity: .6; }
+.apol-block.is-off > summary { opacity: .65; }
+.apol-block fieldset[hidden] { display: none; }
+
+/* Administration: find a screen, and the Shop settings rows that say what is still missing. */
+.adm-search { margin: 4px 0 10px; }
+.adm-search input { width: 100%; }
+.adm-hits { display: grid; gap: 6px; margin: 0 0 10px; }
+.adm-hits:empty { display: none; }
+.adm-hit { display: flex; gap: 10px; align-items: center; text-align: left; padding: 10px 12px; border: 1px solid var(--border, #e2e8f0); border-radius: 12px; background: var(--surface, #fff); cursor: pointer; font: inherit; }
+.adm-hit span { display: grid; gap: 2px; }
+.adm-warn { color: #b45309; font-weight: 700; font-size: 12.5px; }
+.adm-ok { color: #15803d; font-weight: 700; font-size: 12.5px; }

@@ -88,6 +88,8 @@ export async function render(el) {
     <div class="tabs" role="tablist" id="adm-groups">
       ${SHOWN_GROUPS.map((g, i) => `<button class="tab ${i === 0 ? "active" : ""}" data-group="${g.key}" role="tab">${icon(g.icon)}<span>${esc(g.label)}</span></button>`).join("")}
     </div>
+    <div class="adm-search"><input id="adm-find" type="search" placeholder="Find a screen, e.g. tax, email, backup, approvals" autocomplete="off" aria-label="Find an Administration screen" /></div>
+    <div id="adm-hits" class="adm-hits"></div>
     <div id="adm-sub"></div>
     <div id="adm-body"></div>`;
   const sub = el.querySelector("#adm-sub");
@@ -119,6 +121,23 @@ export async function render(el) {
   el.querySelector("#adm-groups").addEventListener("click", (e) => {
     const b = e.target.closest(".tab");
     if (b) openGroup(b.dataset.group);
+  });
+  // Search: type part of a screen's name and jump straight to it.
+  const find = el.querySelector("#adm-find");
+  const hits = el.querySelector("#adm-hits");
+  find.addEventListener("input", () => {
+    const q = find.value.trim().toLowerCase();
+    if (!q) { hits.innerHTML = ""; return; }
+    const list = SHOWN_GROUPS.flatMap((g) => g.shown.map((k) => ({ k, g }))).filter(({ k, g }) => `${TAB_INFO[k].label} ${g.label}`.toLowerCase().includes(q));
+    hits.innerHTML = list.length
+      ? list.map(({ k, g }) => `<button class="adm-hit" type="button" data-hit="${k}" data-hit-group="${g.key}">${icon(TAB_INFO[k].icon)}<span><strong>${esc(TAB_INFO[k].label)}</strong><small class="muted">${esc(g.label)}</small></span></button>`).join("")
+      : `<p class="muted small">No screen matches "${esc(find.value)}".</p>`;
+    hits.querySelectorAll("[data-hit]").forEach((b) => b.addEventListener("click", () => {
+      find.value = "";
+      hits.innerHTML = "";
+      openGroup(b.dataset.hitGroup);
+      go(b.dataset.hit);
+    }));
   });
   openGroup(SHOWN_GROUPS[0]?.key || "");
 }
@@ -443,18 +462,34 @@ async function viewSettings(body) {
     "Appearance": "The font used across the app. Applies after the next reload.",
   };
   // Every section opens in its own window with its own save. The logo is one of them.
+  // Each row shows its current values, and says what is still missing.
+  const SUMMARY = {
+    "Shop profile": () => [settings.shopName, settings.shopPhone, settings.country].filter(Boolean).join(" · "),
+    "Automatic night run": () => `${settings.nightRunEnabled ? `On at ${settings.nightRunTime || "time not set"}` : "Off"}${settings.operationStart ? ` · starts ${isoToDmySlash(settings.operationStart)}` : ""}`,
+    "Money & tax": () => `${settings.currency || "No currency"} · VAT ${settings.defaultVatRate ?? "not set"}%`,
+  };
+  const MISSING = {
+    "Shop profile": () => [["shopName", "shop name"], ["shopPhone", "phone"], ["shopAddress", "address"]].filter(([k]) => !settings[k]).map(([, n]) => n),
+    "Money & tax": () => (settings.currency ? [] : ["currency code"]),
+    "Automatic night run": () => (settings.nightRunEnabled && !settings.nightRunTime ? ["night run time"] : []),
+  };
   const GROUPS = [
-    { key: "logo", title: "Shop logo", help: "Shown on the sign-in page, the sidebar, receipts, every email and as the app icon." },
-    ...FIELDS.map(([title], i) => ({ key: `g${i}`, title, help: GROUP_HELP[title] || "" })),
+    { key: "logo", title: "Shop logo", help: "Shown on the sign-in page, the sidebar, receipts, every email and as the app icon.", warn: "" },
+    ...FIELDS.map(([title], i) => {
+      const missing = MISSING[title]?.() || [];
+      return { key: `g${i}`, title, help: SUMMARY[title]?.() || GROUP_HELP[title] || "", warn: missing.length ? `Missing: ${missing.join(", ")}` : "" };
+    }),
   ];
+  const needAttention = GROUPS.filter((g) => g.warn).length;
 
   body.innerHTML = `
     <section class="card">
       <h3>Shop settings</h3>
-      <p class="muted small">Open a section to change it. Each section has its own window and its own save.</p>
+      <p class="muted small">Open a section to change it. Each section has its own window and its own save.
+        ${needAttention ? `<span class="adm-warn">${needAttention} ${needAttention === 1 ? "section needs" : "sections need"} attention.</span>` : `<span class="adm-ok">Everything required is filled in.</span>`}</p>
       <div class="list-index">${GROUPS.map((g) => `
         <button type="button" class="list-row" data-group="${g.key}">
-          <span class="list-row-main"><strong>${esc(g.title)}</strong><small class="muted">${esc(g.help)}</small></span>
+          <span class="list-row-main"><strong>${esc(g.title)}</strong><small class="muted">${esc(g.help)}</small>${g.warn ? `<small class="adm-warn">${esc(g.warn)}</small>` : ""}</span>
           ${icon("edit")}
         </button>`).join("")}</div>
     </section>

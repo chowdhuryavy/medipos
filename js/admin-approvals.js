@@ -83,7 +83,7 @@ function kindBlock(kind, s, roleItems, people) {
       ${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${s.requiredApprovals === n ? "selected" : ""}>${n === 1 ? "One approval" : `${n} approvals, in order`}</option>`).join("")}</select></label>`;
 
   const stepBlocks = steps.map((st, i) => `
-    <fieldset class="span-2"><legend>Approval ${i + 1}${i + 1 > s.requiredApprovals ? " (not used with the number above)" : ""}</legend>
+    <fieldset class="span-2" data-step="${i}" ${i + 1 > s.requiredApprovals ? "hidden" : ""}><legend>Approval ${i + 1}</legend>
       <div class="form-grid">
         ${section("Roles for this approval", "People in these roles give this approval.", tickBoxes(`${kind}-s${i + 1}-roles`, roleItems, st.roles))}
         ${section("People for this approval", "These named people give this approval.", tickBoxes(`${kind}-s${i + 1}-uids`, people, st.uids))}
@@ -93,7 +93,7 @@ function kindBlock(kind, s, roleItems, people) {
   const exempt = section("Exempt roles", "People in these roles skip this approval.", tickBoxes(`${kind}-exempt-roles`, roleItems, s.exemptRoles))
     + section("Exempt people", "These named people skip this approval.", tickBoxes(`${kind}-exempt-uids`, people, s.exemptUids));
 
-  return `<details class="span-2"><summary><strong>${esc(info.title)}</strong></summary>
+  return `<details class="span-2 apol-block" data-kind="${kind}"><summary><strong>${esc(info.title)}</strong></summary>
     <div class="form-grid">
       ${toggle}${limit}${kind === "discount" ? limitsBlock(kind, s, roleItems, people, "pct") : kind === "return" ? limitsBlock(kind, s, roleItems, people, "amount") : ""}${count}
       <p class="muted small span-2">${esc(info.note)} Approvals come in order, and each one needs a different person. Nobody can approve their own request.
@@ -119,11 +119,60 @@ export async function viewApprovalPolicy(body) {
       <h3>Approvals & limits</h3>
       <p class="muted small">Set the approval rules for each kind of action separately. An administrator can always approve and is never locked out.
         Changes apply the next time each screen loads. Everyone else's rights stay as set in Role access.</p>
+      <div class="apol-bar">
+        <div class="apol-actions">
+          <button class="btn ghost sm" type="button" data-apol-expand>Expand all</button>
+          <button class="btn ghost sm" type="button" data-apol-collapse>Collapse all</button>
+        </div>
+        <span class="apol-dirty" id="apol-dirty" hidden>Unsaved changes</span>
+      </div>
+      <div class="apol-summary" id="apol-summary" aria-live="polite"></div>
       <form id="apol-form" class="form-grid">
         ${KINDS.map((k) => kindBlock(k, p[k], roleItems, people)).join("")}
         <div class="form-actions span-2"><button class="btn primary" type="submit">Save approval rules</button></div>
       </form>
     </section>`;
+
+  const form = body.querySelector("#apol-form");
+  const summary = body.querySelector("#apol-summary");
+  const dirtyPill = body.querySelector("#apol-dirty");
+  let dirty = false;
+  const SHORT = { discount: "Discounts at the till", void: "Voiding a closed sale", return: "Refunds and returns", reopen: "Reopening a sale", journal: "Manual journal entries" };
+  const ticked = (scope) => [...scope.querySelectorAll("input[type=checkbox]:checked")].map((c) => c.parentElement.textContent.trim());
+  const paint = () => {
+    dirtyPill.hidden = !dirty;
+    const tiles = KINDS.map((k) => {
+      const block = form.querySelector(`[data-kind="${k}"]`);
+      const count = Math.min(MAX_APPROVALS, Math.max(1, Number(block.querySelector(`[name="${k}-count"]`).value) || 1));
+      block.querySelectorAll("[data-step]").forEach((el) => { el.hidden = Number(el.dataset.step) >= count; });
+      const toggle = block.querySelector(`[name="${k}-enabled"]`);
+      const off = !!toggle && !toggle.checked;
+      block.classList.toggle("is-off", off);
+      const chain = [];
+      for (let i = 0; i < count; i++) {
+        const who = ticked(block.querySelector(`[data-step="${i}"]`));
+        chain.push(`${i + 1}. ${who.length ? esc(who.join(", ")) : (i === 0 ? "nobody chosen" : "approval 1's list")}`);
+      }
+      const exempt = block.querySelectorAll(`input[name^="${k}-exempt-"]:checked`).length;
+      const rule = k === "discount" ? `Discount above ${esc(block.querySelector('[name="discount-limit"]').value || "0")}% needs approval`
+        : k === "return" ? `Refund above ${esc(block.querySelector('[name="return-limit"]').value || "0")} needs approval`
+        : k === "journal" ? (Number(block.querySelector('[name="journal-limit"]').value) > 0 ? `Entry above ${esc(block.querySelector('[name="journal-limit"]').value)} needs approval` : "No approval needed")
+        : "Approval needed";
+      const status = off ? "Off: the till does this directly" : rule;
+      return `<div class="apol-tile${off ? " is-off" : ""}">
+        <strong>${esc(SHORT[k])}</strong>
+        <span class="muted small">${esc(status)}</span>
+        <span class="small">${count === 1 ? "One approval" : `${count} approvals, in order`}: ${chain.join(" → ")}</span>
+        <span class="muted small">${exempt ? `${exempt} exempt ${exempt === 1 ? "person or role" : "people or roles"}` : "No one exempt"}</span>
+      </div>`;
+    });
+    summary.innerHTML = tiles.join("");
+  };
+  form.addEventListener("input", () => { dirty = true; paint(); });
+  form.addEventListener("change", () => { dirty = true; paint(); });
+  body.querySelector("[data-apol-expand]").addEventListener("click", () => body.querySelectorAll("details.apol-block").forEach((d) => { d.open = true; }));
+  body.querySelector("[data-apol-collapse]").addEventListener("click", () => body.querySelectorAll("details.apol-block").forEach((d) => { d.open = false; }));
+  paint();
 
   onSubmit(body.querySelector("#apol-form"), async (e) => {
     const f = new FormData(e.target);
@@ -163,6 +212,8 @@ export async function viewApprovalPolicy(body) {
     // The discount limit is also kept in Shop setup's general settings, which the server's daily price audit reads.
     await setDoc(doc(db, "settings", "general"), { maxDiscountPct: limitPct }, { merge: true });
     await audit("approvals.policy", { discountLimit: limitPct, refundLimit: limitAmount, journalThreshold: threshold });
+    dirty = false;
+    paint();
     toast("Approval rules saved", "success");
   });
 }
