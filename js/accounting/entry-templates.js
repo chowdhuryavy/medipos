@@ -3,7 +3,7 @@
 import { db, collection, getDocs, query, orderBy, addDoc, deleteDoc, doc, serverTimestamp } from "../firebase.js";
 import { esc, money, toast, icon, canAct, session, todayISO, round2, confirmBox, isPostable } from "../core.js";
 import { loadAccounts, loadSegmentList } from "./shared.js";
-import { postJournalEntry } from "./post-entry.js";
+import { postOrRequest } from "./post-entry.js";
 
 export async function viewEntryTemplates(body) {
   const [accounts, segments] = await Promise.all([loadAccounts(), loadSegmentList()]);
@@ -126,8 +126,9 @@ export async function viewEntryTemplates(body) {
       if (problem) return toast(problem, "error");
       if (!(await confirmBox(`Post "${t.name}" dated ${date}?`, { title: "Post template", confirmText: "Post" }))) return;
       try {
-        const jvNo = await postJournalEntry({ date, memo: t.memo, lines: t.lines || [] }, "journal.template");
-        toast(`Posted ${jvNo}`, "success");
+        const r = await postOrRequest({ date, memo: t.memo, lines: t.lines || [] }, "journal.template");
+        if (r.requested) toast("Sent for approval. An approver will post it.", "info");
+        else toast(`Posted ${r.jvNo}`, "success");
       } catch (err) {
         toast(err.message, "error");
       }

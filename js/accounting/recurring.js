@@ -3,7 +3,7 @@
 import { db, collection, doc, getDocs, query, orderBy, addDoc, updateDoc, deleteDoc, serverTimestamp } from "../firebase.js";
 import { onAction, esc, money, toast, icon, canAct, todayISO, round2, confirmBox, isPostable, session } from "../core.js";
 import { loadAccounts } from "./shared.js";
-import { postJournalEntry } from "./post-entry.js";
+import { postOrRequest } from "./post-entry.js";
 
 const EVERY = { monthly: 1, quarterly: 3, yearly: 12 };
 const LABEL = { monthly: "Monthly", quarterly: "Quarterly", yearly: "Yearly" };
@@ -82,16 +82,17 @@ export async function viewRecurring(body) {
     const ok = await confirmBox(`Post ${due.length} due entr${due.length === 1 ? "y" : "ies"} now?`, { title: "Post due entries", confirmText: "Post" });
     if (!ok) return;
     let posted = 0;
+    let sent = 0;
     for (const t of due) {
       // A template stops at the first failure (for example a closed month), so no date is skipped silently.
       let date = t.nextDate;
       try {
         while (date <= todayISO()) {
-          await postJournalEntry({
+          const r = await postOrRequest({
             date, memo: `${t.memo} (${t.name})`,
             lines: [{ account: t.debit, debit: t.amount }, { account: t.credit, credit: t.amount }],
           }, "journal.recurring");
-          posted++;
+          if (r.requested) sent++; else posted++;
           date = nextRunDate(date, EVERY[t.every] || 1, t.anchorDay);
         }
         await updateDoc(doc(db, "recurringEntries", t.id), { nextDate: date });
@@ -101,7 +102,7 @@ export async function viewRecurring(body) {
         break;
       }
     }
-    toast(`${posted} entr${posted === 1 ? "y" : "ies"} posted`, posted ? "success" : "info");
+    toast(`${posted} entr${posted === 1 ? "y" : "ies"} posted${sent ? `, ${sent} sent for approval` : ""}`, posted || sent ? "success" : "info");
     load();
   });
 

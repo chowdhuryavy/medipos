@@ -148,6 +148,9 @@ export async function runAutoNightRun(now = new Date()) {
   const { date, minutes } = localNow(now, tz);
   if (minutes < runMinutesOf(general)) return { skipped: "before the run time" };
   const state = db.doc("settings/nightRunState");
+  // The night run's date is also kept on settings/general, which every signed-in person can read, so the Night close
+  // screen can warn when the run has not closed the day.
+  const markRun = (day) => Promise.all([state.set({ lastRunFor: day }, { merge: true }), db.doc("settings/general").set({ nightRunLastFor: day }, { merge: true })]);
   const st = (await state.get()).data() || {};
   // One day is closed per night: the business date, once for each calendar date.
   if (st.lastRunFor === date) return { skipped: "already ran tonight" };
@@ -156,7 +159,7 @@ export async function runAutoNightRun(now = new Date()) {
   const ref = db.doc(`nightCloses/${target}`);
   const cur = await ref.get();
   if (cur.exists && cur.data().status === "closed") {
-    await state.set({ lastRunFor: date }, { merge: true });
+    await markRun(date);
     return { ok: true, day: target, already: true };
   }
   if (cur.exists && cur.data().status === "reopened") return { skipped: `${target} was reopened by a person, so the automatic run waits for them` };
@@ -178,7 +181,7 @@ export async function runAutoNightRun(now = new Date()) {
     const history = [...((snap.exists && snap.data().history) || []), { action: "closed", at: new Date().toISOString(), by: "Automatic night run", byUid: "", warnings }];
     tx.set(ref, { date: target, status: "closed", summary, closedAt: FieldValue.serverTimestamp(), by: "Automatic night run", byUid: "", history });
   });
-  await state.set({ lastRunFor: date }, { merge: true });
+  await markRun(date);
   await notifyAdmins(db, `Night run closed ${target}`, `Net ${summary.net}. ${warnings.length ? `To check: ${warnings.join("; ")}.` : "Nothing was left open."}`);
   await db.collection("audit").add({ action: "nightclose.auto", by: "Automatic night run", byUid: "", details: { date: target, net: summary.net, warnings }, at: FieldValue.serverTimestamp() });
   return { ok: true, day: target, net: summary.net, warnings: warnings.length };

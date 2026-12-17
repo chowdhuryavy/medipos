@@ -6,7 +6,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
 import {
   getFirestore, collection, doc, getDoc, getDocs, setDoc as fsSetDoc, addDoc as fsAddDoc, updateDoc as fsUpdateDoc, deleteDoc as fsDeleteDoc,
-  query, where, orderBy, limit, runTransaction as fsRunTransaction, serverTimestamp, increment,
+  query, where, orderBy, limit, startAfter, runTransaction as fsRunTransaction, serverTimestamp, increment,
   onSnapshot, writeBatch, arrayUnion, deleteField,
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   waitForPendingWrites, terminate, clearIndexedDbPersistence,
@@ -84,7 +84,7 @@ export {
   createUserWithEmailAndPassword, sendPasswordResetEmail, updatePassword,
   reauthenticateWithCredential, EmailAuthProvider, setPersistence, browserLocalPersistence, browserSessionPersistence,
   collection, doc, getDoc, getDocs,
-  query, where, orderBy, limit, serverTimestamp, increment,
+  query, where, orderBy, limit, startAfter, serverTimestamp, increment,
   onSnapshot, writeBatch, arrayUnion, deleteField,
 };
 

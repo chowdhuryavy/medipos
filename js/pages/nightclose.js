@@ -3,6 +3,7 @@
 import { db, collection, doc, getDoc, getDocs, query, where, orderBy, limit } from "../firebase.js";
 import { onAction, esc, money, icon, toast, confirmBox, openModal, todayISO, settings, session, dmy, shopZoneNow } from "../core.js";
 import { post } from "../api.js";
+import { dateIn, minutesIn } from "../timezones.js";
 import { branding, shopNameFull } from "../branding.js";
 
 /** A day as DD/MM/YYYY, for display only. Stored and linked values stay as YYYY-MM-DD. */
@@ -41,10 +42,15 @@ export async function render(el) {
   el.innerHTML = `
     <div class="tabs" role="tablist">${TABS.map(([k, l, i], n) => `<button class="tab${n === 0 ? " active" : ""}" role="tab" data-nctab="${k}">${icon(i)}<span>${l}</span></button>`).join("")}</div>
     <p class="muted small">Business date ${dmy(today)}${settings.nightRunEnabled ? ` · automatic night run at ${esc(settings.nightRunTime)}` : " · automatic night run is off"}</p>
+    <p class="adm-warn" id="nc-nightwarn" role="status" hidden></p>
     <div id="nc-view"><p class="muted">Loading…</p></div>`;
   el.querySelectorAll("[data-nctab]").forEach((b) => b.addEventListener("click", () => showTab(el, b.dataset.nctab)));
   const loaded = await loadCloses(el);
   if (!loaded) return;
+  nightRunWarning().then((msg) => {
+    const p = el.querySelector("#nc-nightwarn");
+    if (p && msg) { p.textContent = msg; p.hidden = false; }
+  });
   // Coming back from a fix: open the review for that day, and clear the address so a reload does not open it again.
   const params = new URLSearchParams(location.hash.split("?")[1] || "");
   if (params.get("review") === "1" && params.get("date")) {
@@ -71,6 +77,26 @@ async function loadCloses(el) {
 async function refresh(el) {
   await loadCloses(el);
   showTab(el, active);
+}
+
+/**
+ * A warning when the automatic night run should have closed the business date by now (run time plus an hour) but has not:
+ * the run is blocked (for example an open cash shift), or the scheduled call did not happen. Nothing is shown when the
+ * night run is off, when the business date is already today or ahead, or when the run has recorded today.
+ */
+async function nightRunWarning() {
+  if (!settings.nightRunEnabled) return "";
+  const [h, m] = String(settings.nightRunTime || "").split(":").map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return "";
+  const zone = shopZoneNow(settings);
+  const now = new Date();
+  const calendarDate = dateIn(now, zone);
+  if (minutesIn(now, zone) < h * 60 + m + 60) return "";
+  if (!(today < calendarDate)) return "";
+  const snap = await getDoc(doc(db, "settings", "general")).catch(() => null);
+  if (!snap) return "";
+  if (snap.data()?.nightRunLastFor === calendarDate) return "";
+  return `The automatic night run has not closed ${dmy(today)} yet. Check for an open cash shift, then run the end of day process below.`;
 }
 
 function showTab(el, tab) {
