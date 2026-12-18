@@ -1,7 +1,7 @@
 // Night close, in three tabs: End of day report (view, preview, print), End of day process (close and reopen days,
 // with a review first), and Reopen log (every reopening, with its reason).
 import { db, collection, doc, getDoc, getDocs, query, where, orderBy, limit } from "../firebase.js";
-import { onAction, esc, money, icon, toast, confirmBox, openModal, todayISO, settings, session, dmy, shopZoneNow, setDayRecords } from "../core.js";
+import { onAction, esc, money, icon, toast, confirmBox, openModal, todayISO, calendarToday, settings, session, dmy, shopZoneNow, setDayRecords } from "../core.js";
 import { post } from "../api.js";
 import { dateIn, minutesIn, shiftISO } from "../timezones.js";
 import { nightRunDue } from "../business-date.js";
@@ -397,6 +397,7 @@ function processView(el, view) {
     <section class="card">
       <header class="card-head"><h3>${icon("check")}<span>End of day process</span></h3></header>
       <p class="muted small eod-note">Only the current business date is listed. Closing runs the checks, records any warnings with the day, and saves it. Earlier days are in the End of day report (choose the date) and the Reopen log.</p>
+      ${today > calendarToday() ? `<p class="adm-warn" role="status">The business date ${dmy(today)} is ahead of today's date ${dmy(calendarToday())}, because the day before it is already closed. You can run the end of day for ${dmy(today)} now. Check the figures first.</p>` : ""}
       <ul class="eod-list">
         ${days.map((d) => {
           const rec = closes.get(d);
@@ -404,6 +405,7 @@ function processView(el, view) {
           const s = rec?.summary || {};
           const last = rec?.history?.at(-1);
           const lastText = last ? `${last.action === "closed" ? "Closed" : "Reopened"} by ${esc(last.by || "")}${last.reason ? ` · ${esc(last.reason)}` : ""}` : "";
+          // The listed day is the business date, which can differ from the calendar date.
           const isToday = d === today;
           const action = st === "Closed"
             ? `<button class="btn ghost sm" type="button" data-reopen="${d}" data-needs="nightclose:reopenDay">${icon("arrowLeft")}<span>Reopen day</span></button>`
@@ -411,7 +413,7 @@ function processView(el, view) {
           return `<li class="eod-row${isToday ? " is-today" : ""}">
             <div class="eod-day">
               <strong>${slashDate(d)}</strong>
-              <span class="eod-meta"><span class="pill ${st === "Closed" ? "ok" : ""}">${st}</span>${isToday ? `<span class="muted small">Today</span>` : ""}</span>
+              <span class="eod-meta"><span class="pill ${st === "Closed" ? "ok" : ""}">${st}</span>${isToday ? `<span class="muted small">Business date</span>` : ""}</span>
             </div>
             <div class="eod-figs">${rec
               ? `<span><small>Sales</small>${num(s.sales)}</span><span><small>Net</small>${money(s.net || 0)}</span>`
@@ -631,10 +633,8 @@ function openReview(el, date) {
         const msg = String(err.message || "");
         let fix = "";
         if (/cash shift/i.test(msg)) fix = `<a class="btn ghost sm" href="#/shift?back=nightclose|${esc(date)}">Go to Cash shift</a>`;
-        else if (/only up to today/i.test(msg)) fix = `<button class="btn ghost sm" type="button" data-months="1">Go to Closed months</button>`;
         const list = `<ul class="nc-checks span-2"><li class="nc-check block"><div><strong>Fix first:</strong> ${esc(msg)}</div><div>${fix}</div></li></ul>`;
         draw(`Not closed. Nothing was changed. Use the button to fix it, then start the process again.`, list);
-        box.querySelector("[data-months]")?.addEventListener("click", () => { close(); showTab(el, "months"); });
         toast(msg, "error");
       }
     };
