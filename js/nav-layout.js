@@ -58,5 +58,5 @@ export const DEFAULT_NAV_GROUPS = [
   ["Customers & suppliers", ["partners", "phonebook"]],
   ["WhatsApp", ["whatsapp", "deliveries", "refill"]],
   ["Accounting & reports", ["accounting", "aging", "vat", "reports", "salesreports", "branches"]],
-  ["Team & admin", ["approvals", "activity", "admin", "superadmin"]],
+  ["Team & admin", ["approvals", "activity", "admin"]],
 ];

@@ -6,9 +6,6 @@ import { isDay } from "../business-date.js";
 import { SHOP_FIELDS } from "../shop-fields.js";
 import { PAGES, PAGE_TITLE, MOBILE_MAX_TABS, DEFAULT_NAV_GROUPS } from "../nav-layout.js";
 import { GROUPS, TAB_PAGE } from "../admin-tabs.js";
-// The full Administration page (shop settings, lists, discounts, branding, email, reports, backup, integrations,
-// WhatsApp, approvals, staff, role access, health, activity log, reset). Embedded here so nothing is missing or duplicated.
-import { render as renderAdministration } from "./admin.js";
 
 // Sidebar screens the super admin can switch off (the Administration hub and this page are not in the list).
 const SCREEN_KEYS = Object.keys(PAGES).filter((k) => k !== "admin" && k !== "superadmin");
@@ -105,7 +102,7 @@ export async function render(el) {
         <div class="sa-hero-meta"><span>Signed in as</span><strong>${esc(session.name || "Super admin")}</strong></div>
       </section>
       <nav class="sa-nav" role="tablist">
-        ${[["overview", "Overview", "dashboard"], ["screens", "Screens & functions", "check"], ["administration", "Administration", "menu"], ["locks", "Locked settings", "lock"], ["licence", "Licence & client", "shield"], ["activity", "Activity", "history"]]
+        ${[["overview", "Overview", "dashboard"], ["screens", "Screens & functions", "check"], ["locks", "Locked settings", "lock"], ["licence", "Licence & client", "shield"], ["activity", "Activity", "history"]]
           .map(([k, l, i]) => `<button type="button" class="sa-navbtn" role="tab" data-go="${k}">${icon(i)}<span>${l}</span></button>`).join("")}
       </nav>
       <div id="sa-body"></div>
@@ -127,7 +124,6 @@ export async function render(el) {
     el.querySelectorAll(".sa-navbtn[data-go]").forEach((b) => b.classList.toggle("active", b.dataset.go === view));
     bar.hidden = !isDirty();
     if (view === "activity") return paintActivity();
-    if (view === "administration") return paintAdministration();
     body.innerHTML = { overview: overviewHtml, screens: screensHtml, locks: locksHtml, licence: licenceHtml }[view]();
     body.querySelectorAll("details[data-key]").forEach((d) => { if (open.has(d.dataset.key)) d.open = true; });
     const s = body.querySelector("#sa-search");
@@ -152,7 +148,6 @@ export async function render(el) {
       </div>
       <div class="sa-quick">
         <button type="button" class="sa-tile" data-go="screens">${icon("check")}<strong>Screens &amp; functions</strong><span>Open or close screens, arrange the menu, refuse buttons</span></button>
-        <button type="button" class="sa-tile" data-go="administration">${icon("menu")}<strong>Administration</strong><span>Every Administration page: shop, lists, discounts, branding, email, staff, roles, reports, backup, WhatsApp, approvals, reset</span></button>
         <button type="button" class="sa-tile" data-go="locks">${icon("lock")}<strong>Locked settings</strong><span>Lock shop settings for everyone except you</span></button>
         <button type="button" class="sa-tile" data-go="licence">${icon("shield")}<strong>Licence &amp; client</strong><span>Expiry date, screens that stay open, start date</span></button>
         <button type="button" class="sa-tile" data-go="activity">${icon("history")}<strong>Activity</strong><span>Recent changes made from this page</span></button>
@@ -458,14 +453,6 @@ export async function render(el) {
   }
 
   // ───── Activity ─────
-  // The whole Administration page, exactly as administrators see it (the super admin sees every part).
-  async function paintAdministration() {
-    body.innerHTML = `<section class="sa-panel"><div id="sa-admin"></div></section>`;
-    const host = body.querySelector("#sa-admin");
-    await renderAdministration(host);
-    if (view !== "administration") host.innerHTML = "";
-  }
-
   async function paintActivity() {
     body.innerHTML = `<section class="sa-panel"><p class="sa-label">Loading recent changes…</p></section>`;
     const snap = await getDocs(query(collection(db, "superAdminLog"), orderBy("at", "desc"), limit(100))).catch(() => null);

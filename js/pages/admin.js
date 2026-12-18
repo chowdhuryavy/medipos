@@ -32,6 +32,8 @@ import { DEFAULT_SERVICE_FEES, SERVICE_TYPES, floatKey } from "../services.js";
 import { REPORTS } from "../report-tables.js";
 import { SHOP_FIELDS as FIELDS } from "../shop-fields.js";
 import { TAB_PAGE, TABS, GROUPS } from "../admin-tabs.js";
+// The Control functions (screens & buttons, menu arrangement, locked settings, licence, activity, staff repair) live here for the super admin.
+import { render as renderControl } from "./superadmin.js";
 
 const PAGE_NAMES = {
   dashboard: "Dashboard", pos: "Sell", nightclose: "Night close", shift: "Cash shift", prescriptions: "Prescriptions & doctors", whatsapp: "WhatsApp inbox and sending", phonebook: "Phonebook (saved numbers)", inventory: "Inventory", import: "Import products", purchasing: "Purchasing", partners: "Customers & suppliers",
@@ -55,7 +57,8 @@ const SHOWN_GROUPS = GROUPS.map((g) => ({ ...g, shown: g.tabs.filter(tabShown) }
 export async function render(el) {
   el.innerHTML = `
     <div class="tabs" role="tablist" id="adm-groups">
-      ${SHOWN_GROUPS.map((g, i) => `<button class="tab ${i === 0 ? "active" : ""}" data-group="${g.key}" role="tab">${icon(g.icon)}<span>${esc(g.label)}</span></button>`).join("")}
+      ${session.superAdmin ? `<button class="tab active" data-group="control" role="tab">${icon("shield")}<span>Control</span></button>` : ""}
+      ${SHOWN_GROUPS.map((g, i) => `<button class="tab ${!session.superAdmin && i === 0 ? "active" : ""}" data-group="${g.key}" role="tab">${icon(g.icon)}<span>${esc(g.label)}</span></button>`).join("")}
     </div>
     <div class="adm-search"><input id="adm-find" type="search" placeholder="Find a screen, e.g. tax, email, backup, approvals" autocomplete="off" aria-label="Find an Administration screen" /></div>
     <div id="adm-hits" class="adm-hits"></div>
@@ -78,6 +81,13 @@ export async function render(el) {
     }
   };
   const openGroup = (key) => {
+    if (key === "control") {
+      el.querySelectorAll("#adm-groups .tab").forEach((t) => t.classList.toggle("active", t.dataset.group === key));
+      sub.innerHTML = "";
+      body.innerHTML = `<div id="adm-control"></div>`;
+      renderControl(body.querySelector("#adm-control"));
+      return;
+    }
     const g = SHOWN_GROUPS.find((x) => x.key === key);
     if (!g) return;
     el.querySelectorAll("#adm-groups .tab").forEach((t) => t.classList.toggle("active", t.dataset.group === key));
@@ -108,7 +118,7 @@ export async function render(el) {
       go(b.dataset.hit);
     }));
   });
-  openGroup(SHOWN_GROUPS[0]?.key || "");
+  openGroup(session.superAdmin ? "control" : (SHOWN_GROUPS[0]?.key || ""));
 }
 
 /* ───────── Staff ───────── */

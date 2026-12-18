@@ -560,7 +560,8 @@ const LOGO_STYLE_KEYS = ["glow", "spin", "shine", "float"];
 // The admin-* keys are sub-permissions for Administration tabs. They are not screens, so they never appear in the menu or as a landing page.
 // The WhatsApp page appears only when an administrator has switched it on in Administration > WhatsApp.
 // The super admin page is for the app owner only. After the licence expires, only the kept screens stay open (the rules enforce this too).
-const screenPages = () => [...effectivePages(), ...(session.superAdmin ? ["superadmin"] : [])]
+// The Control centre is no longer a menu screen: its functions are the Control tab inside Administration.
+const screenPages = () => effectivePages().filter((p) => p !== "superadmin")
   .filter((p) => !p.startsWith("admin-") && (p !== "whatsapp" || whatsapp.enabled) && !licenseBlocks(p) && !moduleOff(p));
 
 function navItems() {
