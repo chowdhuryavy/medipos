@@ -3408,3 +3408,14 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 .pw-tick .ico { width: 10px; height: 10px; opacity: 0; transition: opacity .25s; }
 .pw-chips li.ok .pw-tick { background: #16a34a; border-color: #16a34a; color: #fff; opacity: 1; }
 .pw-chips li.ok .pw-tick .ico { opacity: 1; }
+
+/* Super admin: Locked settings grouped into folding sections */
+.sa-fold { border: 1px solid var(--line, #2a3446); border-radius: 14px; margin: 0 0 12px; background: rgba(255,255,255,0.02); overflow: hidden; }
+.sa-fold-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; cursor: pointer; list-style: none; }
+.sa-fold-head::-webkit-details-marker { display: none; }
+.sa-fold-head strong { font-size: 1rem; }
+.sa-count { font-size: 0.78rem; color: var(--muted, #94a3b8); white-space: nowrap; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line, #2a3446); }
+.sa-count.on { color: #5eead4; border-color: #0f766e; }
+.sa-fold-tools { display: flex; gap: 8px; padding: 0 16px 10px; flex-wrap: wrap; }
+.sa-lock-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 16px; border-top: 1px solid var(--line, #2a3446); }
+.sa-lock-name { font-size: 0.95rem; line-height: 1.35; }

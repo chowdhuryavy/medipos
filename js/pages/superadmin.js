@@ -158,6 +158,10 @@ export async function render(el) {
           <div><strong>Screen</strong><small>${on ? "Open in the sidebar and on the bottom bar" : "Hidden for everyone except the super admin"}</small></div>
           <label class="sa-switch"><input type="checkbox" data-mod="${k}" ${on ? "checked" : ""}><span></span></label>
         </div>
+        <div class="sa-row">
+          <div><strong>Shown in</strong><small>Where this screen sits in the navigation</small></div>
+          <select class="sa-select" data-navplace="${k}" aria-label="Shown in">${placeOptions(k)}</select>
+        </div>
         ${acts.length ? bulkTools(k) + buttonRows(k, acts, denied) : ""}
       </details>`;
   };
@@ -197,24 +201,25 @@ export async function render(el) {
       rows: fields.filter(([k, l]) => !q || `${l} ${k} ${title}`.toLowerCase().includes(q)),
     })).filter((s) => s.rows.length);
     if (!sections.length) return `<p class="muted small">No setting matches "${esc(lockSearch)}".</p>`;
-    return sections.map(({ title, rows }) => {
+    return sections.map(({ title, rows }, si) => {
       const keys = rows.map(([k]) => k);
       const locked = keys.filter((k) => draft.lockedSettings.includes(k)).length;
       return `
-        <div class="sa-section">
-          <div class="sa-row sa-section-head">
-            <div><strong>${esc(title)}</strong><small>${locked} of ${keys.length} locked</small></div>
-            <div class="sa-bulk">
-              <button type="button" class="btn ghost sm" data-lock-section="${esc(title)}" data-on="1">Lock all</button>
-              <button type="button" class="btn ghost sm" data-lock-section="${esc(title)}" data-on="0">Unlock all</button>
-            </div>
+        <details class="sa-fold" ${q || si === 0 ? "open" : ""}>
+          <summary class="sa-fold-head">
+            <strong>${esc(title)}</strong>
+            <span class="sa-count ${locked ? "on" : ""}">${locked} of ${keys.length} locked</span>
+          </summary>
+          <div class="sa-fold-tools">
+            <button type="button" class="btn ghost sm" data-lock-section="${esc(title)}" data-on="1">Lock all</button>
+            <button type="button" class="btn ghost sm" data-lock-section="${esc(title)}" data-on="0">Unlock all</button>
           </div>
           ${rows.map(([k, l]) => `
-            <div class="sa-row">
-              <div><strong>${esc(l)}</strong><small>${esc(k)}</small>${draft.lockedSettings.includes(k) ? ` <span class="sa-pill">locked</span>` : ""}</div>
+            <div class="sa-lock-row">
+              <span class="sa-lock-name">${esc(l)}</span>
               <label class="sa-switch"><input type="checkbox" data-lock="${k}" ${draft.lockedSettings.includes(k) ? "checked" : ""}><span></span></label>
             </div>`).join("")}
-        </div>`;
+        </details>`;
     }).join("");
   }
   function paintLocks() {
@@ -324,6 +329,40 @@ export async function render(el) {
       </section>`;
   }
   const redrawNav = () => { body.innerHTML = paintNavigation(); };
+  // Where a screen is placed: the bottom bar, a group (by index), or under More.
+  function placeOf(k) {
+    initNavDraft();
+    if (navDraft.bottom.includes(k)) return "bottom";
+    const gi = navDraft.groups.findIndex((g) => g.keys.includes(k));
+    return gi >= 0 ? String(gi) : "more";
+  }
+  function placeOptions(k) {
+    initNavDraft();
+    const cur = placeOf(k);
+    const bottomFull = navDraft.bottom.length >= MOBILE_MAX_TABS && cur !== "bottom";
+    const opts = [];
+    if (!bottomFull) opts.push(["bottom", "Phone bottom bar"]);
+    navDraft.groups.forEach((g, gi) => opts.push([String(gi), g.label || `Group ${gi + 1}`]));
+    opts.push(["more", "Under More"]);
+    return opts.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`).join("");
+  }
+  // Moves one screen and saves at once, so every staff member's sidebar and bottom bar follow.
+  function moveScreenTo(k, to) {
+    initNavDraft();
+    if (to === "bottom" && navDraft.bottom.filter((x) => x !== k).length >= MOBILE_MAX_TABS) {
+      toast(`The bottom bar holds ${MOBILE_MAX_TABS} screens. Remove one first.`, "error");
+      return paintBody();
+    }
+    navDraft.bottom = navDraft.bottom.filter((x) => x !== k);
+    for (const g of navDraft.groups) g.keys = g.keys.filter((x) => x !== k);
+    if (to === "bottom") navDraft.bottom.push(k);
+    else if (to !== "more") navDraft.groups[Number(to)]?.keys.push(k);
+    saveNavigation(false);
+  }
+  el.addEventListener("change", (e) => {
+    const sel = e.target.closest?.("[data-navplace]");
+    if (sel) moveScreenTo(sel.dataset.navplace, sel.value);
+  });
   function handleNav(btn) {
     const act = btn.dataset.nav;
     const i = Number(btn.dataset.i);
