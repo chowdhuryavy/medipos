@@ -264,7 +264,7 @@ export async function render(el) {
     };
   }
   // Navigation is split into its own tabs: the phone bottom bar, one tab per sidebar group, and Under More.
-  // Each tab shows only its own screens, so nothing needs a long scroll. One Save and one Reset sit at the top.
+  // Each tab shows only its own screens, so nothing needs a long scroll. One Save and one Reset sit at the bottom.
   let navTab = "bottom";
   const navTabs = () => [["bottom", "Phone bottom bar"], ...navDraft.groups.map((g, gi) => [`g${gi}`, g.label || `Group ${gi + 1}`]), ["more", "Under More"]];
   function paintNavigation() {
@@ -320,15 +320,15 @@ export async function render(el) {
     return `
       <section class="sa-panel">
         <p class="sa-label">Changes apply to every staff member once saved. Reset puts back the built-in layout.</p>
-        <div class="form-actions sa-top-actions">
-          <button type="button" class="btn ghost" data-nav="reset">Reset to built-in layout</button>
-          <button type="button" class="btn primary" data-nav="save">Save navigation</button>
-        </div>
         <div class="sa-nav sa-navtabs" role="tablist">
           ${tabs.map(([k, l]) => `<button type="button" class="sa-navbtn ${k === navTab ? "active" : ""}" data-navtab="${k}" role="tab">${esc(l)}</button>`).join("")}
           <button type="button" class="sa-navbtn" data-nav="group-add">+ Add group</button>
         </div>
         ${panel}
+        <div class="form-actions sa-bottom-actions">
+          <button type="button" class="btn ghost" data-nav="reset">Reset to built-in layout</button>
+          <button type="button" class="btn primary" data-nav="save">Save navigation</button>
+        </div>
       </section>`;
   }
   const redrawNav = () => paintBody();

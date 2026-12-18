@@ -87,14 +87,16 @@ service cloud.firestore {
         ? get(/databases/$(database)/documents/settings/adminAccess).data : {};
     }
     // Modules the super admin has switched off: nobody adds, edits or deletes in them. The data stays readable.
+    // A screen the super admin has switched off is closed to everyone else, for every action including view.
+    // Shared data stays readable through any other screen that is still on.
     function moduleOpen(page, act) {
-      return act == 'view' || superAdminOn() || !(page in adminAccessDoc().get('modulesOff', []));
+      return superAdminOn() || !(page in adminAccessDoc().get('modulesOff', []));
     }
-    // Buttons the super admin has refused to property admin: settings/adminAccess.denyActions.{screen} lists the actions.
+    // Buttons the super admin has refused: settings/adminAccess.denyActions.{screen} lists the actions.
+    // Applies to every role except the super admin, including roles the admin created.
     function adminDenied(page, act) {
       return signedIn()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && myProfile().role == 'admin'
         && !superAdminOn()
         && act in adminAccessDoc().get('denyActions', {}).get(page, []);
     }

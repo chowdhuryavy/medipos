@@ -250,9 +250,10 @@ export function gateButtons(root) {
 
 // A module switched off for the shop: nothing is added, edited or deleted in it (its data stays readable). The super admin is not limited.
 export const moduleOff = (page) => !session.superAdmin && (adminAccess.modulesOff || []).includes(page);
-export const moduleBlocks = (page, act) => moduleOff(page) && act !== "view";
+export const moduleBlocks = (page, act) => moduleOff(page);
 // A button refused to the administrator by the super admin. Cashiers and other roles are not affected by this list.
-export const adminDenied = (page, act) => session.role === "admin" && !session.superAdmin && (adminAccess.denyActions?.[page] || []).includes(act);
+// Buttons the super admin has refused, for every role except the super admin.
+export const adminDenied = (page, act) => !!session.role && !session.superAdmin && (adminAccess.denyActions?.[page] || []).includes(act);
 // The administrator role (without the super admin flag) is restricted by the super admin's switches.
 export const restrictedFor = () => session.role === "admin" && !session.superAdmin;
 // A screen the super admin has switched off, or an Administration area switched off, that property admin must not see at all.
