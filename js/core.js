@@ -419,7 +419,7 @@ const runMinutesFor = (cfg) => {
 /** The business date: the day still open for sales. Follows the end of day records; the clock is the fallback. */
 export function businessDate(now = new Date(), cfg = settings) {
   const zone = shopZoneNow(cfg);
-  const fromRecords = dayStatus ? businessDateFrom(dayStatus) : null;
+  const fromRecords = dayStatus ? businessDateFrom(dayStatus, cfg?.operationStart) : null;
   if (fromRecords) return clampToStart(fromRecords, cfg?.operationStart);
   // No day closed since the operation start date: the start date is still the business date.
   if (isDay(cfg?.operationStart)) return cfg.operationStart;

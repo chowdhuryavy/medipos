@@ -7,11 +7,15 @@ import { shiftISO } from "./timezones.js";
 
 export const RECORD_WINDOW_DAYS = 90;
 
-/** statusByDate: Map of "YYYY-MM-DD" to "closed" or "reopened". Returns null when there is nothing to go by. */
-export function businessDateFrom(statusByDate) {
+/**
+ * statusByDate: Map of "YYYY-MM-DD" to "closed" or "reopened". Returns null when there is nothing to go by.
+ * Days before the operation start are not business days, so an old reopened day from before the start is ignored.
+ */
+export function businessDateFrom(statusByDate, start = "") {
   let reopened = null;
   let lastClosed = null;
   for (const [date, status] of statusByDate) {
+    if (isDay(start) && date < start) continue;
     if (status === "reopened" && (!reopened || date < reopened)) reopened = date;
     if (status === "closed" && (!lastClosed || date > lastClosed)) lastClosed = date;
   }

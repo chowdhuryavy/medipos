@@ -99,7 +99,7 @@ export async function currentBusinessDate(db, general, now = new Date()) {
   const snap = await db.collection("nightCloses").where("date", ">=", shiftISO(calendar, -RECORD_WINDOW_DAYS)).get();
   const map = new Map();
   snap.forEach((d) => map.set(d.id, d.data().status));
-  const fromRecords = businessDateFrom(map);
+  const fromRecords = businessDateFrom(map, general.operationStart);
   if (fromRecords) return clampToStart(fromRecords, general.operationStart);
   // No day closed since the operation start date: the start date is still the business date.
   if (isDay(general.operationStart)) return general.operationStart;
