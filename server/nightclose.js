@@ -62,7 +62,8 @@ export async function processNightClose(staff, body, canDo) {
   const today = localNow(new Date(), shopZone(general)).date;
   // Closing follows the business date, which can be ahead of the calendar after an earlier close (for example business 19 while the calendar is 18).
   const business = await currentBusinessDate(db, general, new Date());
-  const limit = op === "close" && business > today ? business : today;
+  // Both closing and reopening may reach the business date (it can be ahead of the calendar). A reopen still needs a closed day.
+  const limit = business > today ? business : today;
   if (date > limit) throw httpError(400, "A day can be closed only up to the business date.");
   const ref = db.doc(`nightCloses/${date}`);
   const who = { by: staff.name, byUid: staff.uid };
