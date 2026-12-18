@@ -746,8 +746,8 @@ async function route(opts = {}) {
   const canOpen = page === "superadmin" ? session.superAdmin : (licenseBlocks(page) || moduleOff(page)) ? false : page === "salesreports" ? (can("pos") || can("bills")) : page === "whatsapp" ? (whatsapp.enabled && can("whatsapp")) : page === "activity" ? (can("activity") || can("staffsessions")) : can(page);
   if (!canOpen) {
     el.innerHTML = `
-      <div class="empty-state card">${icon("alert")}<h3>${licenseBlocks(page) ? "Licence expired" : moduleOff(page) ? "Module switched off" : "Access denied"}</h3>
-      <p class="muted">${licenseBlocks(page) ? "The licence has expired, so only reports stay open. Ask the software provider to renew it." : moduleOff(page) ? "The super admin has switched this module off for the shop." : `Your role (${esc(roles[session.role]?.label || "")}) cannot open this page. Ask an administrator if you need it.`}</p></div>`;
+      <div class="empty-state card">${icon("alert")}<h3>${licenseBlocks(page) ? "Licence expired" : "Access denied"}</h3>
+      <p class="muted">${licenseBlocks(page) ? "The licence has expired, so only reports stay open. Ask the software provider to renew it." : `Your role (${esc(roles[session.role]?.label || "")}) cannot open this page. Ask an administrator if you need it.`}</p></div>`;
     return;
   }
 

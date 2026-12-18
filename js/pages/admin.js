@@ -1416,7 +1416,9 @@ function viewRoles(body) {
           if (!Object.keys(actions).length) throw new Error("Tick View on at least one screen.");
           if (Object.keys(actions).some((p) => p.startsWith("admin-")) && !actions.admin) actions.admin = ["view"];
 
-          const roleKey = isNew ? slugRole(label) : key;
+          let roleKey = isNew ? slugRole(label) : key;
+          // Built-in keys are reserved. A name that would match one gets a suffix in the key only; the name shown stays as typed.
+          if (isNew && (roleKey === "admin" || roleKey === SUPER_ROLE)) roleKey += "_role";
           if (!roleKey) throw new Error("Enter a name with letters or numbers.");
           if (nameTaken(label, key) || roleKey === "admin" || (isNew && roleKey in working)) throw new Error("A role with this name already exists.");
 
@@ -1722,7 +1724,8 @@ function renderStaffAccess(root, u, { close, reload }) {
   const matrixHtml = () => {
     // Role = whatever the role gives; Allow and Deny override it for this person only.
     const cell = (p, act) => {
-      if (!actOn(p, act) || adminDenied(p, act)) return `<td class="c"><span class="mx-dot">—</span></td>`;
+      if (adminDenied(p, act)) return `<td class="c"></td>`;
+      if (!actOn(p, act)) return `<td class="c"><span class="mx-dot">—</span></td>`;
       const has = hasAct(p, act);
       const inRole = (roleActions(st.role)[p] || []).includes(act);
       const mode = isAdminRole() || has === inRole ? "role" : has ? "allow" : "deny";
