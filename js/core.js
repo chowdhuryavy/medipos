@@ -94,7 +94,7 @@ export const WRITE_AREAS = ["pos", "inventory", "purchasing", "partners", "accou
 // Administration is split into one screen per area, so each can be ticked in the matrix.
 export const ADMIN_PAGES = ["admin-staff", "admin-settings", "admin-lists", "admin-discounts", "admin-roles", "admin-branding", "admin-email", "admin-reports", "admin-backup", "admin-integrations", "admin-audit", "admin-reset"];
 export const DEFAULT_ROLES = {
-  admin:       { label: "Administrator", pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "purchasing", "partners", "accounting", "reports", "whatsapp", "phonebook", "reorder", "expiryactions", "aging", "vat", "alerts", "staffsessions", "deliveries", "approvals", "livetoday", "branches", "refill", "cyclecount", "admin", ...ADMIN_PAGES], write: [...WRITE_AREAS] },
+  admin:       { label: "Property admin", pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "purchasing", "partners", "accounting", "reports", "whatsapp", "phonebook", "reorder", "expiryactions", "aging", "vat", "alerts", "staffsessions", "deliveries", "approvals", "livetoday", "branches", "refill", "cyclecount", "admin", ...ADMIN_PAGES], write: [...WRITE_AREAS] },
   pharmacist:  { label: "Pharmacist",    pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "reorder", "expiryactions", "purchasing", "partners", "reports", "whatsapp", "deliveries", "livetoday", "refill", "cyclecount", "phonebook"], write: ["pos", "inventory", "purchasing", "partners"] },
   cashier:     { label: "Cashier",       pages: ["dashboard", "pos", "bills", "shift", "returns", "partners", "phonebook"], write: ["pos", "partners"] },
   storekeeper: { label: "Storekeeper",   pages: ["inventory", "cyclecount", "purchasing", "partners", "phonebook"], write: ["inventory", "purchasing"] },
@@ -325,7 +325,7 @@ export async function loadSettings() {
     // Admins always keep everything (the rules do the same).
     const s = saved[key] || {};
     roles[key] = key === "admin"
-      ? { label: s.label || "Administrator", pages: [...DEFAULT_ROLES.admin.pages], write: [...WRITE_AREAS], actions: actionsFromLists(DEFAULT_ROLES.admin.pages, WRITE_AREAS) }
+      ? { label: "Property admin", pages: [...DEFAULT_ROLES.admin.pages], write: [...WRITE_AREAS], actions: actionsFromLists(DEFAULT_ROLES.admin.pages, WRITE_AREAS) }
       : roleFromSaved(s, key);
   }
   // The cash shift page goes with the sale screen, so anyone who can sell can open and close the shift.
