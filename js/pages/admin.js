@@ -1157,7 +1157,9 @@ async function viewButtonStyle(body) {
 const PAGE_KEYS = Object.keys(PAGE_NAMES);
 // The matrix shows a screen only to someone who can use it. Rows they cannot see keep what they had.
 const viewerSees = (p) => !hiddenFromViewer(p) && (fullAccess() || canAct(p, "view"));
-const VISIBLE_KEYS = () => PAGE_KEYS.filter(viewerSees);
+// A screen the super admin has switched off (Locked settings or the Administration tabs) is not shown in any role's permissions, for any viewer.
+const switchedOff = (p) => (adminAccess.modulesOff || []).includes(p) || (p.startsWith("admin-") && adminAccess.tabs?.[p] === false);
+const VISIBLE_KEYS = () => PAGE_KEYS.filter((p) => !switchedOff(p) && viewerSees(p));
 const ROLE_ACT_LABEL = { view: "View", add: "Add", edit: "Edit", delete: "Delete", print: "Print", close: "Close" };
 const AREA_ACTS = ["add", "edit", "delete"];
 const slugRole = (name) => String(name).trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30);
@@ -1305,7 +1307,7 @@ function viewRoles(body) {
           <td><strong>${esc(r.label)}</strong></td>
           <td class="c">${staff}</td>
           <td class="c">${VISIBLE_KEYS().filter((p) => acts[p]).length} of ${VISIBLE_KEYS().length}</td>
-          <td class="small muted">${esc(actionTotals(acts) || "None")}</td>
+          <td class="small muted">${esc(actionTotals(Object.fromEntries(Object.entries(acts).filter(([p]) => !switchedOff(p)))) || "None")}</td>
           <td class="c">
             <button class="btn ghost sm" type="button" data-edit-role="${esc(k)}">${icon("edit")}<span>${locked ? "View" : "Edit"}</span></button>
             ${locked ? "" : `<button class="icon-btn sm hover-danger" type="button" data-del-role="${esc(k)}" aria-label="Delete role ${esc(r.label)}" title="${staff ? "Move staff to another role first" : "Delete role"}">${icon("trash")}</button>`}
@@ -1406,7 +1408,7 @@ function viewRoles(body) {
           const actions = {};
           const existing = (!isNew && roles[key]?.actions) || {};
           for (const p of PAGE_KEYS) {
-            if (!viewerSees(p)) { if (existing[p]) actions[p] = existing[p]; continue; }
+            if (!VISIBLE_KEYS().includes(p)) { if (existing[p]) actions[p] = existing[p]; continue; }
             const acts = [...ACTIONS, ...(BUTTONS[p] || []).map((b) => b.key)].filter((a) => actOn(p, a) && f.get(`act__${p}__${a}`) === "on");
             // Buttons the super admin has refused to property admin are not in the form; keep whatever the role already has.
             for (const a of existing[p] || []) if (adminDenied(p, a) && !acts.includes(a)) acts.push(a);
