@@ -1244,6 +1244,114 @@ const ROLE_ACT_LABEL = { view: "View", add: "Add", edit: "Edit", delete: "Delete
 const AREA_ACTS = ["add", "edit", "delete"];
 const slugRole = (name) => String(name).trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30);
 
+// Screens grouped by work area for the role editor. A screen not listed here goes under "Other".
+const MATRIX_SECTIONS = [
+  ["Selling", ["dashboard", "pos", "shift", "nightclose", "returns", "bills", "prescriptions", "salesreports", "branches", "livetoday"]],
+  ["Stock", ["inventory", "import", "purchasing", "reorder", "expiryactions", "cyclecount", "refill", "alerts"]],
+  ["Customers & money", ["partners", "phonebook", "accounting", "aging", "vat", "reports"]],
+  ["Messages", ["whatsapp", "deliveries"]],
+  ["Staff & records", ["activity", "staffsessions", "approvals"]],
+  ["Administration", ["admin", "admin-staff", "admin-settings", "admin-lists", "admin-discounts", "admin-roles", "admin-branding", "admin-email", "admin-reports", "admin-backup", "admin-integrations", "admin-audit", "admin-reset"]],
+];
+function matrixSections(keys) {
+  const used = new Set();
+  const out = MATRIX_SECTIONS
+    .map(([title, list]) => [title, list.filter((p) => keys.includes(p))])
+    .filter(([, list]) => list.length);
+  for (const [, list] of out) list.forEach((p) => used.add(p));
+  const rest = keys.filter((p) => !used.has(p));
+  if (rest.length) out.push(["Other", rest]);
+  return out;
+}
+// The actions a screen can take that the app checks: its screen actions that apply, then its buttons.
+const screenActions = (p) => [...ACTIONS, ...(BUTTONS[p] || []).map((b) => b.key)].filter((a) => actOn(p, a));
+const actionName = (p, a) => (BUTTONS[p] || []).find((b) => b.key === a)?.label || ROLE_ACT_LABEL[a] || a;
+
+function screenBlock(p, acts, locked) {
+  const all = screenActions(p);
+  const mine = acts[p] || [];
+  const box = (a) => `<label class="mx-check"><input type="checkbox" name="act__${p}__${a}" ${locked || mine.includes(a) ? "checked" : ""} ${locked ? "disabled" : ""} /><span>${esc(actionName(p, a))}</span></label>`;
+  const screenPart = all.filter((a) => a === "view" || a === "print");
+  const dataPart = all.filter((a) => ["add", "edit", "delete", "close"].includes(a));
+  const buttonPart = all.filter((a) => !ACTIONS.includes(a));
+  const group = (title, list) => list.length ? `<div class="mx-sub">${title}</div><div class="mx-grid">${list.map(box).join("")}</div>` : "";
+  const on = all.filter((a) => mine.includes(a)).length;
+  return `
+    <details class="mx-screen" data-page="${p}" open>
+      <summary>
+        <span class="mx-name">${icon(ACCESS_ICON[p] || "dashboard")}<span>${esc(PAGE_NAMES[p])}${PAGE_DESC[p] ? `<small class="mx-desc">${esc(PAGE_DESC[p])}</small>` : ""}</span></span>
+        <span class="mx-count">${on} of ${all.length}</span>
+        ${locked ? "" : `<button type="button" class="btn ghost sm mx-one" data-mx-screen="${p}" data-on="1">Select all</button>`}
+      </summary>
+      <div class="mx-body">
+        ${group("Screen", screenPart)}
+        ${group("Data changes", dataPart)}
+        ${group("Buttons", buttonPart)}
+      </div>
+    </details>`;
+}
+
+// The grouped permission grid used by the role editor. Checkboxes are named act__{screen}__{action}, as the form reads them.
+function permissionGroups(acts, locked) {
+  const all = `${locked ? "" : `<div class="mx-bulk mx-global">
+      <button type="button" class="btn ghost sm" data-mx-all data-on="1">Select all screens and buttons</button>
+      <button type="button" class="btn ghost sm" data-mx-all data-on="0">Clear all</button>
+    </div>`}`;
+  return all + matrixSections(VISIBLE_KEYS()).map(([title, pages]) => `
+    <section class="mx-section">
+      <header class="mx-section-head">
+        <h4>${esc(title)}</h4>
+        ${locked ? "" : `<div class="mx-bulk">
+          <button type="button" class="btn ghost sm" data-mx-pages="${pages.join(",")}" data-on="1">Select all</button>
+          <button type="button" class="btn ghost sm" data-mx-pages="${pages.join(",")}" data-on="0">Clear</button>
+        </div>`}
+      </header>
+      ${pages.map((p) => screenBlock(p, acts, locked)).join("")}
+    </section>`).join("");
+}
+
+// Keeps the grid consistent: View on for any ticked action on a screen, and everything off when View is off.
+// Also handles the select-all buttons (one screen, one area, or all screens).
+function wirePermissionBox(host) {
+  const boxes = (p) => [...host.querySelectorAll(`input[name^="act__${p}__"]`)].filter((b) => !b.disabled);
+  host.addEventListener("change", (e) => {
+    const t = e.target;
+    if (!(t instanceof HTMLInputElement) || !t.name.startsWith("act__")) return;
+    const p = t.name.split("__")[1];
+    const view = host.querySelector(`input[name="act__${p}__view"]`);
+    if (view && t === view && !view.checked) boxes(p).forEach((b) => { b.checked = false; });
+    if (view && t !== view && t.checked) view.checked = true;
+    recountPermissions(host);
+  });
+  host.addEventListener("click", (e) => {
+    const b = e.target.closest?.("[data-mx-screen],[data-mx-pages],[data-mx-all]");
+    if (!b || !host.contains(b) || b.disabled) return;
+    e.preventDefault(); // keeps a screen header button from also opening or closing the screen
+    const on = b.dataset.on === "1";
+    const pages = b.dataset.mxScreen !== undefined ? [b.dataset.mxScreen]
+      : b.dataset.mxPages !== undefined ? b.dataset.mxPages.split(",")
+      : [...host.querySelectorAll(".mx-screen")].map((d) => d.dataset.page);
+    for (const p of pages) boxes(p).forEach((x) => { x.checked = on; });
+    recountPermissions(host);
+  });
+}
+
+// Updates each screen's count and its select all / clear button.
+function recountPermissions(host) {
+  host.querySelectorAll(".mx-screen").forEach((d) => {
+    const boxes = [...d.querySelectorAll('input[type="checkbox"]')];
+    const on = boxes.filter((b) => b.checked).length;
+    const count = d.querySelector(".mx-count");
+    if (count) count.textContent = `${on} of ${boxes.length}`;
+    const btn = d.querySelector("[data-mx-screen]");
+    if (btn) {
+      const full = boxes.length > 0 && on === boxes.length;
+      btn.dataset.on = full ? "0" : "1";
+      btn.textContent = full ? "Clear" : "Select all";
+    }
+  });
+}
+
 function viewRoles(body) {
   // Each role is one saved entry: a name and an exact grid of screens and actions. Administrator is always full.
   const working = structuredClone(roles);
@@ -1254,27 +1362,9 @@ function viewRoles(body) {
   body.replaceChildren(roleHost, staffHost);
   renderStaffCard(staffHost, () => viewRoles(body)).catch((err) => toast(err.message, "error"));
 
-  // Screens down the side, View / Add / Edit / Delete / Print across. Add, Edit and Delete only on screens with a data area.
-  const actionGrid = (acts, locked) => `
-    <div class="table-wrap"><table class="mx-table">
-      <thead><tr><th>Screen</th>${ACTIONS.map((a) => `<th class="c mx-me">${ROLE_ACT_LABEL[a]}</th>`).join("")}</tr></thead>
-      <tbody>${VISIBLE_KEYS().map((p) => `
-        <tr>
-          <th scope="row"><span class="mx-name">${icon(ACCESS_ICON[p] || "dashboard")}<span>${esc(PAGE_NAMES[p])}${PAGE_DESC[p] ? `<small class="mx-desc">${esc(PAGE_DESC[p])}</small>` : ""}</span></span></th>
-          ${ACTIONS.map((act) => (!actOn(p, act))
-            ? `<td class="c"><span class="mx-dot">—</span></td>`
-            : `<td class="c mx-me"><label class="mx-toggle"><input type="checkbox" name="act__${p}__${act}" ${locked || (acts[p] || []).includes(act) ? "checked" : ""} ${locked ? "disabled" : ""} aria-label="${ROLE_ACT_LABEL[act]} ${esc(PAGE_NAMES[p])}" /><span></span></label></td>`).join("")}
-        </tr>`).join("")}</tbody>
-    </table></div>
-    ${Object.keys(BUTTONS).length ? `<h4 class="mx-subhead">Buttons</h4>
-    <div class="table-wrap"><table class="mx-table">
-      <thead><tr><th>Button</th><th class="c mx-me">Allowed</th></tr></thead>
-      <tbody>${Object.entries(BUTTONS).flatMap(([p, list]) => list.map((b) => `
-        <tr>
-          <th scope="row"><span class="mx-name"><span>${esc(PAGE_NAMES[p])}<small class="mx-desc">${esc(b.label)}</small></span></span></th>
-          <td class="c mx-me"><label class="mx-toggle"><input type="checkbox" name="act__${p}__${b.key}" ${locked || (acts[p] || []).includes(b.key) ? "checked" : ""} ${locked ? "disabled" : ""} aria-label="${esc(b.label)} in ${esc(PAGE_NAMES[p])}" /><span></span></label></td>
-        </tr>`)).join("")}</tbody>
-    </table></div>` : ""}`;
+  // Screens grouped by work area. Each screen lists only the actions that apply to it, with its buttons.
+  // Select all works for one screen, one area, or the whole role.
+  const actionGrid = (acts, locked) => permissionGroups(acts, locked);
 
   // How many screens allow each action, for the summary column.
   const actionTotals = (acts) => ACTIONS
@@ -1380,6 +1470,9 @@ function viewRoles(body) {
               ${locked ? "" : `<button class="btn primary" type="submit">${icon("check")}<span>${isNew ? "Create role" : "Save role"}</span></button>`}
             </div>
           </form>`;
+        const grid = host.querySelector("#re") || host;
+        if (!locked) wirePermissionBox(grid);
+        recountPermissions(grid);
         const cancel = host.querySelector("[data-cancel]");
         if (isNew && !locked) cancel.addEventListener("click", showName);
         else cancel.addEventListener("click", close);

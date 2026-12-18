@@ -3356,3 +3356,21 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
   .sa-hero-meta { text-align: left; }
   .sa-bar { bottom: .5rem; }
 }
+
+/* Role editor: permissions grouped by area, screen and buttons, with select all. Works on a phone. */
+.mx-global { margin-bottom: 10px; }
+.mx-section { margin-top: 14px; }
+.mx-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; border-bottom: 2px solid var(--border); padding-bottom: 6px; }
+.mx-section-head h4 { margin: 0; color: var(--brand); font-size: 14px; }
+.mx-bulk { display: flex; gap: 6px; flex-wrap: wrap; }
+.mx-screen { border: 1px solid var(--border); border-radius: 12px; margin-top: 8px; background: var(--surface); }
+.mx-screen > summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; cursor: pointer; list-style: none; }
+.mx-screen > summary::-webkit-details-marker { display: none; }
+.mx-screen > summary .mx-name { flex: 1 1 180px; min-width: 0; }
+.mx-count { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.mx-body { padding: 0 12px 12px; }
+.mx-sub { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; margin: 10px 0 6px; }
+.mx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 10px; }
+.mx-check { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 6px 8px; border-radius: 8px; background: var(--surface-2); cursor: pointer; }
+.mx-check input { width: 18px; height: 18px; accent-color: var(--brand); flex: none; }
+.mx-check input:disabled { opacity: .5; }
