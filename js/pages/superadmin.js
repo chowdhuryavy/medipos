@@ -1,8 +1,10 @@
 // Super admin (the app owner only). Controls what the shop's property admin may open, change and press,
 // which modules are switched on, which settings are locked, and the licence.
-import { esc, icon, toast, session, settings, license, licenseState, adminAccess, onSubmit, superLog, dmy, confirmBox, BUTTONS, AREA_OF_PAGE, EXTRA_ACTS } from "../core.js";
+import { esc, icon, toast, session, settings, license, licenseState, adminAccess, onSubmit, superLog, dmy, confirmBox, BUTTONS, AREA_OF_PAGE, EXTRA_ACTS, navLayout } from "../core.js";
 import { db, doc, setDoc, getDocs, collection, query, orderBy, limit, serverTimestamp } from "../firebase.js";
 import { isDay } from "../business-date.js";
+import { SHOP_FIELDS } from "../shop-fields.js";
+import { PAGES, PAGE_TITLE, MOBILE_MAX_TABS, DEFAULT_NAV_GROUPS } from "../nav-layout.js";
 
 // Administration areas (rule keys admin-…). On = property admin may open the area.
 const AREAS = [
@@ -36,21 +38,9 @@ const MODULES = [
   ["alerts", "Alerts", "Alerts screen"],
   ["phonebook", "Phone book", "Phone book"],
 ];
-// Settings fields the super admin can lock, so property admin cannot change them.
-const SETTINGS = [
-  ["maxDiscountPct", "Cashier discount limit (%)"],
-  ["nightRunEnabled", "Automatic night run on or off"],
-  ["nightRunTime", "Night run time"],
-  ["operationStart", "Operation start date"],
-  ["allowCreditSales", "Sales on account allowed"],
-  ["allowPriceChange", "Cashiers may change prices"],
-  ["defaultVatRate", "Default VAT rate"],
-  ["currency", "Currency"],
-  ["invoicePrefix", "Invoice number prefix"],
-  ["purchasePrefix", "Purchase number prefix"],
-  ["expiryWarnDays", "Expiry warning days"],
-  ["defaultReorderLevel", "Default reorder level"],
-];
+// Every Settings field, by section, straight from the Settings page's own list, so new fields appear here by themselves.
+const SETTINGS = SHOP_FIELDS.flatMap(([section, fields]) => fields.map(([key, label]) => ({ key, label, section })));
+let lockSearch = "";
 const SCREEN_NAME = {
   nightclose: "Night close", pos: "Sell", returns: "Returns", inventory: "Inventory", purchasing: "Purchasing", partners: "Customers & suppliers",
   cyclecount: "Cycle count", expiryactions: "Expiry actions", reorder: "Reorder", refill: "Refill reminders", whatsapp: "WhatsApp",
@@ -104,7 +94,7 @@ export async function render(el) {
         <div class="sa-hero-meta"><span>Signed in as</span><strong>${esc(session.name || "Super admin")}</strong></div>
       </section>
       <nav class="sa-nav" role="tablist" id="sa-nav">
-        ${[["overview", "Overview", "dashboard"], ["licence", "Licence & client", "shield"], ["modules", "Modules", "dashboard"], ["areas", "Admin areas", "admin"], ["buttons", "Buttons", "check"], ["locks", "Locked settings", "lock"], ["activity", "Activity", "history"]]
+        ${[["overview", "Overview", "dashboard"], ["licence", "Licence & client", "shield"], ["modules", "Modules", "dashboard"], ["areas", "Admin areas", "admin"], ["buttons", "Buttons", "check"], ["locks", "Locked settings", "lock"], ["navigation", "Navigation", "menu"], ["activity", "Activity", "history"]]
           .map(([k, l, i]) => `<button type="button" class="sa-navbtn" role="tab" data-go="${k}">${icon(i)}<span>${l}</span></button>`).join("")}
       </nav>
       <div id="sa-body"></div>
@@ -213,13 +203,160 @@ export async function render(el) {
       }).join("")}</section>`;
   }
 
+  // Locked settings, by section. Each field has its own switch; a section can be locked or unlocked as a whole.
+  function lockRows() {
+    const q = lockSearch.trim().toLowerCase();
+    const sections = SHOP_FIELDS.map(([title, fields]) => ({
+      title,
+      rows: fields.filter(([k, l]) => !q || `${l} ${k} ${title}`.toLowerCase().includes(q)),
+    })).filter((s) => s.rows.length);
+    if (!sections.length) return `<p class="muted small">No setting matches "${esc(lockSearch)}".</p>`;
+    return sections.map(({ title, rows }) => {
+      const keys = rows.map(([k]) => k);
+      const locked = keys.filter((k) => draft.lockedSettings.includes(k)).length;
+      return `
+        <div class="sa-section">
+          <div class="sa-row sa-section-head">
+            <div><strong>${esc(title)}</strong><small>${locked} of ${keys.length} locked</small></div>
+            <div class="sa-bulk">
+              <button type="button" class="btn ghost sm" data-lock-section="${esc(title)}" data-on="1">Lock all</button>
+              <button type="button" class="btn ghost sm" data-lock-section="${esc(title)}" data-on="0">Unlock all</button>
+            </div>
+          </div>
+          ${rows.map(([k, l]) => `
+            <div class="sa-row">
+              <div><strong>${esc(l)}</strong><small>${esc(k)}</small>${draft.lockedSettings.includes(k) ? ` <span class="sa-pill">locked</span>` : ""}</div>
+              <label class="sa-switch"><input type="checkbox" data-lock="${k}" ${draft.lockedSettings.includes(k) ? "checked" : ""}><span></span></label>
+            </div>`).join("")}
+        </div>`;
+    }).join("");
+  }
   function paintLocks() {
-    return `<section class="sa-panel"><p class="sa-label">Locked settings cannot be changed by property admin. Super admin can still change them.</p>
-      ${SETTINGS.map(([k, l]) => `
-        <div class="sa-row">
-          <div><strong>${esc(l)}</strong>${draft.lockedSettings.includes(k) ? ` <span class="sa-pill">locked</span>` : ""}</div>
-          <label class="sa-switch"><input type="checkbox" data-lock="${k}" ${draft.lockedSettings.includes(k) ? "checked" : ""}><span></span></label>
-        </div>`).join("")}</section>`;
+    return `<section class="sa-panel"><p class="sa-label">Locked settings cannot be changed by property admin, and the fields are hidden from them. Super admin can still change them.</p>
+      <input type="search" class="sa-search" data-lock-search placeholder="Search settings" value="${esc(lockSearch)}" />
+      <div id="sa-lock-list">${lockRows()}</div></section>`;
+  }
+
+
+  // ───── Navigation: the phone bottom bar and the sidebar groups, for everyone ─────
+  // navDraft is the arrangement being edited. It starts from the saved one (or the defaults) and is only saved by the Save button.
+  let navDraft = null;
+  const navPages = () => Object.keys(PAGES).filter((k) => k !== "staffsessions");
+  const navTitle = (k) => PAGE_TITLE[k] || PAGES[k] || k;
+  function initNavDraft() {
+    if (navDraft) return;
+    navDraft = {
+      bottom: navLayout.bottom ? [...navLayout.bottom] : DEFAULT_NAV_GROUPS.flatMap(([, keys]) => keys).filter((k) => k in PAGES).slice(0, MOBILE_MAX_TABS),
+      groups: (navLayout.groups || DEFAULT_NAV_GROUPS.map(([label, keys]) => ({ label, keys }))).map((g) => ({ label: g.label, keys: [...g.keys] })),
+    };
+  }
+  function paintNavigation() {
+    initNavDraft();
+    const placed = new Set(navDraft.groups.flatMap((g) => g.keys));
+    const under = navPages().filter((k) => !placed.has(k));
+    const onBar = new Set(navDraft.bottom);
+    const addable = navPages().filter((k) => !onBar.has(k));
+    const upDown = (act, i, n, extra = "") => `
+      <button type="button" class="btn ghost sm" data-nav="${act}-up" data-i="${i}" ${extra} ${i === 0 ? "disabled" : ""} aria-label="Move up">▲</button>
+      <button type="button" class="btn ghost sm" data-nav="${act}-down" data-i="${i}" ${extra} ${i >= n - 1 ? "disabled" : ""} aria-label="Move down">▼</button>`;
+    return `
+      <section class="sa-panel">
+        <p class="sa-label">Changes here apply to every staff member. Save to publish. Reset puts back the built-in layout.</p>
+        <h4 class="sa-subhead">Phone bottom bar</h4>
+        <p class="sa-label">Up to ${MOBILE_MAX_TABS} screens sit on the bottom bar, in this order. Every other screen opens from More.</p>
+        ${navDraft.bottom.length ? navDraft.bottom.map((k, i) => `
+          <div class="sa-row"><div><strong>${esc(i + 1)}. ${esc(navTitle(k))}</strong><small>${esc(k)}</small></div>
+            <div class="sa-bulk">${upDown("bottom", i, navDraft.bottom.length)}
+              <button type="button" class="btn ghost sm" data-nav="bottom-remove" data-i="${i}">Remove</button></div></div>`).join("")
+          : `<p class="muted small">Nothing chosen: the first ${MOBILE_MAX_TABS} screens of the sidebar are used.</p>`}
+        ${navDraft.bottom.length < MOBILE_MAX_TABS && addable.length ? `
+          <div class="sa-row"><select id="nav-bottom-add" class="sa-select">${addable.map((k) => `<option value="${k}">${esc(navTitle(k))}</option>`).join("")}</select>
+            <button type="button" class="btn ghost sm" data-nav="bottom-add">Add to bottom bar</button></div>` : ""}
+
+        <h4 class="sa-subhead">Sidebar groups</h4>
+        <p class="sa-label">Groups and the screens in them, in this order. A screen in no group is listed under More.</p>
+        ${navDraft.groups.map((g, gi) => `
+          <div class="sa-section">
+            <div class="sa-row sa-section-head">
+              <div style="flex:1"><input class="sa-search" data-nav-label="${gi}" value="${esc(g.label)}" aria-label="Group name" /></div>
+              <div class="sa-bulk">${upDown("group", gi, navDraft.groups.length)}
+                <button type="button" class="btn ghost sm" data-nav="group-del" data-i="${gi}">Delete group</button></div>
+            </div>
+            ${g.keys.length ? g.keys.map((k, ki) => `
+              <div class="sa-row"><div><strong>${esc(navTitle(k))}</strong><small>${esc(k)}</small></div>
+                <div class="sa-bulk">${upDown("item", ki, g.keys.length, `data-g="${gi}"`)}
+                  <select class="sa-select" data-nav-move="${k}" data-from="${gi}" aria-label="Move to">
+                    <option value="">Move…</option>
+                    ${navDraft.groups.map((o, oi) => oi === gi ? "" : `<option value="${oi}">${esc(o.label)}</option>`).join("")}
+                    <option value="more">Under More</option>
+                  </select></div></div>`).join("")
+              : `<p class="muted small">No screens in this group yet.</p>`}
+          </div>`).join("")}
+        <div class="sa-row"><button type="button" class="btn ghost sm" data-nav="group-add">Add group</button></div>
+
+        <h4 class="sa-subhead">Under More (not in any group)</h4>
+        ${under.length ? under.map((k) => `
+          <div class="sa-row"><div><strong>${esc(navTitle(k))}</strong><small>${esc(k)}</small></div>
+            <select class="sa-select" data-nav-move="${k}" data-from="-1" aria-label="Move to">
+              <option value="">Move…</option>
+              ${navDraft.groups.map((o, oi) => `<option value="${oi}">${esc(o.label)}</option>`).join("")}
+            </select></div>`).join("") : `<p class="muted small">Every screen is in a group.</p>`}
+
+        <div class="form-actions">
+          <button type="button" class="btn ghost" data-nav="reset">Reset to built-in layout</button>
+          <button type="button" class="btn primary" data-nav="save">Save navigation</button>
+        </div>
+      </section>`;
+  }
+  const redrawNav = () => { body.innerHTML = paintNavigation(); };
+  function handleNav(btn) {
+    const act = btn.dataset.nav;
+    const i = Number(btn.dataset.i);
+    const g = Number(btn.dataset.g);
+    const swap = (arr, a, b) => { if (b < 0 || b >= arr.length) return; [arr[a], arr[b]] = [arr[b], arr[a]]; };
+    if (act === "bottom-up") swap(navDraft.bottom, i, i - 1);
+    else if (act === "bottom-down") swap(navDraft.bottom, i, i + 1);
+    else if (act === "bottom-remove") navDraft.bottom.splice(i, 1);
+    else if (act === "bottom-add") {
+      const k = body.querySelector("#nav-bottom-add")?.value;
+      if (k && navDraft.bottom.length < MOBILE_MAX_TABS && !navDraft.bottom.includes(k)) navDraft.bottom.push(k);
+    }
+    else if (act === "group-up") swap(navDraft.groups, i, i - 1);
+    else if (act === "group-down") swap(navDraft.groups, i, i + 1);
+    else if (act === "group-del") navDraft.groups.splice(i, 1);
+    else if (act === "group-add") navDraft.groups.push({ label: `Group ${navDraft.groups.length + 1}`, keys: [] });
+    else if (act === "item-up") swap(navDraft.groups[g].keys, i, i - 1);
+    else if (act === "item-down") swap(navDraft.groups[g].keys, i, i + 1);
+    else if (act === "reset") { navDraft = null; initNavDraft(); saveNavigation(true); return; }
+    else if (act === "save") { saveNavigation(false); return; }
+    redrawNav();
+  }
+  async function saveNavigation(toDefault) {
+    try {
+      const bottom = toDefault ? null : navDraft.bottom.slice(0, MOBILE_MAX_TABS);
+      const groups = toDefault ? null : navDraft.groups.filter((g) => g.label.trim()).map((g) => ({ label: g.label.trim(), keys: g.keys }));
+      if (!toDefault && !(await confirmBox("Publish this navigation for every staff member?", { title: "Save navigation", confirmText: "Save" }))) return;
+      await setDoc(doc(db, "settings", "navigation"), { bottom, groups, updatedAt: serverTimestamp(), updatedBy: session.name || "" });
+      Object.assign(navLayout, { bottom: bottom?.length ? bottom : null, groups: groups?.length ? groups : null });
+      await superLog("navigation.update", { reset: !!toDefault, bottom: bottom ? bottom.length : 0, groups: groups ? groups.length : 0 });
+      toast(toDefault ? "Navigation reset to the built-in layout" : "Navigation saved. Staff see it the next time they open the app.", "success");
+      navDraft = null;
+      redrawNav();
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  }
+  function moveNavItem(select) {
+    const k = select.dataset.navMove;
+    const from = Number(select.dataset.from);
+    const target = select.value;
+    if (!target) return;
+    if (from >= 0) navDraft.groups[from].keys = navDraft.groups[from].keys.filter((x) => x !== k);
+    if (target !== "more") {
+      const to = Number(target);
+      if (!navDraft.groups[to].keys.includes(k)) navDraft.groups[to].keys.push(k);
+    }
+    redrawNav();
   }
 
   async function paintActivity() {
@@ -237,7 +374,7 @@ export async function render(el) {
   function paintBody() {
     paintNav();
     if (view === "activity") return paintActivity();
-    const html = { overview: paintOverview, licence: paintLicence, modules: paintModules, areas: paintAreas, buttons: paintButtons, locks: paintLocks }[view]();
+    const html = { overview: paintOverview, licence: paintLicence, modules: paintModules, areas: paintAreas, buttons: paintButtons, locks: paintLocks, navigation: paintNavigation }[view]();
     body.innerHTML = html;
     if (view === "licence") {
       onSubmit(body.querySelector("#sa-lic"), async (e) => {
@@ -295,7 +432,38 @@ export async function render(el) {
     det.querySelector(".sa-count").textContent = `${s.acts.filter((a) => !denied.includes(a.key)).length} of ${s.acts.length} allowed`;
   }
 
+  // Navigation: group names and moves between groups.
+  el.addEventListener("input", (e) => {
+    if (e.target instanceof HTMLInputElement && "navLabel" in e.target.dataset && navDraft) {
+      navDraft.groups[Number(e.target.dataset.navLabel)].label = e.target.value;
+      return;
+    }
+  });
+  el.addEventListener("change", (e) => {
+    if (e.target instanceof HTMLSelectElement && "navMove" in e.target.dataset && navDraft) moveNavItem(e.target);
+  });
+
+  // Searching the locked settings only redraws the list, so the search box keeps its focus.
+  el.addEventListener("input", (e) => {
+    if (!(e.target instanceof HTMLInputElement) || !("lockSearch" in e.target.dataset)) return;
+    lockSearch = e.target.value;
+    const list = body.querySelector("#sa-lock-list");
+    if (list) list.innerHTML = lockRows();
+  });
+
   el.addEventListener("click", (e) => {
+    const navBtn = e.target.closest("[data-nav]");
+    if (navBtn && navDraft !== undefined && view === "navigation") { handleNav(navBtn); return; }
+    const lockBulk = e.target.closest("[data-lock-section]");
+    if (lockBulk) {
+      const title = lockBulk.dataset.lockSection;
+      const keys = SETTINGS.filter((x) => x.section === title).map((x) => x.key);
+      const on = lockBulk.dataset.on === "1";
+      draft.lockedSettings = on ? [...new Set([...draft.lockedSettings, ...keys])] : draft.lockedSettings.filter((x) => !keys.includes(x));
+      body.innerHTML = paintLocks();
+      paintBar();
+      return;
+    }
     const go = e.target.closest("[data-go]");
     if (go) { view = go.dataset.go; paintBody(); return; }
     const bulk = e.target.closest("[data-bulk]");

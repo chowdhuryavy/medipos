@@ -115,6 +115,9 @@ export const license = { expiresAtMs: 0, expiresOn: "", keepPages: ["reports", "
 // tabs: Administration areas switched off for property admin (false). denyActions: buttons refused to property admin,
 // by screen. lockedSettings: settings fields property admin may not change. modulesOff: modules switched off for the shop.
 export const adminAccess = { tabs: {}, denyActions: {}, lockedSettings: [], modulesOff: [] };
+// The phone bottom bar (bottom: screen keys in order, null = the default) and the sidebar groups (groups: { label, keys }[], null = the default).
+// Set by the super admin in Navigation (settings/navigation). Everyone sees the same arrangement.
+export const navLayout = { bottom: null, groups: null };
 export const licenseState = (now = Date.now()) => {
   const ms = license.expiresAtMs || 0;
   if (!ms) return { set: false, expired: false, daysLeft: null, expiresOn: "" };
@@ -286,12 +289,16 @@ export function withTimeout(promise, ms = 15000) {
 /** Loads shop settings and role permissions from Firestore, merged over the defaults. */
 export async function loadSettings() {
   // The three settings documents are read together, so start-up waits for one round trip, not three.
-  const [g, w, r, a] = await Promise.all([
+  const [g, w, r, a, nv] = await Promise.all([
     getDoc(doc(db, "settings", "general")),
     getDoc(doc(db, "settings", "whatsapp")).catch(() => null),
     getDoc(doc(db, "settings", "roles")),
     getDoc(doc(db, "settings", "adminAccess")).catch(() => null),
+    getDoc(doc(db, "settings", "navigation")).catch(() => null),
   ]);
+  const nav = nv?.exists() ? nv.data() : {};
+  const groupsIn = Array.isArray(nav.groups) ? nav.groups.filter((x) => x && typeof x.label === "string" && Array.isArray(x.keys)).map((x) => ({ label: x.label, keys: list(x.keys) })) : null;
+  Object.assign(navLayout, { bottom: Array.isArray(nav.bottom) ? list(nav.bottom) : null, groups: groupsIn?.length ? groupsIn : null });
   const ad = a?.exists() ? a.data() : {};
   const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? { ...v } : {});
   const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
@@ -771,7 +778,7 @@ export function buildJournal({ date = todayISO(), memo, ref = "", lines }) {
 }
 
 // Actions only the super admin takes. They go to superAdminLog (not the shared audit trail), and the shared Activity page hides them.
-export const SUPER_ACTIONS = ["license.update", "client.startDate", "adminAccess.update"];
+export const SUPER_ACTIONS = ["license.update", "client.startDate", "adminAccess.update", "navigation.update"];
 // Super admin profiles and actions are hidden from everyone except the super admin.
 export const hideSuperFrom = (rows, getProfile = (r) => r) => (session.superAdmin ? rows : rows.filter((r) => getProfile(r)?.superAdmin !== true));
 export const isSuperAction = (a) => SUPER_ACTIONS.includes(a?.action);

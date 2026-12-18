@@ -599,6 +599,12 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['expiresAtMs', 'expiresOn', 'keepPages', 'updatedAt', 'updatedBy'])
         && (!('keepPages' in request.resource.data) || request.resource.data.keepPages is list);
     }
+    // Phone bottom bar and sidebar arrangement, set by the super admin (Navigation). Everyone reads it; only the super admin writes it.
+    match /settings/navigation {
+      allow read: if isActive();
+      allow write: if superAdminOn()
+        && request.resource.data.keys().hasOnly(['bottom', 'groups', 'updatedAt', 'updatedBy']);
+    }
     // Administration tabs the super admin has switched off for administrators: tabs.{admin-page} = false.
     match /settings/adminAccess {
       allow read: if isActive();

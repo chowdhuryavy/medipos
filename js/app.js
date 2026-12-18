@@ -12,60 +12,13 @@ import { startUpdateWatch, reloadFresh } from "./updates.js";
 import { firebaseConfig, APP_NAME, APP_VERSION } from "./config.js";
 import { designCredit } from "./credit.js";
 import { startIdleLogout, stopIdleLogout } from "./idle.js";
-import { session, roles, settings, whatsapp, icon, esc, can, fullAccess, SUPER_ROLE, SUPER_ROLE_LABEL, roleLabel, loadSettings, DEFAULT_ROLES, openModal, toast, confirmBox, alertBox, withTimeout, gateButtons, todayISO, dmy, loadLicense, licenseBlocks, moduleOff, loadDayRecords } from "./core.js";
+import { session, roles, settings, whatsapp, icon, esc, can, fullAccess, SUPER_ROLE, SUPER_ROLE_LABEL, roleLabel, loadSettings, DEFAULT_ROLES, openModal, toast, confirmBox, alertBox, withTimeout, gateButtons, todayISO, dmy, loadLicense, licenseBlocks, moduleOff, loadDayRecords, navLayout } from "./core.js";
 import { startNotifications, toggleNotifications, runStockChecks } from "./notifications.js";
 import "./scanner.js";
+import { PAGES, PAGE_TITLE, PAGE_ICON, PAGE_COLOR, MOBILE_MAX_TABS, DEFAULT_NAV_GROUPS } from "./nav-layout.js";
 
 // Email + password only. No third-party (Google) sign-in is offered anywhere.
 
-const PAGES = {
-  dashboard: "Dashboard",
-  pos: "Sell",
-  bills: "Bills",
-  shift: "Cash shift",
-  nightclose: "Night close",
-  import: "Import products",
-  activity: "Staff activity",
-  prescriptions: "Prescriptions",
-  reorder: "Reorder",
-  expiryactions: "Expiry actions",
-  aging: "Customer aging",
-  vat: "VAT summary",
-  alerts: "Alerts",
-  staffsessions: "Staff sessions",
-  deliveries: "WhatsApp deliveries",
-  approvals: "Approval queue",
-  livetoday: "Live today",
-  branches: "Branches",
-  refill: "Refill reminders",
-  cyclecount: "Cycle count",
-  whatsapp: "WhatsApp",
-  phonebook: "Phonebook",
-  inventory: "Inventory",
-  purchasing: "Purchasing",
-  partners: "Customers",
-  accounting: "Accounting",
-  reports: "Business reports",
-  salesreports: "Till reports",
-  returns: "Returns",
-  admin: "Admin",
-  superadmin: "Super admin",
-};
-const PAGE_TITLE = { ...PAGES, pos: "Point of Sale", partners: "Customers & Suppliers", admin: "Administration" };
-const PAGE_ICON = {
-  dashboard: "dashboard", pos: "cart", nightclose: "calendar", bills: "receipt", shift: "clock", import: "upload", activity: "history",
-  reorder: "refresh", expiryactions: "calendar", aging: "wallet", vat: "file", alerts: "alert", staffsessions: "users", deliveries: "whatsapp", approvals: "check", livetoday: "sun", branches: "building", refill: "whatsapp", cyclecount: "sync",
-  prescriptions: "pill", whatsapp: "whatsapp", phonebook: "phone", inventory: "inventory", purchasing: "truck",
-  partners: "partners", accounting: "accounting", reports: "chart", salesreports: "currency", returns: "arrowLeft", admin: "admin", superadmin: "shield",
-};
-// Each sidebar page has its own colour: a coloured tile behind its white icon.
-const PAGE_COLOR = {
-  dashboard: "#0ea5e9", pos: "#22c55e", nightclose: "#0f766e", bills: "#f97316", shift: "#6366f1", import: "#a855f7", activity: "#64748b",
-  reorder: "#0d9488", expiryactions: "#b45309", aging: "#db2777", vat: "#0369a1", alerts: "#dc2626", staffsessions: "#475569", deliveries: "#128C7E", approvals: "#16a34a", livetoday: "#38bdf8", branches: "#0f766e", refill: "#075E54", cyclecount: "#a16207",
-  prescriptions: "#ec4899", whatsapp: "#25D366", phonebook: "#14b8a6", inventory: "#ca8a04", purchasing: "#65a30d",
-  partners: "#2563eb", accounting: "#7c3aed", reports: "#78716c", salesreports: "#c026d3", returns: "#be123c", admin: "#1e3a8a", superadmin: "#0f766e",
-};
-const MOBILE_MAX_TABS = 4;
 
 const root = document.getElementById("app");
 initLang(root);
@@ -618,18 +571,6 @@ function navItems() {
   return pages.map((p) => ({ key: p, label: PAGES[p], icon: PAGE_ICON[p] }));
 }
 
-// Sidebar sections: pages are grouped by what people do with them. Pages not listed here go under "More".
-const NAV_GROUPS = [
-  ["Today", ["dashboard", "livetoday", "alerts"]],
-  ["Sell", ["pos", "bills", "shift", "returns", "prescriptions"]],
-  ["Night close", ["nightclose"]],
-  ["Stock", ["inventory", "import", "cyclecount", "reorder", "expiryactions", "purchasing"]],
-  ["Customers & suppliers", ["partners", "phonebook"]],
-  ["WhatsApp", ["whatsapp", "deliveries", "refill"]],
-  ["Accounting & reports", ["accounting", "aging", "vat", "reports", "salesreports", "branches"]],
-  ["Team & admin", ["approvals", "activity", "admin", "superadmin"]],
-];
-// Every screen has one group above. "More" only catches a screen that is in none of them.
 // Groups kept at the bottom of the sidebar, under the other pages.
 const PINNED_GROUPS = [];
 function navLinks(groups, withHeader = true) {
@@ -642,8 +583,9 @@ function navLinks(groups, withHeader = true) {
 }
 function navGroups(items) {
   const left = new Map(items.map((p) => [p.key, p]));
-  const groups = NAV_GROUPS.map(([label, keys]) => ({ label, items: keys.filter((k) => left.has(k)).map((k) => left.get(k)) }));
-  groups.forEach((g) => g.items.forEach((p) => left.delete(p.key)));
+  // The super admin's arrangement (navLayout) when one is saved; otherwise the default groups. A screen appears once.
+  const layout = navLayout.groups || DEFAULT_NAV_GROUPS.map(([label, keys]) => ({ label, keys }));
+  const groups = layout.map(({ label, keys }) => ({ label, items: keys.flatMap((k) => { const p = left.get(k); if (!p) return []; left.delete(k); return [p]; }) }));
   if (left.size) groups.push({ label: "More", items: [...left.values()] });
   return groups.filter((g) => g.items.length);
 }
@@ -670,7 +612,11 @@ function buildShell() {
     ? `<span class="menu-logo"><img src="${esc(branding.logoUrl)}" alt="" /></span>`
     : `<span class="menu-grid" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;
   const items = navItems();
-  const tabs = items.length > MOBILE_MAX_TABS + 1 ? items.slice(0, MOBILE_MAX_TABS) : items;
+  // The phone bottom bar: the super admin's choice when one is saved (up to four screens), otherwise the first four.
+  const barItems = navLayout.bottom
+    ? navLayout.bottom.map((k) => items.find((p) => p.key === k)).filter(Boolean).slice(0, MOBILE_MAX_TABS)
+    : items.slice(0, MOBILE_MAX_TABS);
+  const tabs = items.length > MOBILE_MAX_TABS + 1 ? barItems : items;
   const more = items.length > MOBILE_MAX_TABS + 1;
 
   root.innerHTML = `
