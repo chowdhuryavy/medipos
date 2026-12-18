@@ -5,39 +5,12 @@ import { db, doc, setDoc, getDocs, collection, query, orderBy, limit, serverTime
 import { isDay } from "../business-date.js";
 import { SHOP_FIELDS } from "../shop-fields.js";
 import { PAGES, PAGE_TITLE, MOBILE_MAX_TABS, DEFAULT_NAV_GROUPS } from "../nav-layout.js";
+import { TABS, GROUPS } from "../admin-tabs.js";
 
-// Administration areas (rule keys admin-…). On = property admin may open the area.
-const AREAS = [
-  ["admin-staff", "Staff & locked accounts", "Add, edit and remove staff, unlock accounts"],
-  ["admin-settings", "Shop, rules & approvals", "Shop setup, night run, approval limits, app version, health, buttons"],
-  ["admin-email", "Email", "Email test and templates"],
-  ["admin-lists", "Lists & payments", "Payment methods and lists"],
-  ["admin-discounts", "Discounts", "Discount offers for the sale screen"],
-  ["admin-roles", "Role access", "What each role may see and press"],
-  ["admin-branding", "Branding & loading screen", "Logo, colours, loading style"],
-  ["admin-reports", "Scheduled reports", "Report emails"],
-  ["admin-backup", "Daily backup", "Backup emails"],
-  ["admin-reset", "Reset transactions", "Clears transaction data (dangerous)"],
-  ["admin-integrations", "Integrations & WhatsApp", "Google Sheets, WhatsApp connection"],
-  ["admin-audit", "Audit log", "Who changed what"],
-];
-// Modules the shop can switch off. Off = nothing new can be added, edited or deleted there, and the screen is hidden.
-const MODULES = [
-  ["accounting", "Accounting", "Journal, ledgers, periods and accounting reports"],
-  ["aging", "Aging", "Customer and supplier aging"],
-  ["vat", "VAT", "VAT return screen"],
-  ["whatsapp", "WhatsApp", "Chats, messages and broadcasts"],
-  ["deliveries", "Deliveries", "Delivery orders"],
-  ["refill", "Refill reminders", "Customer refill reminders"],
-  ["prescriptions", "Prescriptions", "Prescription register"],
-  ["branches", "Branches", "Branch comparison"],
-  ["cyclecount", "Cycle count", "Stock count sessions"],
-  ["expiryactions", "Expiry actions", "Expiring stock actions"],
-  ["reorder", "Reorder", "Reorder list"],
-  ["livetoday", "Live today", "Live sales view"],
-  ["alerts", "Alerts", "Alerts screen"],
-  ["phonebook", "Phone book", "Phone book"],
-];
+// Every screen the super admin can switch off: the sidebar screens. The Administration hub is switched off through its tabs.
+const SCREEN_KEYS = Object.keys(PAGES).filter((k) => k !== "admin" && k !== "superadmin");
+// Administration tabs, straight from the Administration page's own list.
+const ADMIN_TABS = TABS;
 // Every Settings field, by section, straight from the Settings page's own list, so new fields appear here by themselves.
 const SETTINGS = SHOP_FIELDS.flatMap(([section, fields]) => fields.map(([key, label]) => ({ key, label, section })));
 let lockSearch = "";
@@ -79,7 +52,6 @@ export async function render(el) {
   let draft = structuredClone(saved);
   let view = "overview";
   const cat = catalogue();
-  const areasOff = () => AREAS.filter(([k]) => draft.tabs[k] === false).length;
   const refusedCount = () => Object.values(draft.denyActions).reduce((n, list) => n + list.length, 0);
   const isDirty = () => JSON.stringify(draft) !== JSON.stringify(saved);
 
@@ -94,7 +66,7 @@ export async function render(el) {
         <div class="sa-hero-meta"><span>Signed in as</span><strong>${esc(session.name || "Super admin")}</strong></div>
       </section>
       <nav class="sa-nav" role="tablist" id="sa-nav">
-        ${[["overview", "Overview", "dashboard"], ["licence", "Licence & client", "shield"], ["modules", "Modules", "dashboard"], ["areas", "Admin areas", "admin"], ["buttons", "Buttons", "check"], ["locks", "Locked settings", "lock"], ["navigation", "Navigation", "menu"], ["activity", "Activity", "history"]]
+        ${[["overview", "Overview", "dashboard"], ["licence", "Licence & client", "shield"], ["screens", "Screens & functions", "check"], ["locks", "Locked settings", "lock"], ["navigation", "Navigation", "menu"], ["activity", "Activity", "history"]]
           .map(([k, l, i]) => `<button type="button" class="sa-navbtn" role="tab" data-go="${k}">${icon(i)}<span>${l}</span></button>`).join("")}
       </nav>
       <div id="sa-body"></div>
@@ -116,20 +88,19 @@ export async function render(el) {
   function paintOverview() {
     const st = licenseState();
     const licText = !st.set ? "No expiry" : st.expired ? "Expired" : `${st.daysLeft} days left`;
-    const modulesOn = MODULES.filter(([k]) => !draft.modulesOff.includes(k)).length;
+    const screensOpen = SCREEN_KEYS.filter((k) => !draft.modulesOff.includes(k)).length;
+    const adminOpen = ADMIN_TABS.filter(([k]) => draft.tabs[k] !== false).length;
     return `
       <div class="sa-stats">
         <div class="sa-stat ${st.expired ? "bad" : ""}"><small>Licence</small><b>${esc(licText)}</b><span>${st.set ? `until ${esc(dmy(st.expiresOn))}` : "set a date in Licence"}</span></div>
-        <div class="sa-stat"><small>Modules on</small><b>${modulesOn} / ${MODULES.length}</b><span>${MODULES.length - modulesOn} switched off</span></div>
-        <div class="sa-stat"><small>Admin areas open</small><b>${AREAS.length - areasOff()} / ${AREAS.length}</b><span>${areasOff()} hidden from property admin</span></div>
+        <div class="sa-stat"><small>Screens open</small><b>${screensOpen} / ${SCREEN_KEYS.length}</b><span>${SCREEN_KEYS.length - screensOpen} switched off</span></div>
+        <div class="sa-stat"><small>Admin tabs open</small><b>${adminOpen} / ${ADMIN_TABS.length}</b><span>${ADMIN_TABS.length - adminOpen} hidden from property admin</span></div>
         <div class="sa-stat"><small>Buttons refused</small><b>${refusedCount()}</b><span>for property admin</span></div>
         <div class="sa-stat"><small>Settings locked</small><b>${draft.lockedSettings.length}</b><span>cannot be changed by property admin</span></div>
       </div>
       <div class="sa-quick">
         <button type="button" class="sa-tile" data-go="licence">${icon("shield")}<strong>Licence</strong><span>Expiry date and what stays open</span></button>
-        <button type="button" class="sa-tile" data-go="modules">${icon("dashboard")}<strong>Modules</strong><span>Switch whole features on or off</span></button>
-        <button type="button" class="sa-tile" data-go="areas">${icon("admin")}<strong>Admin areas</strong><span>Which Administration pages property admin sees</span></button>
-        <button type="button" class="sa-tile" data-go="buttons">${icon("check")}<strong>Buttons</strong><span>Refuse single buttons, such as discounts or reopening a day</span></button>
+        <button type="button" class="sa-tile" data-go="screens">${icon("check")}<strong>Screens &amp; functions</strong><span>Switch screens and Administration tabs off, and refuse single buttons</span></button>
         <button type="button" class="sa-tile" data-go="locks">${icon("lock")}<strong>Locked settings</strong><span>Stop property admin from changing key settings</span></button>
         <button type="button" class="sa-tile" data-repair="1">${icon("userPlus")}<strong>Staff profile flags</strong><span>Mark each staff profile as not super admin, so the super admin's own profile is hidden from others</span></button>
         <button type="button" class="sa-tile" data-go="activity">${icon("history")}<strong>Activity</strong><span>Recent changes made from this page</span></button>
@@ -163,45 +134,59 @@ export async function render(el) {
       </section>`;
   }
 
-  function paintModules() {
-    return `<section class="sa-panel"><p class="sa-label">Switch a module off to hide it and stop new entries. Its data is kept.</p>
-      ${MODULES.map(([k, l, d]) => `
-        <div class="sa-row">
-          <div><strong>${esc(l)}</strong><small>${esc(d)}</small></div>
-          <label class="sa-switch"><input type="checkbox" data-mod="${k}" ${draft.modulesOff.includes(k) ? "" : "checked"}><span></span></label>
-        </div>`).join("")}</section>`;
+  // Count text for a screen or a set of buttons, e.g. "3 of 5 buttons allowed".
+  function countText(acts, denied) {
+    return acts.length ? `${acts.filter((a) => !denied.includes(a.key)).length} of ${acts.length} buttons allowed` : "no buttons";
   }
-
-  function paintAreas() {
-    return `<section class="sa-panel"><p class="sa-label">Switch off an Administration area to hide it from property admin. Super admin always has all areas.</p>
-      ${AREAS.map(([k, l, d]) => `
+  const buttonRows = (page, acts, denied) => acts.map((a) => `
+      <div class="sa-row sa-btnrow" data-text="${esc(`${SCREEN_NAME[page] || page} ${a.label}`.toLowerCase())}">
+        <div><strong>${esc(a.label)}</strong></div>
+        <label class="sa-switch"><input type="checkbox" data-dpage="${page}" data-dact="${a.key}" ${denied.includes(a.key) ? "" : "checked"}><span></span></label>
+      </div>`).join("");
+  const bulkTools = (page) => `<div class="sa-screen-tools">
+      <button type="button" class="btn ghost sm" data-bulk="${page}" data-on="1">Allow all buttons</button>
+      <button type="button" class="btn ghost sm" data-bulk="${page}" data-on="0">Refuse all buttons</button></div>`;
+  // One screen: its switch (on = open in the sidebar and on the bottom bar) and its buttons, if it has any.
+  const screenCard = (k) => {
+    const acts = cat.find((x) => x.page === k)?.acts || [];
+    const denied = draft.denyActions[k] || [];
+    const on = !draft.modulesOff.includes(k);
+    return `
+      <details class="sa-screen" data-screen="${k}">
+        <summary><span>${esc(PAGE_TITLE[k] || PAGES[k] || k)}</span><span class="sa-count">${countText(acts, denied)}</span></summary>
         <div class="sa-row">
-          <div><strong>${esc(l)}</strong><small>${esc(d)}</small></div>
-          <label class="sa-switch"><input type="checkbox" data-area="${k}" ${draft.tabs[k] === false ? "" : "checked"}><span></span></label>
-        </div>`).join("")}</section>`;
-  }
-
-  function paintButtons() {
+          <div><strong>Screen</strong><small>${on ? "Open in the sidebar and on the bottom bar" : "Hidden for everyone except the super admin"}</small></div>
+          <label class="sa-switch"><input type="checkbox" data-mod="${k}" ${on ? "checked" : ""}><span></span></label>
+        </div>
+        ${acts.length ? bulkTools(k) + buttonRows(k, acts, denied) : ""}
+      </details>`;
+  };
+  // Screens grouped the same way as the sidebar (from Navigation); screens in no group are listed under More.
+  function paintScreens() {
+    const groupsNow = navLayout.groups || DEFAULT_NAV_GROUPS.map(([label, keys]) => ({ label, keys }));
+    const placed = new Set(groupsNow.flatMap((g) => g.keys));
+    const sections = [
+      ...groupsNow.map((g) => ({ label: g.label, keys: g.keys.filter((k) => SCREEN_KEYS.includes(k)) })),
+      { label: "Under More", keys: SCREEN_KEYS.filter((k) => !placed.has(k)) },
+    ].filter((sec) => sec.keys.length);
+    const tabCard = ([k, l]) => `
+      <div class="sa-row"><div><strong>${esc(l)}</strong><small>${draft.tabs[k] === false ? "Hidden from property admin" : "Open for property admin"}</small></div>
+        <label class="sa-switch"><input type="checkbox" data-area="${k}" ${draft.tabs[k] === false ? "" : "checked"}><span></span></label></div>`;
+    const adminButtons = cat.filter((x) => x.page.startsWith("admin-"));
     return `<section class="sa-panel">
       <div class="sa-toolbar"><input type="search" id="sa-search" placeholder="Search a screen or button" autocomplete="off"></div>
-      <p class="sa-label">Untick a button to refuse it to property admin. Cashiers and other roles keep their own settings in Role access.</p>
-      ${cat.map((s) => {
-        const denied = draft.denyActions[s.page] || [];
-        const allowedN = s.acts.filter((a) => !denied.includes(a.key)).length;
-        return `
-        <details class="sa-screen" data-screen="${s.page}">
-          <summary><span>${esc(s.name)}</span><span class="sa-count">${allowedN} of ${s.acts.length} allowed</span></summary>
-          <div class="sa-screen-tools">
-            <button type="button" class="btn ghost sm" data-bulk="${s.page}" data-on="1">Allow all</button>
-            <button type="button" class="btn ghost sm" data-bulk="${s.page}" data-on="0">Refuse all</button>
-          </div>
-          ${s.acts.map((a) => `
-            <div class="sa-row sa-btnrow" data-text="${esc((s.name + " " + a.label).toLowerCase())}">
-              <div><strong>${esc(a.label)}</strong></div>
-              <label class="sa-switch"><input type="checkbox" data-dpage="${s.page}" data-dact="${a.key}" ${denied.includes(a.key) ? "" : "checked"}><span></span></label>
-            </div>`).join("")}
-        </details>`;
-      }).join("")}</section>`;
+      <p class="sa-label">A screen switched off is hidden everywhere for property admin and staff, and its data is kept. Open a screen to refuse single buttons. The super admin always sees everything.</p>
+      ${sections.map((sec) => `<h4 class="sa-subhead">${esc(sec.label)}</h4>${sec.keys.map(screenCard).join("")}`).join("")}
+      <h4 class="sa-subhead">Administration tabs</h4>
+      <p class="sa-label">Hide a tab from property admin. Its buttons are controlled below.</p>
+      ${GROUPS.map((g) => `<div class="sa-section"><div class="sa-row sa-section-head"><div><strong>${esc(g.label)}</strong></div></div>${TABS.filter(([k]) => g.tabs.includes(k)).map(tabCard).join("")}</div>`).join("")}
+      <h4 class="sa-subhead">Administration buttons</h4>
+      ${adminButtons.map((x) => `
+        <details class="sa-screen" data-screen="${x.page}">
+          <summary><span>${esc(x.name)}</span><span class="sa-count">${countText(x.acts, draft.denyActions[x.page] || [])}</span></summary>
+          ${bulkTools(x.page)}${buttonRows(x.page, x.acts, draft.denyActions[x.page] || [])}
+        </details>`).join("")}
+    </section>`;
   }
 
   // Locked settings, by section. Each field has its own switch; a section can be locked or unlocked as a whole.
@@ -282,6 +267,10 @@ export async function render(el) {
     return `
       <section class="sa-panel">
         <p class="sa-label">Changes here apply to every staff member. Save to publish. Reset puts back the built-in layout.</p>
+        <div class="form-actions sa-top-actions">
+          <button type="button" class="btn ghost" data-nav="reset">Reset to built-in layout</button>
+          <button type="button" class="btn primary" data-nav="save">Save navigation</button>
+        </div>
         <h4 class="sa-subhead">Phone bottom bar</h4>
         <p class="sa-label">Up to ${MOBILE_MAX_TABS} screens sit on the bottom bar, in this order. Every other screen opens from More.</p>
         ${navDraft.bottom.length ? navDraft.bottom.map((k, i) => `
@@ -394,7 +383,7 @@ export async function render(el) {
   function paintBody() {
     paintNav();
     if (view === "activity") return paintActivity();
-    const html = { overview: paintOverview, licence: paintLicence, modules: paintModules, areas: paintAreas, buttons: paintButtons, locks: paintLocks, navigation: paintNavigation }[view]();
+    const html = { overview: paintOverview, licence: paintLicence, screens: paintScreens, locks: paintLocks, navigation: paintNavigation }[view]();
     body.innerHTML = html;
     if (view === "licence") {
       onSubmit(body.querySelector("#sa-lic"), async (e) => {
@@ -449,7 +438,7 @@ export async function render(el) {
     if (!det) return;
     const s = cat.find((x) => x.page === det.dataset.screen);
     const denied = draft.denyActions[det.dataset.screen] || [];
-    det.querySelector(".sa-count").textContent = `${s.acts.filter((a) => !denied.includes(a.key)).length} of ${s.acts.length} allowed`;
+    det.querySelector(".sa-count").textContent = countText(s.acts, denied);
   }
 
   // Navigation: group names and moves between groups.
@@ -518,7 +507,7 @@ export async function render(el) {
     try {
       await setDoc(doc(db, "settings", "adminAccess"), payload);
       Object.assign(adminAccess, structuredClone({ tabs: payload.tabs, denyActions, lockedSettings: payload.lockedSettings, modulesOff: payload.modulesOff }));
-      await superLog("adminAccess.update", { modulesOff: payload.modulesOff, lockedSettings: payload.lockedSettings, refused: Object.fromEntries(Object.entries(denyActions).map(([k, v]) => [k, v.length])), areasOff: AREAS.filter(([k]) => payload.tabs[k] === false).map(([k]) => k) });
+      await superLog("adminAccess.update", { modulesOff: payload.modulesOff, lockedSettings: payload.lockedSettings, refused: Object.fromEntries(Object.entries(denyActions).map(([k, v]) => [k, v.length])), areasOff: ADMIN_TABS.filter(([k]) => payload.tabs[k] === false).map(([k]) => k) });
       saved = snapshotOf(adminAccess);
       draft = structuredClone(saved);
       toast("Saved. Changes apply on each device at its next start.");
