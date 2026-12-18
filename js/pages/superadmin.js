@@ -23,6 +23,11 @@ const SCREEN_NAME = {
 const ACT_NAME = { add: "Add new", edit: "Edit", delete: "Delete", close: "Close" };
 
 // Every screen with buttons or data actions, and the actions that can be refused. View is never refused here.
+// The buttons and actions of one Administration page (for the Show to client ticks in Administration).
+export function pageActions(page) {
+  return catalogue().find((x) => x.page === page)?.acts || [];
+}
+
 function catalogue() {
   const pages = new Set([...Object.keys(BUTTONS), ...Object.keys(AREA_OF_PAGE), ...Object.keys(EXTRA_ACTS)]);
   return [...pages].map((page) => {

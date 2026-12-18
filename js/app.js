@@ -561,7 +561,10 @@ const LOGO_STYLE_KEYS = ["glow", "spin", "shine", "float"];
 // The WhatsApp page appears only when an administrator has switched it on in Administration > WhatsApp.
 // The super admin page is for the app owner only. After the licence expires, only the kept screens stay open (the rules enforce this too).
 // The Control centre is no longer a menu screen: its functions are the Control tab inside Administration.
-const screenPages = () => effectivePages().filter((p) => p !== "superadmin")
+const screenPages = () => effectivePages()
+  .filter((p) => p !== "superadmin" && p !== "settings")
+  .map((p) => (p === "admin" && !session.superAdmin ? "settings" : p))
+  .filter((p, i, a) => a.indexOf(p) === i)
   .filter((p) => !p.startsWith("admin-") && (p !== "whatsapp" || whatsapp.enabled) && !licenseBlocks(p) && !moduleOff(p));
 
 function navItems() {
@@ -744,7 +747,7 @@ async function route(opts = {}) {
   document.title = `${PAGE_TITLE[page]} · ${settings.shopName}`;
 
   // Sales reports open from the Sell and Bills screens, so anyone who can use either of them can read it.
-  const canOpen = page === "superadmin" ? session.superAdmin : (licenseBlocks(page) || moduleOff(page)) ? false : page === "salesreports" ? (can("pos") || can("bills")) : page === "whatsapp" ? (whatsapp.enabled && can("whatsapp")) : page === "activity" ? (can("activity") || can("staffsessions")) : can(page);
+  const canOpen = page === "superadmin" ? session.superAdmin : page === "settings" ? (!session.superAdmin && (fullAccess() || can("admin"))) : (licenseBlocks(page) || moduleOff(page)) ? false : page === "salesreports" ? (can("pos") || can("bills")) : page === "whatsapp" ? (whatsapp.enabled && can("whatsapp")) : page === "activity" ? (can("activity") || can("staffsessions")) : can(page);
   if (!canOpen) {
     el.innerHTML = `
       <div class="empty-state card">${icon("alert")}<h3>${licenseBlocks(page) ? "Licence expired" : "Access denied"}</h3>

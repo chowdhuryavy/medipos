@@ -33,7 +33,7 @@ import { REPORTS } from "../report-tables.js";
 import { SHOP_FIELDS as FIELDS } from "../shop-fields.js";
 import { TAB_PAGE, TABS, GROUPS } from "../admin-tabs.js";
 // The Control functions (screens & buttons, menu arrangement, locked settings, licence, activity, staff repair) live here for the super admin.
-import { render as renderControl } from "./superadmin.js";
+import { render as renderControl, pageActions } from "./superadmin.js";
 
 const PAGE_NAMES = {
   dashboard: "Dashboard", pos: "Sell", nightclose: "Night close", shift: "Cash shift", prescriptions: "Prescriptions & doctors", whatsapp: "WhatsApp inbox and sending", phonebook: "Phonebook (saved numbers)", inventory: "Inventory", import: "Import products", purchasing: "Purchasing", partners: "Customers & suppliers",
@@ -54,6 +54,12 @@ const TAB_INFO = Object.fromEntries(TABS.map(([k, l, ic]) => [k, { label: l, ico
 const tabShown = (k) => session.superAdmin || (adminAccess.tabs?.["tab:" + k] !== false && !moduleOff(TAB_PAGE[k]) && (session.role === "admin" ? adminTabAllowed(TAB_PAGE[k]) && adminTabAllowed(k) : canAct(TAB_PAGE[k], "view")));
 const SHOWN_GROUPS = GROUPS.map((g) => ({ ...g, shown: g.tabs.filter(tabShown) })).filter((g) => g.shown.length);
 
+// Save the whole access document (used by the Show to client ticks).
+async function saveAdminAccess(access) {
+  await setDoc(doc(db, "settings", "adminAccess"), { ...access, updatedAt: serverTimestamp(), updatedBy: session.name || "" });
+  Object.assign(adminAccess, structuredClone(access));
+}
+
 // Show or hide one Administration function for the client. Saved at once. A page is closed in the database only when all its functions are hidden.
 async function setClientShown(k, on) {
   const tabs = { ...(adminAccess.tabs || {}) };
@@ -65,9 +71,16 @@ async function setClientShown(k, on) {
     if (allHidden && tabs[page] !== false) { tabs[page] = false; tabs["auto:" + page] = true; }
     else if (!allHidden && tabs["auto:" + page] === true) { delete tabs[page]; delete tabs["auto:" + page]; }
   }
-  const access = { tabs, denyActions: adminAccess.denyActions || {}, lockedSettings: adminAccess.lockedSettings || [], modulesOff: adminAccess.modulesOff || [] };
-  await setDoc(doc(db, "settings", "adminAccess"), { ...access, updatedAt: serverTimestamp(), updatedBy: session.name || "" });
-  Object.assign(adminAccess, structuredClone(access));
+  await saveAdminAccess({ tabs, denyActions: adminAccess.denyActions || {}, lockedSettings: adminAccess.lockedSettings || [], modulesOff: adminAccess.modulesOff || [] });
+}
+
+// Show or hide one action (add, edit, delete or a button) of a page for the client: a refused action is kept in denyActions.
+async function setActionShown(page, act, shown) {
+  const deny = { ...(adminAccess.denyActions || {}) };
+  const list = new Set(deny[page] || []);
+  if (shown) list.delete(act); else list.add(act);
+  if (list.size) deny[page] = [...list]; else delete deny[page];
+  await saveAdminAccess({ tabs: adminAccess.tabs || {}, denyActions: deny, lockedSettings: adminAccess.lockedSettings || [], modulesOff: adminAccess.modulesOff || [] });
 }
 
 export async function render(el) {
@@ -91,12 +104,32 @@ export async function render(el) {
     const known = TABS.some(([t]) => t === k);
     if (!session.superAdmin || !known) { tickBox.innerHTML = ""; return; }
     const shown = adminAccess.tabs?.["tab:" + k] !== false;
+    const page = TAB_PAGE[k];
+    const refused = (adminAccess.denyActions || {})[page] || [];
+    const acts = page ? pageActions(page) : [];
     tickBox.innerHTML = `<section class="card adm-tick">
       <div><strong>Show to client</strong><small class="muted">${shown ? "Shown on the client's Settings page." : "Hidden from the client's Settings page."}</small></div>
       <label class="sa-switch"><input type="checkbox" data-client-tick="${esc(k)}" ${shown ? "checked" : ""}><span></span></label>
-    </section>`;
+    </section>
+    ${acts.length ? `<section class="card adm-tick-actions">
+      <p class="muted small">What the client can press on this page. Untick to hide it from them.</p>
+      ${acts.map((a) => `<label class="adm-field-tick"><span>${esc(a.label)}</span><span class="sa-switch"><input type="checkbox" data-client-action="${esc(page)}|${esc(a.key)}" ${refused.includes(a.key) ? "" : "checked"}><span></span></span></label>`).join("")}
+    </section>` : ""}`;
   };
   tickBox.addEventListener("change", async (e) => {
+    const a = e.target.closest?.("input[data-client-action]");
+    if (a) {
+      const [page, act] = a.dataset.clientAction.split("|");
+      try {
+        await setActionShown(page, act, a.checked);
+        toast(a.checked ? "Shown to the client" : "Hidden from the client", "success");
+      } catch (err) {
+        a.checked = !a.checked;
+        toast(err.message, "error");
+      }
+      renderTick(tickKey);
+      return;
+    }
     const i = e.target.closest?.("input[data-client-tick]");
     if (!i || !tickKey) return;
     try {
