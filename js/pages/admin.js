@@ -1,6 +1,6 @@
 import { COUNTRIES, zoneOfCountry, validZone, shopZone } from "../timezones.js";
 import { onSubmit, onAction, onDelegated, withBusy, reloadKeepingPage, fieldError } from "../core.js";
-import { setBusy, fullAccess, roleLabel, SUPER_ROLE, SUPER_ROLE_LABEL, adminDenied, hiddenFromViewer, hideSuperFrom, isSuperAction } from "../core.js";
+import { setBusy, fullAccess, roleLabel, SUPER_ROLE, SUPER_ROLE_LABEL, adminDenied, hiddenFromViewer, hideSuperFrom, isSuperAction, staffQuery } from "../core.js";
 import { PAPER_OPTIONS } from "../print.js";
 import { VERSION } from "../version.js";
 import { waitForLiveVersion } from "../updates.js";
@@ -146,7 +146,7 @@ export async function render(el) {
 /* ───────── Staff ───────── */
 
 async function loadStaff() {
-  const snap = await getDocs(collection(db, "users"));
+  const snap = await getDocs(staffQuery());
   return hideSuperFrom(snap.docs.map((d) => ({ id: d.id, ...d.data() })), (u) => u).sort((x, y) => (x.name || "").localeCompare(y.name || ""));
 }
 
@@ -202,7 +202,7 @@ async function renderStaffCard(host, reload) {
 
 // Staff locked after 5 wrong passwords. An administrator unlocks them here.
 async function viewLocked(body) {
-  const snap = await getDocs(collection(db, "users"));
+  const snap = await getDocs(staffQuery());
   const locked = [];
   snap.forEach((d) => { const p = d.data(); if (p.lockedAt && (session.superAdmin || p.superAdmin !== true)) locked.push({ uid: d.id, ...p }); });
   const when = (ms) => (ms ? new Date(ms).toLocaleString([], { hourCycle: "h23" }) : "");
@@ -1482,7 +1482,7 @@ function viewRoles(body) {
   const deleteRole = async (key, btn) => {
     if (key === "admin") return;
     await withBusy(btn, async () => {
-      const snap = await getDocs(query(collection(db, "users"), where("role", "==", key)));
+      const snap = await getDocs(staffQuery(where("role", "==", key)));
       if (snap.size > 0) return alertBox({ title: "Role is in use", tone: "warn", message: `${snap.size} staff member${snap.size === 1 ? " uses" : "s use"} this role. Move them to another role first.` });
       if (!(await confirmBox(`Delete the role "${working[key].label}"? Its permissions are removed.`))) return;
       delete working[key];
@@ -1492,7 +1492,7 @@ function viewRoles(body) {
 
   // Count staff per role so the table shows how many people share each role.
   const loadStaffCounts = async () => {
-    const snap = await getDocs(collection(db, "users"));
+    const snap = await getDocs(staffQuery());
     snap.forEach((d) => { const role = d.data().role; if (role && (session.superAdmin || d.data().superAdmin !== true)) staffCount[role] = (staffCount[role] || 0) + 1; });
   };
 
@@ -2221,7 +2221,7 @@ async function viewBackup(body) {
 async function viewAudit(body) {
   const [snap, people] = await Promise.all([
     getDocs(query(collection(db, "audit"), orderBy("at", "desc"), limit(500))),
-    getDocs(collection(db, "users")).catch(() => null),
+    getDocs(staffQuery()).catch(() => null),
   ]);
   // Older entries stored the signed-in user's ID, so names are looked up from the staff list.
   const nameOf = new Map((people?.docs || []).filter((d) => session.superAdmin || d.data().superAdmin !== true).map((d) => [d.id, d.data().name || d.data().email || ""]));
@@ -2585,7 +2585,7 @@ async function viewHealth(body) {
         : { status: "fail", detail: "The admin role has lost Administration" };
     });
     await check("Administrator accounts", async () => {
-      const snap = await getDocs(query(collection(db, "users"), where("role", "==", "admin"), where("active", "==", true)));
+      const snap = await getDocs(staffQuery(where("role", "==", "admin"), where("active", "==", true)));
       const count = hideSuperFrom(snap.docs, (d) => d.data()).length;
       if (count === 0) return { status: "fail", detail: "No active administrator" };
       return count === 1

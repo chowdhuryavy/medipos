@@ -3,7 +3,7 @@
 // (1 to 5, in order) and who gives each one, and who is exempt. Saved to settings/approvals; the database rules and the
 // server read the same document.
 import { db, collection, doc, getDoc, getDocs, setDoc, serverTimestamp } from "./firebase.js";
-import { esc, onSubmit, toast, audit, session, settings, DEFAULT_ROLES, hideSuperFrom } from "./core.js";
+import { esc, onSubmit, toast, audit, session, settings, DEFAULT_ROLES, hideSuperFrom, staffQuery } from "./core.js";
 import { KINDS, MAX_APPROVALS, normalisePolicy } from "./approval-core.js";
 
 const INFO = {
@@ -24,7 +24,7 @@ async function loadRoles() {
 }
 
 async function loadPeople() {
-  const snap = await getDocs(collection(db, "users")).catch(() => null);
+  const snap = await getDocs(staffQuery()).catch(() => null);
   if (!snap) return [];
   return hideSuperFrom(snap.docs, (d) => d.data())
     .map((d) => ({ uid: d.id, name: d.data().name || d.data().email || d.id, role: d.data().role || "", active: d.data().active === true }))

@@ -118,6 +118,11 @@ export const adminAccess = { tabs: {}, denyActions: {}, lockedSettings: [], modu
 // The phone bottom bar (bottom: screen keys in order, null = the default) and the sidebar groups (groups: { label, keys }[], null = the default).
 // Set by the super admin in Navigation (settings/navigation). Everyone sees the same arrangement.
 export const navLayout = { bottom: null, groups: null };
+// Staff profiles for the screens. Everyone except the super admin asks only for profiles marked superAdmin == false,
+// so the super admin's profile is not returned to them at all (the rules check the same condition).
+export const staffQuery = (...constraints) => (session.superAdmin
+  ? query(collection(db, "users"), ...constraints)
+  : query(collection(db, "users"), where("superAdmin", "==", false), ...constraints));
 export const licenseState = (now = Date.now()) => {
   const ms = license.expiresAtMs || 0;
   if (!ms) return { set: false, expired: false, daysLeft: null, expiresOn: "" };

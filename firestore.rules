@@ -232,7 +232,9 @@ service cloud.firestore {
 
     // ───── staff ─────
     match /users/{uid} {
-      allow read: if signedIn() && (request.auth.uid == uid || can('admin-staff', 'view'));
+      // The super admin's profile is readable only by the super admin. Property admin reads the others (flagged superAdmin == false).
+      allow read: if signedIn() && (request.auth.uid == uid || superAdminOn()
+        || (can('admin-staff', 'view') && resource.data.superAdmin == false));
       // Only the super admin creates, removes, or changes the super admin flag or a super admin's record.
       allow create: if can('admin-staff', 'add') && (request.resource.data.get('superAdmin', false) != true || superAdminOn())
         && (request.resource.data.get('role', '') != 'superadmin' || superAdminOn());

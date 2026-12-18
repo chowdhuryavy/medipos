@@ -1,7 +1,7 @@
 // Super admin (the app owner only). Controls what the shop's property admin may open, change and press,
 // which modules are switched on, which settings are locked, and the licence.
 import { esc, icon, toast, session, settings, license, licenseState, adminAccess, onSubmit, superLog, dmy, confirmBox, BUTTONS, AREA_OF_PAGE, EXTRA_ACTS, navLayout } from "../core.js";
-import { db, doc, setDoc, getDocs, collection, query, orderBy, limit, serverTimestamp } from "../firebase.js";
+import { db, doc, setDoc, getDocs, collection, query, orderBy, limit, serverTimestamp, writeBatch } from "../firebase.js";
 import { isDay } from "../business-date.js";
 import { SHOP_FIELDS } from "../shop-fields.js";
 import { PAGES, PAGE_TITLE, MOBILE_MAX_TABS, DEFAULT_NAV_GROUPS } from "../nav-layout.js";
@@ -131,6 +131,7 @@ export async function render(el) {
         <button type="button" class="sa-tile" data-go="areas">${icon("admin")}<strong>Admin areas</strong><span>Which Administration pages property admin sees</span></button>
         <button type="button" class="sa-tile" data-go="buttons">${icon("check")}<strong>Buttons</strong><span>Refuse single buttons, such as discounts or reopening a day</span></button>
         <button type="button" class="sa-tile" data-go="locks">${icon("lock")}<strong>Locked settings</strong><span>Stop property admin from changing key settings</span></button>
+        <button type="button" class="sa-tile" data-repair="1">${icon("userPlus")}<strong>Staff profile flags</strong><span>Mark each staff profile as not super admin, so the super admin's own profile is hidden from others</span></button>
         <button type="button" class="sa-tile" data-go="activity">${icon("history")}<strong>Activity</strong><span>Recent changes made from this page</span></button>
       </div>`;
   }
@@ -237,6 +238,25 @@ export async function render(el) {
       <div id="sa-lock-list">${lockRows()}</div></section>`;
   }
 
+
+  // Adds superAdmin: false to every staff profile that has no flag yet. Profiles that already have one are not changed.
+  async function repairStaffFlags() {
+    try {
+      const snap = await getDocs(collection(db, "users"));
+      const todo = snap.docs.filter((d) => typeof d.data().superAdmin !== "boolean");
+      if (!todo.length) return toast("Every staff profile already has the flag", "success");
+      if (!(await confirmBox(`Add the flag to ${todo.length} staff ${todo.length === 1 ? "profile" : "profiles"}? Only the flag is added; nothing else changes.`, { title: "Staff profile flags", confirmText: "Add flag" }))) return;
+      for (let i = 0; i < todo.length; i += 400) {
+        const batch = writeBatch(db);
+        todo.slice(i, i + 400).forEach((d) => batch.update(d.ref, { superAdmin: false }));
+        await batch.commit();
+      }
+      await superLog("staff.repair", { count: todo.length });
+      toast(`Flag added to ${todo.length} ${todo.length === 1 ? "profile" : "profiles"}`, "success");
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  }
 
   // ───── Navigation: the phone bottom bar and the sidebar groups, for everyone ─────
   // navDraft is the arrangement being edited. It starts from the saved one (or the defaults) and is only saved by the Save button.
@@ -464,6 +484,7 @@ export async function render(el) {
       paintBar();
       return;
     }
+    if (e.target.closest("[data-repair]")) { repairStaffFlags(); return; }
     const go = e.target.closest("[data-go]");
     if (go) { view = go.dataset.go; paintBody(); return; }
     const bulk = e.target.closest("[data-bulk]");
