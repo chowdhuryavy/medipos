@@ -262,7 +262,12 @@ service cloud.firestore {
     match /branding/public {
       allow read: if true;
       // The logo must be a small embedded PNG, JPEG or WebP image: nothing else can be stored there.
+      // A shop name the super admin has locked cannot be changed here either (its name is shown in the app header and sidebar).
       allow write: if can('admin-branding', 'edit')
+        && (superAdminOn() || !lockedFields().hasAny(['shopName'])
+            || resource == null
+            || (request.resource.data.get('shopName', '') == resource.data.get('shopName', '')
+                && request.resource.data.get('appName', '') == resource.data.get('appName', '')))
         && (!('logoUrl' in request.resource.data) || request.resource.data.logoUrl == ''
             || (request.resource.data.logoUrl.size() < 400000
                 && request.resource.data.logoUrl.matches('^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$')));
