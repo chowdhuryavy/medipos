@@ -18,7 +18,7 @@ import { nextExpenseCode, expenseCategories } from "../expense-categories.js";
 import { showRouteLoader, hideRouteLoader, LOADING_STYLES } from "../splash.js";
 import {
   session, adminTabAllowed, adminAccess, roles, DEFAULT_ROLES, WRITE_AREAS, settings, DEFAULT_SETTINGS, esc, icon, toast, openModal, confirmBox, alertBox,
-  audit, ensureChartOfAccounts, fmtDateTime, money, ACTIONS, AREA_OF_PAGE, actionsFromLists, actOn, canAct, BUTTONS, BUTTON_LABEL,
+  audit, ensureChartOfAccounts, fmtDateTime, money, ACTIONS, AREA_OF_PAGE, actionsFromLists, actOn, canAct, moduleOff, BUTTONS, BUTTON_LABEL,
 } from "../core.js";
 
 const WRITE_LABEL = {
@@ -48,7 +48,8 @@ const PAGE_NAMES = {
 
 // Administration is grouped: each group is one main tab, and its screens are navigation tabs inside it.
 const TAB_INFO = Object.fromEntries(TABS.map(([k, l, ic]) => [k, { label: l, icon: ic }]));
-const tabShown = (k) => session.superAdmin || (session.role === "admin" ? adminTabAllowed(TAB_PAGE[k]) && adminTabAllowed(k) : canAct(TAB_PAGE[k], "view"));
+// A tab is listed only when its screen is on for this viewer: switched-off screens (Open switch) and switched-off Administration areas are hidden.
+const tabShown = (k) => session.superAdmin || (!moduleOff(TAB_PAGE[k]) && (session.role === "admin" ? adminTabAllowed(TAB_PAGE[k]) && adminTabAllowed(k) : canAct(TAB_PAGE[k], "view")));
 const SHOWN_GROUPS = GROUPS.map((g) => ({ ...g, shown: g.tabs.filter(tabShown) })).filter((g) => g.shown.length);
 
 export async function render(el) {
@@ -73,7 +74,7 @@ export async function render(el) {
       console.error(err);
       body.innerHTML = `<section class="card"><h3>This screen could not load</h3>
         <p class="muted">${esc(err.message || "Unknown error")}</p>
-        <p class="muted small">If this says permission denied, the security rules have not been deployed yet. Deploy firestore.rules (firebase deploy --only firestore:rules), then reload.</p></section>`;
+        <p class="muted small">The database refused this screen for your sign-in. Ask the super admin to check this screen's switch and actions on the Super admin page.</p></section>`;
     }
   };
   const openGroup = (key) => {
