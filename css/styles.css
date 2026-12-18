@@ -3308,7 +3308,7 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 .sa-nav { display: flex; gap: .4rem; overflow-x: auto; padding: .25rem; border-radius: 14px; background: rgba(127, 127, 127, .08); }
 .sa-navbtn { flex: none; border: 0; background: transparent; padding: .55rem .85rem; border-radius: 11px; cursor: pointer; font: inherit; color: inherit; display: flex; gap: .4rem; align-items: center; opacity: .75; transition: background .2s, opacity .2s; }
 .sa-navbtn .ico { width: 16px; height: 16px; }
-.sa-navbtn.active, .sa-navbtn:hover { background: #fff; opacity: 1; box-shadow: 0 2px 8px rgba(0, 0, 0, .08); }
+.sa-navbtn.active, .sa-navbtn:hover { background: #fff; color: #0f172a; opacity: 1; box-shadow: 0 2px 8px rgba(0, 0, 0, .08); }
 .sa-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .75rem; }
 .sa-stat { background: rgba(127, 127, 127, .07); border: 1px solid rgba(127, 127, 127, .15); border-radius: 16px; padding: .9rem 1rem; display: grid; gap: .15rem; }
 .sa-stat small, .sa-stat span { opacity: .7; font-size: .8rem; }
