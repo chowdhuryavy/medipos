@@ -74,7 +74,7 @@ export async function render(el) {
       console.error(err);
       body.innerHTML = `<section class="card"><h3>This screen could not load</h3>
         <p class="muted">${esc(err.message || "Unknown error")}</p>
-        <p class="muted small">The database refused this screen for your sign-in. Ask the super admin to check this screen's switch and actions on the Super admin page.</p></section>`;
+        <p class="muted small">The database refused this screen for your sign-in. Ask the super admin to check this screen's switch and actions in the Control centre.</p></section>`;
     }
   };
   const openGroup = (key) => {
@@ -383,18 +383,27 @@ async function viewSettings(body) {
   };
   // Every section opens in its own window with its own save. The logo is one of them.
   // Each row shows its current values, and says what is still missing.
-  const SUMMARY = {
-    "Shop profile": () => [settings.shopName, settings.shopPhone, settings.country].filter(Boolean).join(" · "),
-    "Automatic night run": () => `${settings.nightRunEnabled ? `On at ${settings.nightRunTime || "time not set"}` : "Off"}${settings.operationStart ? ` · starts ${isoToDmySlash(settings.operationStart)}` : ""}`,
-    "Money & tax": () => `${settings.currency || "No currency"} · VAT ${settings.defaultVatRate ?? "not set"}%`,
-  };
-  const MISSING = {
-    "Shop profile": () => [["shopName", "shop name"], ["shopPhone", "phone"], ["shopAddress", "address"]].filter(([k]) => !settings[k]).map(([, n]) => n),
-    "Money & tax": () => (settings.currency ? [] : ["currency code"]),
-    "Automatic night run": () => (settings.nightRunEnabled && !settings.nightRunTime ? ["night run time"] : []),
-  };
   // A setting the super admin has locked is hidden from everyone except the super admin, and is never saved by them.
   const settingVisible = (k) => session.superAdmin || !adminAccess.lockedSettings.includes(k);
+  // Summaries and "Missing" warnings only mention fields this person can see: a locked field must not show as a to-do or a value.
+  const SUMMARY = {
+    "Shop profile": () => [settingVisible("shopName") ? settings.shopName : "", settingVisible("shopPhone") ? settings.shopPhone : "", settingVisible("country") ? settings.country : ""].filter(Boolean).join(" · "),
+    "Automatic night run": () => [
+      settingVisible("nightRunEnabled") ? (settings.nightRunEnabled ? `On${settingVisible("nightRunTime") ? ` at ${settings.nightRunTime || "time not set"}` : ""}` : "Off") : "",
+      settingVisible("operationStart") && settings.operationStart ? `starts ${isoToDmySlash(settings.operationStart)}` : "",
+    ].filter(Boolean).join(" · "),
+    "Money & tax": () => [
+      settingVisible("currency") ? (settings.currency || "No currency") : "",
+      settingVisible("defaultVatRate") ? `VAT ${settings.defaultVatRate ?? "not set"}%` : "",
+    ].filter(Boolean).join(" · "),
+  };
+  // Keys that Restore defaults may put back: not the lists and payment methods, and not a locked setting.
+  const RESET_KEYS = () => Object.keys(DEFAULT_SETTINGS).filter((k) => !["categories", "units", "paymentMethods", "writeOffReasons"].includes(k) && settingVisible(k));
+  const MISSING = {
+    "Shop profile": () => [["shopName", "shop name"], ["shopPhone", "phone"], ["shopAddress", "address"]].filter(([k]) => settingVisible(k) && !settings[k]).map(([, n]) => n),
+    "Money & tax": () => (settingVisible("currency") && !settings.currency ? ["currency code"] : []),
+    "Automatic night run": () => (settingVisible("nightRunEnabled") && settingVisible("nightRunTime") && settings.nightRunEnabled && !settings.nightRunTime ? ["night run time"] : []),
+  };
   const GROUPS = [
     { key: "logo", title: "Shop logo", help: "Shown on the sign-in page, the sidebar, receipts, every email and as the app icon.", warn: "" },
     // A group whose fields are all locked by the super admin is not listed at all.
@@ -416,11 +425,11 @@ async function viewSettings(body) {
           ${icon("edit")}
         </button>`).join("")}</div>
     </section>
-    <section class="card">
+    ${RESET_KEYS().length ? `<section class="card">
       <h3>Restore defaults</h3>
       <p class="muted small">Puts the shop settings back to the built-in defaults. Lists and payment methods are kept.</p>
       <div class="form-actions"><button type="button" class="btn ghost" id="s-reset">${icon("sync")}<span>Restore defaults</span></button></div>
-    </section>`;
+    </section>` : ""}`;
 
   // Shop logo window: choose or remove, then save the logo only.
   const openLogo = () => {
@@ -544,8 +553,9 @@ async function viewSettings(body) {
 
   onAction(body.querySelector("#s-reset"), async () => {
     if (!(await confirmBox("Restore the default shop settings? Your lists and payment methods are kept."))) return;
-    const { categories, units, paymentMethods, writeOffReasons, ...rest } = DEFAULT_SETTINGS;
-    await saveGeneral(rest, "Defaults restored.");
+    // Locked settings are left as they are: Restore defaults does not touch a shop function the super admin has locked.
+    const patch = Object.fromEntries(RESET_KEYS().map((k) => [k, DEFAULT_SETTINGS[k]]));
+    await saveGeneral(patch, "Defaults restored.");
   });
 }
 

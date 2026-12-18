@@ -31,7 +31,7 @@ export const PAGES = {
   salesreports: "Till reports",
   returns: "Returns",
   admin: "Admin",
-  superadmin: "Super admin",
+  superadmin: "Control centre",
 };
 export const PAGE_TITLE = { ...PAGES, pos: "Point of Sale", partners: "Customers & Suppliers", admin: "Administration" };
 export const PAGE_ICON = {
