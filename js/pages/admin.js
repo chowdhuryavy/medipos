@@ -1294,8 +1294,8 @@ function viewRoles(body) {
     .join(" · ");
 
   const draw = () => {
-    // The role list shows only the super admin role (from the database). The administrator role is kept for sign-in and the rules, but not listed.
-    const rows = Object.keys(working).filter((k) => k === SUPER_ROLE && session.superAdmin).map((k) => {
+    // The role list shows every role saved in the database, plus Super admin for the owner. The administrator key is kept for sign-in and the rules, but not listed.
+    const rows = Object.keys(working).filter((k) => k !== "admin" && (k !== SUPER_ROLE || session.superAdmin)).map((k) => {
       const locked = k === "admin" || k === SUPER_ROLE;
       const r = working[k];
       const acts = locked ? actionsFromLists(PAGE_KEYS, WRITE_AREAS) : (r.actions || actionsFromLists(r.pages || [], r.write || []));
