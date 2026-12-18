@@ -1,11 +1,11 @@
 import { shopZone, shiftISO } from "../js/timezones.js";
-import { businessDateFrom, clampToStart, isDay, RECORD_WINDOW_DAYS } from "../js/business-date.js";
+import { businessDateFrom, clampToStart, isDay, RECORD_WINDOW_DAYS, clockBusinessDate, nightRunDue } from "../js/business-date.js";
 // Night close: once a day is closed, its POS records (sales, returns, voids and cash shifts) are frozen.
 // Only someone with Close day or Reopen day (Night close on the Role access screen) can change that.
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "./firebase-admin.js";
 import { httpError } from "./errors.js";
-import { localNow, previousDay } from "./report-job.js";
+import { localNow } from "./report-job.js";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -109,8 +109,7 @@ export async function currentBusinessDate(db, general, now = new Date()) {
 /** The business date: the calendar date, but until the night run time it is still the previous day (clock fallback). */
 export function businessDateOf(now, general, tz) {
   const { date, minutes } = localNow(now, tz);
-  if (!general.nightRunEnabled) return date;
-  return minutes >= runMinutesOf(general) ? date : previousDay(date);
+  return clockBusinessDate(date, minutes, runMinutesOf(general), !!general.nightRunEnabled);
 }
 
 async function notifyAdmins(db, title, body) {
@@ -154,8 +153,16 @@ export async function runAutoNightRun(now = new Date()) {
   const st = (await state.get()).data() || {};
   // One day is closed per night: the business date, once for each calendar date.
   if (st.lastRunFor === date) return { skipped: "already ran tonight" };
+  const runMinutes = runMinutesOf(general);
   const target = await currentBusinessDate(db, general, now);
-  if (target >= date) return { skipped: "the business date is today, so there is nothing to close" };
+  // When the business day opened: the moment the day before it was closed (0 when it was never closed, e.g. the start date).
+  const before = await db.doc(`nightCloses/${shiftISO(target, -1)}`).get();
+  const openedAtMs = before.exists && before.data().status === "closed" && before.data().closedAt?.toMillis ? before.data().closedAt.toMillis() : 0;
+  // Today's run moment: the run time on today's date (seconds ignored).
+  const runMomentMs = now.getTime() - (minutes - runMinutes) * 60000;
+  if (!nightRunDue({ business: target, calendar: date, runMinutes, openedAtMs, runMomentMs })) {
+    return { skipped: `${target} is still running, so the night run leaves it open` };
+  }
   const ref = db.doc(`nightCloses/${target}`);
   const cur = await ref.get();
   if (cur.exists && cur.data().status === "closed") {

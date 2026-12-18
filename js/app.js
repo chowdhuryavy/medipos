@@ -12,7 +12,7 @@ import { startUpdateWatch, reloadFresh } from "./updates.js";
 import { firebaseConfig, APP_NAME, APP_VERSION } from "./config.js";
 import { designCredit } from "./credit.js";
 import { startIdleLogout, stopIdleLogout } from "./idle.js";
-import { session, roles, settings, whatsapp, icon, esc, can, loadSettings, DEFAULT_ROLES, openModal, toast, confirmBox, alertBox, withTimeout, gateButtons, todayISO, dmy, loadLicense, licenseBlocks } from "./core.js";
+import { session, roles, settings, whatsapp, icon, esc, can, loadSettings, DEFAULT_ROLES, openModal, toast, confirmBox, alertBox, withTimeout, gateButtons, todayISO, dmy, loadLicense, licenseBlocks, moduleOff, loadDayRecords } from "./core.js";
 import { startNotifications, toggleNotifications, runStockChecks } from "./notifications.js";
 import "./scanner.js";
 
@@ -608,7 +608,7 @@ const LOGO_STYLE_KEYS = ["glow", "spin", "shine", "float"];
 // The WhatsApp page appears only when an administrator has switched it on in Administration > WhatsApp.
 // The super admin page is for the app owner only. After the licence expires, only the kept screens stay open (the rules enforce this too).
 const screenPages = () => [...effectivePages(), ...(session.superAdmin ? ["superadmin"] : [])]
-  .filter((p) => !p.startsWith("admin-") && (p !== "whatsapp" || whatsapp.enabled) && !licenseBlocks(p));
+  .filter((p) => !p.startsWith("admin-") && (p !== "whatsapp" || whatsapp.enabled) && !licenseBlocks(p) && !moduleOff(p));
 
 function navItems() {
   // Staff sessions is a view inside Staff activity, so it has no sidebar entry of its own.
@@ -797,11 +797,11 @@ async function route(opts = {}) {
   document.title = `${PAGE_TITLE[page]} · ${settings.shopName}`;
 
   // Sales reports open from the Sell and Bills screens, so anyone who can use either of them can read it.
-  const canOpen = page === "superadmin" ? session.superAdmin : licenseBlocks(page) ? false : page === "salesreports" ? (can("pos") || can("bills")) : page === "whatsapp" ? (whatsapp.enabled && can("whatsapp")) : page === "activity" ? (can("activity") || can("staffsessions")) : can(page);
+  const canOpen = page === "superadmin" ? session.superAdmin : (licenseBlocks(page) || moduleOff(page)) ? false : page === "salesreports" ? (can("pos") || can("bills")) : page === "whatsapp" ? (whatsapp.enabled && can("whatsapp")) : page === "activity" ? (can("activity") || can("staffsessions")) : can(page);
   if (!canOpen) {
     el.innerHTML = `
-      <div class="empty-state card">${icon("alert")}<h3>${licenseBlocks(page) ? "Licence expired" : "Access denied"}</h3>
-      <p class="muted">${licenseBlocks(page) ? "The licence has expired, so only reports stay open. Ask the software provider to renew it." : `Your role (${esc(roles[session.role]?.label || "")}) cannot open this page. Ask an administrator if you need it.`}</p></div>`;
+      <div class="empty-state card">${icon("alert")}<h3>${licenseBlocks(page) ? "Licence expired" : moduleOff(page) ? "Module switched off" : "Access denied"}</h3>
+      <p class="muted">${licenseBlocks(page) ? "The licence has expired, so only reports stay open. Ask the software provider to renew it." : moduleOff(page) ? "The super admin has switched this module off for the shop." : `Your role (${esc(roles[session.role]?.label || "")}) cannot open this page. Ask an administrator if you need it.`}</p></div>`;
     return;
   }
 
@@ -1062,6 +1062,8 @@ async function handleAuthChange(user) {
     const splashShownAt = Date.now();
     showSplash(root, "Loading your workspace…");
     const rolesExist = await withTimeout(loadSettings());
+    // The closed-day records set the business date, so they are read before anything is drawn.
+    await withTimeout(loadDayRecords()).catch(() => null);
     if (session.role === "admin") await syncPublicBranding();
     // First sign-in after setup: create the role matrix from the defaults so it can be edited.
     if (!rolesExist && p.role === "admin") {

@@ -17,7 +17,7 @@ import { shopLabel, branding } from "../branding.js";
 import { nextExpenseCode, expenseCategories } from "../expense-categories.js";
 import { showRouteLoader, hideRouteLoader, LOADING_STYLES } from "../splash.js";
 import {
-  session, adminTabAllowed, roles, DEFAULT_ROLES, WRITE_AREAS, settings, DEFAULT_SETTINGS, esc, icon, toast, openModal, confirmBox, alertBox,
+  session, adminTabAllowed, adminAccess, roles, DEFAULT_ROLES, WRITE_AREAS, settings, DEFAULT_SETTINGS, esc, icon, toast, openModal, confirmBox, alertBox,
   audit, ensureChartOfAccounts, fmtDateTime, money, ACTIONS, AREA_OF_PAGE, actionsFromLists, actOn, canAct, BUTTONS, BUTTON_LABEL,
 } from "../core.js";
 
@@ -574,6 +574,12 @@ async function viewSettings(body) {
         <div class="form-actions"><button class="btn primary" type="submit">${icon("check")}<span>Save ${esc(title)}</span></button></div>
       </form>`, (host, close) => {
         const gf = host.querySelector("#gf");
+        // Fields the super admin has locked: shown greyed out with a note, and saved only by the super admin.
+        gf.querySelectorAll("[name]").forEach((input) => {
+          if (session.superAdmin || !adminAccess.lockedSettings.includes(input.name)) return;
+          input.disabled = true;
+          input.closest("label")?.insertAdjacentHTML("beforeend", ' <small class="sa-pill">locked by the super admin</small>');
+        });
         gf.querySelectorAll("[data-cal-input]").forEach((inp) => inp.addEventListener("change", () => {
           gf.querySelector(`[name="${inp.dataset.calInput}"]`).value = isoToDmySlash(inp.value);
         }));
@@ -586,6 +592,8 @@ async function viewSettings(body) {
           const f = new FormData(gf);
           const patch = {};
           for (const [k, , type] of fields) {
+            // A locked field is not sent, so the super admin's value stays as it is.
+            if (!session.superAdmin && adminAccess.lockedSettings.includes(k)) continue;
             if (type === "bool") patch[k] = f.get(k) === "on";
             else if (type === "dmy") patch[k] = dmySlashToIso(f.get(k));
             else if (type === "number") patch[k] = Number(f.get(k)) || 0;

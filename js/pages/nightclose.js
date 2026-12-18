@@ -4,6 +4,7 @@ import { db, collection, doc, getDoc, getDocs, query, where, orderBy, limit } fr
 import { onAction, esc, money, icon, toast, confirmBox, openModal, todayISO, settings, session, dmy, shopZoneNow, setDayRecords } from "../core.js";
 import { post } from "../api.js";
 import { dateIn, minutesIn, shiftISO } from "../timezones.js";
+import { nightRunDue } from "../business-date.js";
 import { branding, shopNameFull } from "../branding.js";
 
 /** A day as DD/MM/YYYY, for display only. Stored and linked values stay as YYYY-MM-DD. */
@@ -41,12 +42,13 @@ export async function render(el) {
   reportDate = today;
   el.innerHTML = `
     <div class="tabs" role="tablist">${TABS.map(([k, l, i], n) => `<button class="tab${n === 0 ? " active" : ""}" role="tab" data-nctab="${k}">${icon(i)}<span>${l}</span></button>`).join("")}</div>
-    <p class="muted small">Business date ${dmy(today)}${settings.nightRunEnabled ? ` · automatic night run at ${esc(settings.nightRunTime)}` : " · automatic night run is off"}</p>
+    <p class="muted small" id="nc-biz">${bizLine()}</p>
     <p class="adm-warn" id="nc-nightwarn" role="status" hidden></p>
     <div id="nc-view"><p class="muted">Loading…</p></div>`;
   el.querySelectorAll("[data-nctab]").forEach((b) => b.addEventListener("click", () => showTab(el, b.dataset.nctab)));
   const loaded = await loadCloses(el);
   if (!loaded) return;
+  setToday(el);
   nightRunWarning().then((msg) => {
     const p = el.querySelector("#nc-nightwarn");
     if (p && msg) { p.textContent = msg; p.hidden = false; }
@@ -75,10 +77,20 @@ async function loadCloses(el) {
   }
 }
 
-/** Reloads the day records and redraws the tab that is open. */
+/** Reloads the day records and redraws the tab that is open. The business date is worked out again, so a closed day moves on. */
 async function refresh(el) {
   await loadCloses(el);
+  setToday(el);
   showTab(el, active);
+}
+
+const bizLine = () => `Business date ${dmy(today)}${settings.nightRunEnabled ? ` · automatic night run at ${esc(settings.nightRunTime)}` : " · automatic night run is off"}`;
+// The business date comes from the same records as the header. It is set again after every load, never kept from the first draw.
+function setToday(el) {
+  today = todayISO();
+  reportDate = today;
+  const line = el.querySelector("#nc-biz");
+  if (line) line.innerHTML = bizLine();
 }
 
 /**
@@ -93,8 +105,10 @@ async function nightRunWarning() {
   const zone = shopZoneNow(settings);
   const now = new Date();
   const calendarDate = dateIn(now, zone);
-  if (minutesIn(now, zone) < h * 60 + m + 60) return "";
-  if (!(today < calendarDate)) return "";
+  const runMinutes = h * 60 + m;
+  if (minutesIn(now, zone) < runMinutes + 60) return "";
+  // The same rule the automatic run uses, so the warning appears only for a day the run should already have closed.
+  if (!nightRunDue({ business: today, calendar: calendarDate, runMinutes, runMomentMs: now.getTime() - (minutesIn(now, zone) - runMinutes) * 60000 })) return "";
   const snap = await getDoc(doc(db, "settings", "general")).catch(() => null);
   if (!snap) return "";
   if (snap.data()?.nightRunLastFor === calendarDate) return "";

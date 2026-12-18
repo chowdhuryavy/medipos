@@ -73,6 +73,26 @@ service cloud.firestore {
             ? get(/databases/$(database)/documents/settings/adminAccess).data.get('tabs', {}).get(page, true) == true
             : true);
     }
+    function adminAccessDoc() {
+      return exists(/databases/$(database)/documents/settings/adminAccess)
+        ? get(/databases/$(database)/documents/settings/adminAccess).data : {};
+    }
+    // Modules the super admin has switched off: nobody adds, edits or deletes in them. The data stays readable.
+    function moduleOpen(page, act) {
+      return act == 'view' || superAdminOn() || !(page in adminAccessDoc().get('modulesOff', []));
+    }
+    // Buttons the super admin has refused to property admin: settings/adminAccess.denyActions.{screen} lists the actions.
+    function adminDenied(page, act) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && myProfile().role == 'admin'
+        && !superAdminOn()
+        && act in adminAccessDoc().get('denyActions', {}).get(page, []);
+    }
+    // Settings fields the super admin has locked for administrators: settings/adminAccess.lockedSettings.
+    function lockedFields() {
+      return adminAccessDoc().get('lockedSettings', []);
+    }
     // Active staff whose role exists in settings/roles. Admins do not need the roles document,
     // so an admin can always sign in and create it.
     function isActive() {
@@ -113,6 +133,8 @@ service cloud.firestore {
     // After the licence expires, only the screens in keepPages can be viewed (by anyone, not only administrators).
     function can(page, act) {
       return grantOpen(page)
+        && moduleOpen(page, act)
+        && !adminDenied(page, act)
         && (licenseOpen() || (act == 'view' && page in keepPages()))
         && (isAdmin() || (isActive() && (
           actionsOf() != null
@@ -554,8 +576,10 @@ service cloud.firestore {
     match /settings/general {
       allow read: if isActive();
       // The discount limit (maxDiscountPct) is changed only with Settings, never with lists alone: the cashier limit is a control.
-      allow write: if can('admin-settings', 'edit')
-        || (can('admin-lists', 'edit') && (resource == null || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['maxDiscountPct'])));
+      allow write: if superAdminOn()
+        || ((can('admin-settings', 'edit')
+            || (can('admin-lists', 'edit') && (resource == null || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['maxDiscountPct']))))
+          && (resource == null || !request.resource.data.diff(resource.data).affectedKeys().hasAny(lockedFields())));
     }
     // Licence (one document). Read by everyone, including the start-up and sign-in screens, so it holds only the expiry, the kept screens and who changed it.
     // Only the super admin writes it.
@@ -568,7 +592,8 @@ service cloud.firestore {
     // Administration tabs the super admin has switched off for administrators: tabs.{admin-page} = false.
     match /settings/adminAccess {
       allow read: if isActive();
-      allow write: if superAdminOn() && request.resource.data.keys().hasOnly(['tabs', 'updatedAt', 'updatedBy']);
+      allow write: if superAdminOn()
+        && request.resource.data.keys().hasOnly(['tabs', 'denyActions', 'lockedSettings', 'modulesOff', 'updatedAt', 'updatedBy']);
     }
     // Which segment levels are mandatory on income and expense lines (set by the admin or Accounting).
     match /settings/segments {

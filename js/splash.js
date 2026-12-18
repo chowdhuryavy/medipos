@@ -122,6 +122,16 @@ export function splashHtml(message, style) {
     </section>`;
 }
 
+// The first loader is drawn before the licence has loaded, so its licence line is refreshed in place once it arrives.
+function syncLicenceLine(splash) {
+  const text = splash.querySelector(".splash-text");
+  if (!text) return;
+  const fresh = licenseLine();
+  const old = text.querySelector(".splash-lic");
+  if (old) old.outerHTML = fresh;
+  else if (fresh) text.querySelector(".splash-msg")?.insertAdjacentHTML("beforebegin", fresh);
+}
+
 /** Full-screen loader used at start-up. */
 export function showSplash(root, message) {
   document.body.dataset.state = "boot";
@@ -132,6 +142,7 @@ export function showSplash(root, message) {
   if (existing && existing.classList.contains(`style-${normalizeStyle(branding.loadingStyle)}`)) {
     const msg = existing.querySelector(".splash-msg");
     if (msg && message) msg.textContent = message;
+    syncLicenceLine(existing);
     return;
   }
   root.innerHTML = splashHtml(message);

@@ -1,7 +1,8 @@
 import { shopZone, dateIn, minutesIn, shiftISO, stampIn } from "./timezones.js";
 import { DEFAULT_EMAIL_FOOTER, DEFAULT_OTP_MINUTES } from "./email-defaults.js";
-import { db, doc, getDoc, setDoc, addDoc, collection, serverTimestamp, sessionId } from "./firebase.js";
-import { businessDateFrom, clampToStart, isDay } from "./business-date.js";
+import { db, doc, getDoc, getDocs, setDoc, addDoc, collection, query, where, serverTimestamp, sessionId } from "./firebase.js";
+import { RECORD_WINDOW_DAYS } from "./business-date.js";
+import { businessDateFrom, clampToStart, isDay, clockBusinessDate } from "./business-date.js";
 
 /* ───────────────────────── admin-editable settings ─────────────────────────
    Defaults live here. The admin overrides them in Firestore
@@ -111,7 +112,9 @@ export const session = { uid: null, name: "", email: "", role: null, access: nul
 // Licence (settings/license, readable before sign-in, so the loading screens can show it) and the Administration areas the
 // super admin has switched off for property admin (settings/adminAccess). Super admin is never restricted.
 export const license = { expiresAtMs: 0, expiresOn: "", keepPages: ["reports", "salesreports"], loaded: false };
-export const adminAccess = { tabs: {} };
+// tabs: Administration areas switched off for property admin (false). denyActions: buttons refused to property admin,
+// by screen. lockedSettings: settings fields property admin may not change. modulesOff: modules switched off for the shop.
+export const adminAccess = { tabs: {}, denyActions: {}, lockedSettings: [], modulesOff: [] };
 export const licenseState = (now = Date.now()) => {
   const ms = license.expiresAtMs || 0;
   if (!ms) return { set: false, expired: false, daysLeft: null, expiresOn: "" };
@@ -234,7 +237,13 @@ export function gateButtons(root) {
   });
 }
 
-export const canAct = (page, act) => session.role === "admin" || (!!session.role && (effectiveActions()[page] || []).includes(act));
+// A module switched off for the shop: nothing is added, edited or deleted in it (its data stays readable). The super admin is not limited.
+export const moduleOff = (page) => !session.superAdmin && (adminAccess.modulesOff || []).includes(page);
+export const moduleBlocks = (page, act) => moduleOff(page) && act !== "view";
+// A button refused to property admin by the super admin. Cashiers and other roles are not affected by this list.
+export const adminDenied = (page, act) => session.role === "admin" && !session.superAdmin && (adminAccess.denyActions?.[page] || []).includes(act);
+export const canAct = (page, act) => !moduleBlocks(page, act) && !adminDenied(page, act)
+  && (session.role === "admin" || (!!session.role && (effectiveActions()[page] || []).includes(act)));
 
 // A saved role: its per-screen actions when the admin set them, otherwise the older screen and area lists.
 const DATA_ACTS = ["add", "edit", "delete"];
@@ -272,7 +281,10 @@ export async function loadSettings() {
     getDoc(doc(db, "settings", "roles")),
     getDoc(doc(db, "settings", "adminAccess")).catch(() => null),
   ]);
-  adminAccess.tabs = a?.exists() && a.data().tabs && typeof a.data().tabs === "object" ? { ...a.data().tabs } : {};
+  const ad = a?.exists() ? a.data() : {};
+  const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? { ...v } : {});
+  const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
+  Object.assign(adminAccess, { tabs: obj(ad.tabs), denyActions: obj(ad.denyActions), lockedSettings: list(ad.lockedSettings), modulesOff: list(ad.modulesOff) });
   Object.assign(settings, structuredClone(DEFAULT_SETTINGS), g.exists() ? g.data() : {});
   applyAppFont();
   const wd = w?.exists() ? w.data() : {};
@@ -405,12 +417,20 @@ export function businessDate(now = new Date(), cfg = settings) {
   // No day closed since the operation start date: the start date is still the business date.
   if (isDay(cfg?.operationStart)) return cfg.operationStart;
   const calendar = dateIn(now, zone);
-  if (!cfg?.nightRunEnabled || minutesIn(now, zone) >= runMinutesFor(cfg)) return clampToStart(calendar, cfg?.operationStart);
-  return clampToStart(shiftISO(calendar, -1), cfg?.operationStart);
+  return clampToStart(clockBusinessDate(calendar, minutesIn(now, zone), runMinutesFor(cfg), !!cfg?.nightRunEnabled), cfg?.operationStart);
 }
 /** The actual date on this device (the system or computer date). */
 const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 export const calendarToday = () => dateIn(new Date(), deviceZone());
+/** Reads the end of day records once, before the first screen is drawn, so the business date is right from the start. */
+export async function loadDayRecords() {
+  const snap = await getDocs(query(collection(db, "nightCloses"), where("date", ">=", shiftISO(calendarToday(), -RECORD_WINDOW_DAYS)))).catch(() => null);
+  if (!snap) return false;
+  const map = new Map();
+  snap.forEach((d) => map.set(d.id, d.data().status));
+  setDayRecords(map);
+  return true;
+}
 /** Set when the calendar is ahead of the business date and the night run time has passed (or the night run is off). */
 export function endOfDayPending(now = new Date(), cfg = settings) {
   const zone = shopZoneNow(cfg);
