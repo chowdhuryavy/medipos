@@ -3,7 +3,7 @@
 // (1 to 5, in order) and who gives each one, and who is exempt. Saved to settings/approvals; the database rules and the
 // server read the same document.
 import { db, collection, doc, getDoc, getDocs, setDoc, serverTimestamp } from "./firebase.js";
-import { esc, onSubmit, toast, audit, session, settings, DEFAULT_ROLES, hideSuperFrom, staffQuery } from "./core.js";
+import { esc, onSubmit, toast, audit, session, settings, hideSuperFrom, staffQuery } from "./core.js";
 import { KINDS, MAX_APPROVALS, normalisePolicy } from "./approval-core.js";
 
 const INFO = {
@@ -19,7 +19,7 @@ const unique = (xs) => [...new Set(xs)];
 
 async function loadRoles() {
   const snap = await getDoc(doc(db, "settings", "roles")).catch(() => null);
-  const data = snap?.exists() ? snap.data() : DEFAULT_ROLES;
+  const data = snap?.exists() ? snap.data() : {};
   return Object.entries(data).map(([key, r]) => ({ key, label: r?.label || key }));
 }
 

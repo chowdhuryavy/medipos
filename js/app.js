@@ -12,7 +12,7 @@ import { startUpdateWatch, reloadFresh } from "./updates.js";
 import { firebaseConfig, APP_NAME, APP_VERSION } from "./config.js";
 import { designCredit } from "./credit.js";
 import { startIdleLogout, stopIdleLogout } from "./idle.js";
-import { session, roles, settings, whatsapp, icon, esc, can, fullAccess, SUPER_ROLE, SUPER_ROLE_LABEL, roleLabel, loadSettings, DEFAULT_ROLES, openModal, toast, confirmBox, alertBox, withTimeout, gateButtons, todayISO, dmy, loadLicense, licenseBlocks, moduleOff, loadDayRecords, navLayout } from "./core.js";
+import { session, roles, settings, whatsapp, icon, esc, can, fullAccess, SUPER_ROLE, roleLabel, loadSettings, DEFAULT_ROLES, openModal, toast, confirmBox, alertBox, withTimeout, gateButtons, todayISO, dmy, loadLicense, licenseBlocks, moduleOff, loadDayRecords, navLayout } from "./core.js";
 import { startNotifications, toggleNotifications, runStockChecks } from "./notifications.js";
 import "./scanner.js";
 import { PAGES, PAGE_TITLE, PAGE_ICON, PAGE_COLOR, MOBILE_MAX_TABS, DEFAULT_NAV_GROUPS } from "./nav-layout.js";
@@ -635,7 +635,7 @@ function buildShell() {
         </nav>` : ""}
         <div class="sidebar-foot avatar-trigger" id="avatar-side" role="button" tabindex="0" aria-label="Your account">
           <div class="avatar-ring"><div class="avatar">${esc((session.name || "?").charAt(0).toUpperCase())}</div></div>
-          <div class="who"><strong>${esc(session.name)}</strong><span class="role-pill">${esc(session.superAdmin ? SUPER_ROLE_LABEL : roleLabel(session.role))}</span></div>
+          <div class="who"><strong>${esc(session.name)}</strong><span class="role-pill">${esc(roleLabel(session.superAdmin ? SUPER_ROLE : session.role))}</span></div>
           <span class="foot-chev" aria-hidden="true">›</span>
         </div>
         ${designCredit()}
@@ -1012,11 +1012,6 @@ async function handleAuthChange(user) {
     // The closed-day records set the business date, so they are read before anything is drawn.
     await withTimeout(loadDayRecords()).catch(() => null);
     if (fullAccess()) await syncPublicBranding();
-    // First sign-in after setup: create the role matrix from the defaults so it can be edited.
-    if (!rolesExist && p.role === "admin") {
-      await setDoc(doc(db, "settings", "roles"), structuredClone(DEFAULT_ROLES));
-      await loadSettings();
-    }
     Object.assign(session, { uid: user.uid, name: p.name || user.email, email: user.email, role: p.role, access: p.access || null, branch: p.branch || "", superAdmin: p.superAdmin === true });
     // Keep the loading scene on screen long enough to be seen, even on a fast connection.
     await new Promise((r) => setTimeout(r, Math.max(0, 1200 - (Date.now() - splashShownAt))));

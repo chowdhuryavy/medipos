@@ -106,7 +106,7 @@ export const DEFAULT_ROLES = {
 export const ADMIN_SCREENS = [...new Set([...DEFAULT_ROLES.admin.pages, "import", "activity", "prescriptions", "salesreports", "nightclose", ...ADMIN_PAGES])];
 
 // Filled by loadSettings() from settings/roles in Firestore; edited by the admin.
-export const roles = structuredClone(DEFAULT_ROLES);
+export const roles = {};
 
 export const session = { uid: null, name: "", email: "", role: null, access: null, branch: "", superAdmin: false };
 // Licence (settings/license, readable before sign-in, so the loading screens can show it) and the Administration areas the
@@ -144,11 +144,13 @@ export async function loadLicense() {
 // A person's own screens and areas (set by an administrator) replace the role's lists; null means the role's lists apply.
 // The super admin role name ("superadmin") is a label. Its power comes only from the superAdmin flag, set in the console.
 export const SUPER_ROLE = "superadmin";
-export const SUPER_ROLE_LABEL = "Super admin";
+// The super admin's label, saved in settings/roles under superadmin. Empty until saved there.
+export let superLabel = "";
 // Full access: the admin role, or the super admin flag whatever the role name says.
 export const fullAccess = () => session.role === "admin" || session.superAdmin === true;
 // The name shown for a role: from the saved roles, else the super admin label.
-export const roleLabel = (k) => roles[k]?.label || (k === SUPER_ROLE ? SUPER_ROLE_LABEL : k || "");
+// Names come only from the database (settings/roles). Until a name is saved, the key itself is shown.
+export const roleLabel = (k) => (k === SUPER_ROLE ? superLabel || SUPER_ROLE : roles[k]?.label || k || "");
 export const effectivePages = () => fullAccess() ? ADMIN_SCREENS : (session.access?.pages ?? roles[session.role]?.pages ?? []);
 export const effectiveWrite = () => fullAccess() ? [...WRITE_AREAS] : (session.access?.write ?? roles[session.role]?.write ?? []);
 
@@ -267,7 +269,7 @@ export const canAct = (page, act) => !moduleBlocks(page, act) && !adminDenied(pa
 // A saved role: its per-screen actions when the admin set them, otherwise the older screen and area lists.
 const DATA_ACTS = ["add", "edit", "delete"];
 function roleFromSaved(s, key) {
-  const label = s.label || DEFAULT_ROLES[key]?.label || key;
+  const label = s.label || key;
   if (s.actions && typeof s.actions === "object") {
     const actions = {};
     for (const p of Object.keys(s.actions)) {
@@ -318,14 +320,16 @@ export async function loadSettings() {
   const saved = r.exists() ? r.data() : {};
   // Every role in the database is loaded, including roles the admin created.
   // Once roles are saved, the database is the only list: a role the admin deleted stays deleted.
-  const keys = new Set(["admin", ...(r.exists() ? Object.keys(saved) : Object.keys(DEFAULT_ROLES))]);
+  // Only what is saved in the database is listed. The admin key is always loaded, because sign-in and the rules need it.
+  superLabel = typeof saved[SUPER_ROLE]?.label === "string" ? saved[SUPER_ROLE].label : "";
+  const keys = new Set(["admin", ...Object.keys(saved).filter((k) => k !== SUPER_ROLE)]);
   for (const key of Object.keys(roles)) if (!keys.has(key)) delete roles[key];
   for (const key of keys) {
     // Mirror the database exactly; the rules deny anything not listed there.
     // Admins always keep everything (the rules do the same).
     const s = saved[key] || {};
     roles[key] = key === "admin"
-      ? { label: s.label || DEFAULT_ROLES.admin.label, pages: [...DEFAULT_ROLES.admin.pages], write: [...WRITE_AREAS], actions: actionsFromLists(DEFAULT_ROLES.admin.pages, WRITE_AREAS) }
+      ? { label: s.label || key, pages: [...DEFAULT_ROLES.admin.pages], write: [...WRITE_AREAS], actions: actionsFromLists(DEFAULT_ROLES.admin.pages, WRITE_AREAS) }
       : roleFromSaved(s, key);
   }
   // The cash shift page goes with the sale screen, so anyone who can sell can open and close the shift.

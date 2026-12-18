@@ -1,6 +1,6 @@
 import { COUNTRIES, zoneOfCountry, validZone, shopZone } from "../timezones.js";
 import { onSubmit, onAction, onDelegated, withBusy, reloadKeepingPage, fieldError } from "../core.js";
-import { setBusy, fullAccess, roleLabel, SUPER_ROLE, SUPER_ROLE_LABEL, adminDenied, hiddenFromViewer, hideSuperFrom, isSuperAction, staffQuery } from "../core.js";
+import { setBusy, fullAccess, roleLabel, SUPER_ROLE, adminDenied, hiddenFromViewer, hideSuperFrom, isSuperAction, staffQuery } from "../core.js";
 import { PAPER_OPTIONS } from "../print.js";
 import { VERSION } from "../version.js";
 import { waitForLiveVersion } from "../updates.js";
@@ -216,7 +216,7 @@ async function viewUsers(body) {
 function roleOptions(selected) {
   const opts = Object.entries(roles).map(([k, r]) => `<option value="${k}" ${k === selected ? "selected" : ""}>${esc(r.label)}</option>`);
   // The super admin role is listed only for a person who already has it, so it is never picked by mistake.
-  if (selected === SUPER_ROLE) opts.push(`<option value="${SUPER_ROLE}" selected>${SUPER_ROLE_LABEL}</option>`);
+  if (selected === SUPER_ROLE) opts.push(`<option value="${SUPER_ROLE}" selected>${esc(roleLabel(SUPER_ROLE))}</option>`);
   return opts.join("");
 }
 
