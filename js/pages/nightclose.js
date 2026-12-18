@@ -608,6 +608,8 @@ function openReview(el, date) {
         draw(`Finished. Net ${net} for ${esc(slashDate(date))}.`, "", `<button type="button" class="btn primary" data-cancel>Done</button>`);
         toast(`${slashDate(date)} closed. Net ${net}.`, "success");
         await refresh(el);
+        // A new business day starts now: reload the app and open the dashboard, so the new day begins clean.
+        setTimeout(() => { location.hash = "#/dashboard"; location.reload(); }, 1500);
       } catch (err) {
         clearInterval(timer);
         st.forEach((x) => { if (x.state === "running") x.state = "failed"; });

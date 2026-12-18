@@ -3,7 +3,7 @@
 // (1 to 5, in order) and who gives each one, and who is exempt. Saved to settings/approvals; the database rules and the
 // server read the same document.
 import { db, collection, doc, getDoc, getDocs, setDoc, serverTimestamp } from "./firebase.js";
-import { esc, onSubmit, toast, audit, session, DEFAULT_ROLES } from "./core.js";
+import { esc, onSubmit, toast, audit, session, settings, DEFAULT_ROLES } from "./core.js";
 import { KINDS, MAX_APPROVALS, normalisePolicy } from "./approval-core.js";
 
 const INFO = {
@@ -209,10 +209,14 @@ export async function viewApprovalPolicy(body) {
     policy.return.limitAmount = limitAmount;
     policy.journal.threshold = threshold;
 
-    await setDoc(doc(db, "settings", "approvals"), policy);
-    // The discount limit is also kept in Shop setup's general settings, which the server's daily price audit reads.
-    await setDoc(doc(db, "settings", "general"), { maxDiscountPct: limitPct }, { merge: true });
-    await audit("approvals.policy", { discountLimit: limitPct, refundLimit: limitAmount, journalThreshold: threshold });
+    // One save, one redraw: the rules and the discount limit are written together.
+    await Promise.all([
+      setDoc(doc(db, "settings", "approvals"), policy),
+      // The discount limit is also kept in Shop setup's general settings, which the server's daily price audit reads.
+      setDoc(doc(db, "settings", "general"), { maxDiscountPct: limitPct }, { merge: true }),
+      audit("approvals.policy", { discountLimit: limitPct, refundLimit: limitAmount, journalThreshold: threshold }),
+    ]);
+    settings.maxDiscountPct = limitPct;
     dirty = false;
     paint();
     toast("Approval rules saved", "success");

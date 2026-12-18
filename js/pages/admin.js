@@ -623,13 +623,17 @@ async function viewSettings(body) {
 }
 
 async function saveGeneral(patch, message) {
-  await setDoc(doc(db, "settings", "general"), { ...patch, updatedAt: serverTimestamp() }, { merge: true });
+  // All writes of one save finish together, so the screen redraws once, not once per write.
+  const writes = [setDoc(doc(db, "settings", "general"), { ...patch, updatedAt: serverTimestamp() }, { merge: true })];
   // The loading screen and sign-in page read branding/public before anyone is signed in.
-  if (patch.shopName) await setDoc(doc(db, "branding", "public"), { shopName: patch.shopName, appName: patch.shopName }, { merge: true });
-  if ("shopNameBn" in patch) await setDoc(doc(db, "branding", "public"), { shopNameBn: String(patch.shopNameBn || "").trim() }, { merge: true });
-  await audit("settings.update", { keys: Object.keys(patch) });
+  if (patch.shopName) writes.push(setDoc(doc(db, "branding", "public"), { shopName: patch.shopName, appName: patch.shopName }, { merge: true }));
+  if ("shopNameBn" in patch) writes.push(setDoc(doc(db, "branding", "public"), { shopNameBn: String(patch.shopNameBn || "").trim() }, { merge: true }));
+  await Promise.all([...writes, audit("settings.update", { keys: Object.keys(patch) })]);
+  // Apply the saved values in place, so the open screen shows them without a reload.
+  Object.assign(settings, patch);
   toast(message, "success");
-  reloadKeepingPage(900);
+  // The shop name is drawn in the sidebar and the header, which are read at start-up, so only those changes reload.
+  if (patch.shopName || "shopNameBn" in patch) reloadKeepingPage(900);
 }
 
 /* ───────── Lists & payment methods ───────── */
