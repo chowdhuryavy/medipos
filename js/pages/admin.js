@@ -1436,7 +1436,7 @@ function viewRoles(body) {
     const out = {};
     for (const k of Object.keys(working)) {
       const r = working[k];
-      if (k === "admin") { out.admin = { label: "Property admin", pages: [...PAGE_KEYS], write: [...WRITE_AREAS], actions: actionsFromLists(PAGE_KEYS, WRITE_AREAS) }; continue; }
+      if (k === "admin") { out.admin = { label: r.label || "Property admin", pages: [...PAGE_KEYS], write: [...WRITE_AREAS], actions: actionsFromLists(PAGE_KEYS, WRITE_AREAS) }; continue; }
       out[k] = { label: r.label, pages: r.pages, write: r.write, actions: r.actions || actionsFromLists(r.pages, r.write) };
     }
     if (!out.admin) throw new Error("The administrator role is required.");

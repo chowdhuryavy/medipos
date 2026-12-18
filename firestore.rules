@@ -53,6 +53,7 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && myProfile().active == true
         && myProfile().get('superAdmin', false) == true
+        && myProfile().get('role', '') == 'superadmin'
         && !mustChange()
         && otpOk();
     }
@@ -621,7 +622,8 @@ service cloud.firestore {
     match /settings/roles {
       allow read: if isActive();
       // Administrators must keep access to Administration.
-      allow write: if can('admin-roles', 'edit') && 'admin' in request.resource.data && 'admin' in request.resource.data.admin.pages;
+      allow write: if can('admin-roles', 'edit') && 'admin' in request.resource.data && 'admin' in request.resource.data.admin.pages
+        && (!('superadmin' in request.resource.data) || superAdminOn());
     }
     match /settings/emails {
       // Email subject and body templates. Read by the server, changed by whoever the matrix gives Email edit.

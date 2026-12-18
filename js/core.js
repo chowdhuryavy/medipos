@@ -325,7 +325,7 @@ export async function loadSettings() {
     // Admins always keep everything (the rules do the same).
     const s = saved[key] || {};
     roles[key] = key === "admin"
-      ? { label: "Property admin", pages: [...DEFAULT_ROLES.admin.pages], write: [...WRITE_AREAS], actions: actionsFromLists(DEFAULT_ROLES.admin.pages, WRITE_AREAS) }
+      ? { label: s.label || DEFAULT_ROLES.admin.label, pages: [...DEFAULT_ROLES.admin.pages], write: [...WRITE_AREAS], actions: actionsFromLists(DEFAULT_ROLES.admin.pages, WRITE_AREAS) }
       : roleFromSaved(s, key);
   }
   // The cash shift page goes with the sale screen, so anyone who can sell can open and close the shift.
