@@ -3508,3 +3508,11 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 .sa-cs-state { grid-column: 1; font-size: .78rem; color: var(--muted); }
 .sa-cs-tile .sa-switch { grid-row: 1 / span 2; grid-column: 2; }
 @media (max-width: 420px) { .sa-cs-grid { grid-template-columns: 1fr; } }
+
+/* Shop settings: a tick beside each section, and one under each setting in its window (super admin). */
+.list-row-wrap { display: flex; align-items: center; gap: 10px; }
+.list-row-wrap > .list-row { flex: 1 1 auto; min-width: 0; }
+.adm-row-tick { flex: none; }
+.adm-tickhelp { margin: 0 0 8px; }
+.adm-field-ticks { display: grid; gap: 6px; margin-bottom: 12px; padding: 10px; border: 1px dashed var(--border); border-radius: 12px; }
+.adm-field-tick { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: .9rem; }

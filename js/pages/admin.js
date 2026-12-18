@@ -70,6 +70,15 @@ async function setClientShown(k, on) {
   Object.assign(adminAccess, structuredClone(access));
 }
 
+// Show (unlock) or hide (lock) shop settings for the client. Locked settings are checked by the database rules too.
+async function setLocked(keys, locked) {
+  const cur = new Set(adminAccess.lockedSettings || []);
+  keys.forEach((k) => (locked ? cur.add(k) : cur.delete(k)));
+  const access = { tabs: adminAccess.tabs || {}, denyActions: adminAccess.denyActions || {}, lockedSettings: [...cur], modulesOff: adminAccess.modulesOff || [] };
+  await setDoc(doc(db, "settings", "adminAccess"), { ...access, updatedAt: serverTimestamp(), updatedBy: session.name || "" });
+  Object.assign(adminAccess, structuredClone(access));
+}
+
 export async function render(el) {
   el.innerHTML = `
     <div class="tabs" role="tablist" id="adm-groups">
@@ -459,13 +468,15 @@ async function viewSettings(body) {
     "Automatic night run": () => (settingVisible("nightRunEnabled") && settingVisible("nightRunTime") && settings.nightRunEnabled && !settings.nightRunTime ? ["night run time"] : []),
   };
   const GROUPS = [
-    { key: "logo", title: "Shop logo", help: "Shown on the sign-in page, the sidebar, receipts, every email and as the app icon.", warn: "" },
+    { key: "logo", title: "Shop logo", help: "Shown on the sign-in page, the sidebar, receipts, every email and as the app icon.", warn: "", keys: ["logo"] },
     // A group whose fields are all locked by the super admin is not listed at all.
     ...FIELDS.map(([title, fields], i) => ({ title, i, fields })).filter((g) => g.fields.some(([k]) => settingVisible(k))).map(({ title, i }) => {
       const missing = MISSING[title]?.() || [];
-      return { key: `g${i}`, title, help: SUMMARY[title]?.() || GROUP_HELP[title] || "", warn: missing.length ? `Missing: ${missing.join(", ")}` : "" };
+      return { key: `g${i}`, title, help: SUMMARY[title]?.() || GROUP_HELP[title] || "", warn: missing.length ? `Missing: ${missing.join(", ")}` : "", keys: FIELDS[i][1].map(([k]) => k) };
     }),
-  ];
+  ].filter((g) => g.key !== "logo" || settingVisible("logo"));
+  // The super admin's tick per section: shown to the client when any of its fields is open.
+  const sectionShown = (g) => g.keys.some((k) => !adminAccess.lockedSettings.includes(k));
   const needAttention = GROUPS.filter((g) => g.warn).length;
 
   body.innerHTML = `
@@ -473,11 +484,15 @@ async function viewSettings(body) {
       <h3>Shop settings</h3>
       <p class="muted small">Open a section to change it. Each section has its own window and its own save.
         ${needAttention ? `<span class="adm-warn">${needAttention} ${needAttention === 1 ? "section needs" : "sections need"} attention.</span>` : `<span class="adm-ok">Everything required is filled in.</span>`}</p>
+      ${session.superAdmin ? `<p class="muted small adm-tickhelp">Tick a section to show it to the client. Untick it to hide it from them. Open a section to tick its individual settings.</p>` : ""}
       <div class="list-index">${GROUPS.map((g) => `
-        <button type="button" class="list-row" data-group="${g.key}">
-          <span class="list-row-main"><strong>${esc(g.title)}</strong><small class="muted">${esc(g.help)}</small>${g.warn ? `<small class="adm-warn">${esc(g.warn)}</small>` : ""}</span>
-          ${icon("edit")}
-        </button>`).join("")}</div>
+        <div class="list-row-wrap">
+          <button type="button" class="list-row" data-group="${g.key}">
+            <span class="list-row-main"><strong>${esc(g.title)}</strong><small class="muted">${esc(g.help)}</small>${g.warn ? `<small class="adm-warn">${esc(g.warn)}</small>` : ""}</span>
+            ${icon("edit")}
+          </button>
+          ${session.superAdmin ? `<label class="sa-switch adm-row-tick" aria-label="Show ${esc(g.title)} to the client"><input type="checkbox" data-row-tick="${g.key}" ${sectionShown(g) ? "checked" : ""}><span></span></label>` : ""}
+        </div>`).join("")}</div>
     </section>
     ${RESET_KEYS().length ? `<section class="card">
       <h3>Restore defaults</h3>
@@ -542,6 +557,10 @@ async function viewSettings(body) {
     const fields = allFields.filter(([k]) => settingVisible(k));
     openModal(title, `
       <form id="gf" class="settings-form">
+        ${session.superAdmin ? `<div class="adm-field-ticks">
+          <p class="muted small">Tick a setting to show it to the client. Untick it to hide it and block their changes. Saved at once.</p>
+          ${allFields.map(([k, label]) => `<label class="adm-field-tick"><span>${esc(label)}</span><span class="sa-switch"><input type="checkbox" data-field-tick="${esc(k)}" ${adminAccess.lockedSettings.includes(k) ? "" : "checked"}><span></span></span></label>`).join("")}
+        </div>` : ""}
         <div class="form-grid">
           ${fields.map(([k, label, type]) => type === "bool"
             ? `<label class="check span-2"><input type="checkbox" name="${k}" ${settings[k] ? "checked" : ""} /> <span>${esc(label)}</span></label>`
@@ -562,6 +581,17 @@ async function viewSettings(body) {
         <div class="form-actions"><button class="btn primary" type="submit">${icon("check")}<span>Save ${esc(title)}</span></button></div>
       </form>`, (host, close) => {
         const gf = host.querySelector("#gf");
+        gf.addEventListener("change", async (e) => {
+          const i = e.target.closest?.("input[data-field-tick]");
+          if (!i) return;
+          try {
+            await setLocked([i.dataset.fieldTick], !i.checked);
+            toast(i.checked ? "Shown to the client" : "Hidden from the client", "success");
+          } catch (err) {
+            i.checked = !i.checked;
+            toast(err.message, "error");
+          }
+        });
         gf.querySelectorAll("[data-cal-input]").forEach((inp) => inp.addEventListener("change", () => {
           gf.querySelector(`[name="${inp.dataset.calInput}"]`).value = isoToDmySlash(inp.value);
         }));
@@ -599,6 +629,21 @@ async function viewSettings(body) {
       });
   };
 
+  // Section ticks (super admin only): one save per tick, then the list is drawn again.
+  body.onchange = async (e) => {
+    const i = e.target.closest?.("input[data-row-tick]");
+    if (!i) return;
+    const g = GROUPS.find((x) => x.key === i.dataset.rowTick);
+    if (!g) return;
+    try {
+      await setLocked(g.keys, !i.checked);
+      toast(i.checked ? `${g.title} shown to the client` : `${g.title} hidden from the client`, "success");
+    } catch (err) {
+      i.checked = !i.checked;
+      toast(err.message, "error");
+    }
+    await viewSettings(body);
+  };
   body.querySelectorAll("[data-group]").forEach((b) => b.addEventListener("click", () => {
     const key = b.dataset.group;
     if (key === "logo") return openLogo();
