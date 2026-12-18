@@ -249,6 +249,10 @@ export const moduleOff = (page) => !session.superAdmin && (adminAccess.modulesOf
 export const moduleBlocks = (page, act) => moduleOff(page) && act !== "view";
 // A button refused to property admin by the super admin. Cashiers and other roles are not affected by this list.
 export const adminDenied = (page, act) => session.role === "admin" && !session.superAdmin && (adminAccess.denyActions?.[page] || []).includes(act);
+// Property admin (the admin role without the super admin flag) is restricted by the super admin's switches.
+export const restrictedFor = () => session.role === "admin" && !session.superAdmin;
+// A screen the super admin has switched off, or an Administration area switched off, that property admin must not see at all.
+export const hiddenFromViewer = (page) => restrictedFor() && (moduleOff(page) || (page.startsWith("admin-") && !adminTabAllowed(page)));
 export const canAct = (page, act) => !moduleBlocks(page, act) && !adminDenied(page, act)
   && (fullAccess() || (!!session.role && (effectiveActions()[page] || []).includes(act)));
 

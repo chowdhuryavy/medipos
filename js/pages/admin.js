@@ -1,6 +1,6 @@
 import { COUNTRIES, zoneOfCountry, validZone, shopZone } from "../timezones.js";
 import { onSubmit, onAction, onDelegated, withBusy, reloadKeepingPage, fieldError } from "../core.js";
-import { setBusy, fullAccess, roleLabel, SUPER_ROLE, SUPER_ROLE_LABEL } from "../core.js";
+import { setBusy, fullAccess, roleLabel, SUPER_ROLE, SUPER_ROLE_LABEL, adminDenied, hiddenFromViewer } from "../core.js";
 import { PAPER_OPTIONS } from "../print.js";
 import { VERSION } from "../version.js";
 import { waitForLiveVersion } from "../updates.js";
@@ -578,10 +578,12 @@ async function viewSettings(body) {
       </form>`, (host, close) => {
         const gf = host.querySelector("#gf");
         // Fields the super admin has locked: shown greyed out with a note, and saved only by the super admin.
+        // Property admin does not see locked fields at all; the save skips them, so they are never changed.
         gf.querySelectorAll("[name]").forEach((input) => {
           if (session.superAdmin || !adminAccess.lockedSettings.includes(input.name)) return;
+          const label = input.closest("label");
+          if (label) label.hidden = true;
           input.disabled = true;
-          input.closest("label")?.insertAdjacentHTML("beforeend", ' <small class="sa-pill">locked by the super admin</small>');
         });
         gf.querySelectorAll("[data-cal-input]").forEach((inp) => inp.addEventListener("change", () => {
           gf.querySelector(`[name="${inp.dataset.calInput}"]`).value = isoToDmySlash(inp.value);
@@ -1238,7 +1240,7 @@ async function viewButtonStyle(body) {
 
 const PAGE_KEYS = Object.keys(PAGE_NAMES);
 // The matrix shows a screen only to someone who can use it. Rows they cannot see keep what they had.
-const viewerSees = (p) => fullAccess() || canAct(p, "view");
+const viewerSees = (p) => !hiddenFromViewer(p) && (fullAccess() || canAct(p, "view"));
 const VISIBLE_KEYS = () => PAGE_KEYS.filter(viewerSees);
 const ROLE_ACT_LABEL = { view: "View", add: "Add", edit: "Edit", delete: "Delete", print: "Print", close: "Close" };
 const AREA_ACTS = ["add", "edit", "delete"];
@@ -1264,7 +1266,7 @@ function matrixSections(keys) {
   return out;
 }
 // The actions a screen can take that the app checks: its screen actions that apply, then its buttons.
-const screenActions = (p) => [...ACTIONS, ...(BUTTONS[p] || []).map((b) => b.key)].filter((a) => actOn(p, a));
+const screenActions = (p) => [...ACTIONS, ...(BUTTONS[p] || []).map((b) => b.key)].filter((a) => actOn(p, a) && !adminDenied(p, a));
 const actionName = (p, a) => (BUTTONS[p] || []).find((b) => b.key === a)?.label || ROLE_ACT_LABEL[a] || a;
 
 function screenBlock(p, acts, locked) {
@@ -1487,6 +1489,8 @@ function viewRoles(body) {
           for (const p of PAGE_KEYS) {
             if (!viewerSees(p)) { if (existing[p]) actions[p] = existing[p]; continue; }
             const acts = [...ACTIONS, ...(BUTTONS[p] || []).map((b) => b.key)].filter((a) => actOn(p, a) && f.get(`act__${p}__${a}`) === "on");
+            // Buttons the super admin has refused to property admin are not in the form; keep whatever the role already has.
+            for (const a of existing[p] || []) if (adminDenied(p, a) && !acts.includes(a)) acts.push(a);
             if (acts.length && !acts.includes("view")) acts.unshift("view");
             if (acts.includes("view")) actions[p] = acts;
           }
@@ -1798,7 +1802,7 @@ function renderStaffAccess(root, u, { close, reload }) {
   const matrixHtml = () => {
     // Role = whatever the role gives; Allow and Deny override it for this person only.
     const cell = (p, act) => {
-      if (!actOn(p, act)) return `<td class="c"><span class="mx-dot">—</span></td>`;
+      if (!actOn(p, act) || adminDenied(p, act)) return `<td class="c"><span class="mx-dot">—</span></td>`;
       const has = hasAct(p, act);
       const inRole = (roleActions(st.role)[p] || []).includes(act);
       const mode = isAdminRole() || has === inRole ? "role" : has ? "allow" : "deny";
@@ -1820,7 +1824,7 @@ function renderStaffAccess(root, u, { close, reload }) {
     }).join("");
     const head = `<tr><th>Screen</th>${ACTIONS.map((a) => `<th class="c mx-me">${ACT_LABEL[a]}</th>`).join("")}<th class="c">Compared to role</th></tr>`;
     // Buttons with their own permission, one row each.
-    const buttonRows = Object.entries(BUTTONS).flatMap(([p, list]) => list.map((b) => {
+    const buttonRows = Object.entries(BUTTONS).flatMap(([p, list]) => list.filter((b) => viewerSees(p) && !adminDenied(p, b.key)).map((b) => {
       const inRole = (roleActions(st.role)[p] || []).includes(b.key);
       const status = isAdminRole() ? `<span class="mx-same">Always</span>` : (hasAct(p, b.key) === inRole ? `<span class="mx-same">Same as role</span>` : `<span class="mx-add">Changed</span>`);
       return `<tr><th scope="row"><span class="mx-name"><span>${esc(PAGE_NAMES[p])}<small class="mx-desc">${esc(b.label)}</small></span></span></th>
@@ -1961,7 +1965,9 @@ function renderStaffAccess(root, u, { close, reload }) {
       } else {
         cur.delete(act);
       }
-      const list = ACTIONS.filter((x) => cur.has(x));
+      // Keep button permissions and any the super admin has refused, which this list does not show.
+      const list = [...cur].filter((x) => x === act || !adminDenied(p, x) || (st.actions[p] || []).includes(x));
+      for (const x of st.actions[p] || []) if (adminDenied(p, x) && !list.includes(x)) list.push(x);
       if (list.length) st.actions[p] = list; else delete st.actions[p];
       refreshTiles();
     }));

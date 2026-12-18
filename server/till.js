@@ -3,6 +3,7 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { adminAuth, adminDb } from "./firebase-admin.js";
 import { httpError } from "./errors.js";
+import { switchedOff } from "./http.js";
 import { loadPolicy, consumeApproval } from "./approvals.js";
 import { needsApprovalFor } from "../js/approval-core.js";
 import { localNow } from "./report-job.js";
@@ -28,6 +29,7 @@ export async function tillStaff(req) {
  * the person’s own actions, else the role’s actions, else the older page and area lists.
  */
 export async function staffActs(staff, page, act) {
+  if (await switchedOff(staff.profile, page, act)) throw httpError(403, "The super admin has switched this off for the shop.");
   if (staff.profile.role === "admin" || staff.profile.superAdmin === true) return;
   const roles = (await adminDb().doc("settings/roles").get()).data() || {};
   const access = staff.profile.access || null;
@@ -47,6 +49,8 @@ export async function staffActs(staff, page, act) {
 
 /** Throws unless the staff member may use this page, and may write to this area when one is given. */
 export async function staffCan(staff, page, writeArea) {
+  if (await switchedOff(staff.profile, page, "view")) throw httpError(403, "The super admin has switched this off for the shop.");
+  if (writeArea && (await switchedOff(staff.profile, writeArea, "edit"))) throw httpError(403, "The super admin has switched this off for the shop.");
   if (staff.profile.role === "admin" || staff.profile.superAdmin === true) return;
   const roles = (await adminDb().doc("settings/roles").get()).data() || {};
   const access = staff.profile.access || null;

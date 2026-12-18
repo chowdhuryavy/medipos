@@ -19,7 +19,20 @@ export function handle(fn) {
 }
 
 /** Requires a valid Firebase ID token from an active administrator who has already changed their password. */
-export async function requireAdmin(req) {
+/**
+ * True when the super admin has switched this screen or button off for this person (settings/adminAccess).
+ * The super admin is never restricted. Administration areas and modules apply to everyone; refused buttons to administrators.
+ */
+export async function switchedOff(profile, page, act) {
+  if (profile?.superAdmin === true) return false;
+  const ad = (await adminDb().doc("settings/adminAccess").get()).data() || {};
+  if (String(page).startsWith("admin-") && ad.tabs?.[page] === false) return true;
+  if (act !== "view" && (ad.modulesOff || []).includes(page)) return true;
+  if (profile?.role === "admin" && (ad.denyActions?.[page] || []).includes(act)) return true;
+  return false;
+}
+
+export async function requireAdmin(req, page = "") {
   const m = String(req.headers.authorization || "").match(/^Bearer (.+)$/);
   if (!m) throw httpError(401, "Sign in first.");
   const decoded = await adminAuth().verifyIdToken(m[1]);
@@ -28,6 +41,7 @@ export async function requireAdmin(req) {
   // The super admin (the superAdmin flag, set in the console) counts as an administrator whatever the role name says.
   if (!p || p.active !== true || (p.role !== "admin" && p.superAdmin !== true)) throw httpError(403, "Administrators only.");
   if (p.mustChangePassword === true) throw httpError(403, "Change your password before continuing.");
+  if (page && (await switchedOff(p, page, "view"))) throw httpError(403, "The super admin has switched this off for the shop.");
   return { uid: decoded.uid, name: p.name || decoded.email || "admin" };
 }
 

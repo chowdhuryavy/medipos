@@ -3,7 +3,7 @@ import { listReleases, rollbackTo } from "../../server/app-versions.js";
 
 // One admin endpoint for app versions, to stay within the hosting plan's function limit.
 export default handle(async (req) => {
-  const admin = await requireAdmin(req);
+  const admin = await requireAdmin(req, "admin-settings");
   const action = req.body?.action;
   if (action === "versions") {
     const before = Number(req.body?.before) || null;

@@ -72,7 +72,7 @@ async function assertWhatsApp(staff, body) {
 const dispatch = handle(async (req) => {
   const action = req.body?.action;
   if (action === "test") {
-    await requireAdmin(req);
+    await requireAdmin(req, "admin-integrations");
     return handshake(`https://${req.headers.host}`);
   }
   const staff = await tillStaff(req);
