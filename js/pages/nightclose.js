@@ -1,9 +1,9 @@
 // Night close, in three tabs: End of day report (view, preview, print), End of day process (close and reopen days,
 // with a review first), and Reopen log (every reopening, with its reason).
 import { db, collection, doc, getDoc, getDocs, query, where, orderBy, limit } from "../firebase.js";
-import { onAction, esc, money, icon, toast, confirmBox, openModal, todayISO, settings, session, dmy, shopZoneNow } from "../core.js";
+import { onAction, esc, money, icon, toast, confirmBox, openModal, todayISO, settings, session, dmy, shopZoneNow, setDayRecords } from "../core.js";
 import { post } from "../api.js";
-import { dateIn, minutesIn } from "../timezones.js";
+import { dateIn, minutesIn, shiftISO } from "../timezones.js";
 import { branding, shopNameFull } from "../branding.js";
 
 /** A day as DD/MM/YYYY, for display only. Stored and linked values stay as YYYY-MM-DD. */
@@ -55,7 +55,7 @@ export async function render(el) {
   const params = new URLSearchParams(location.hash.split("?")[1] || "");
   if (params.get("review") === "1" && params.get("date")) {
     history.replaceState(null, "", "#/nightclose");
-    showTab(el, "process");
+    showTab(el, "process", { quiet: true });
     openReview(el, params.get("date"));
     return;
   }
@@ -66,6 +66,8 @@ async function loadCloses(el) {
   try {
     const snap = await getDocs(query(collection(db, "nightCloses"), orderBy("date", "desc"), limit(400)));
     closes = new Map(snap.docs.map((d) => [d.id, d.data()]));
+    // The same records feed the header and the business date, so they cannot show different days.
+    setDayRecords(new Map([...closes].map(([id, d]) => [id, d.status])));
     return true;
   } catch (err) {
     el.querySelector("#nc-view").innerHTML = `<p class="muted">${esc(err.message)}</p>`;
@@ -99,12 +101,16 @@ async function nightRunWarning() {
   return `The automatic night run has not closed ${dmy(today)} yet. Check for an open cash shift, then run the end of day process below.`;
 }
 
-function showTab(el, tab) {
+function showTab(el, tab, { quiet = false } = {}) {
   active = tab;
   el.querySelectorAll("[data-nctab]").forEach((b) => b.classList.toggle("active", b.dataset.nctab === tab));
   const view = el.querySelector("#nc-view");
   if (tab === "report") return reportView(el, view);
-  if (tab === "process") return processView(el, view);
+  if (tab === "process") {
+    processView(el, view);
+    if (!quiet) dayPopup(el);
+    return;
+  }
   if (tab === "months") return monthsView(el, view);
   return logView(view);
 }
@@ -406,6 +412,27 @@ function processView(el, view) {
     </section>`;
   view.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => openReview(el, b.dataset.close)));
   view.querySelectorAll("[data-reopen]").forEach((b) => b.addEventListener("click", () => reopenDay(el, b.dataset.reopen)));
+}
+
+/** Shown each time the End of day process tab is opened: the business date and what closing it does. */
+function dayPopup(el) {
+  const st = statusOf(closes.get(today));
+  const next = shiftISO(today, 1);
+  const open = st !== "Closed";
+  openModal(`Business date ${dmy(today)}`, `
+    <div class="app-alert${open ? " tone-warn" : ""}">
+      <h3 class="aa-title">Business date ${esc(dmy(today))} · ${esc(st)}</h3>
+      <p class="aa-msg">${open
+        ? `Sales and shifts are recorded on ${esc(dmy(today))} until you run the end of day process for it. After it closes, the business date becomes ${esc(dmy(next))}.`
+        : `${esc(dmy(today))} is already closed. The next business date is ${esc(dmy(next))}.`}</p>
+      <div class="form-actions">
+        <button class="btn ghost" type="button" data-ok>Not now</button>
+        ${open ? `<button class="btn primary" type="button" data-run>Run end of day</button>` : ""}
+      </div>
+    </div>`, (body, close) => {
+    body.querySelector("[data-ok]").addEventListener("click", () => close());
+    body.querySelector("[data-run]")?.addEventListener("click", () => { close(); openReview(el, today); });
+  }, { center: true, stack: true });
 }
 
 /* ───────── Closed months ───────── */

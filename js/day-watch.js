@@ -6,6 +6,11 @@ import { shiftISO } from "./timezones.js";
 
 let stopWatch = null;
 let asked = false;
+// A listener stops for good after an error, so it is started again. Until it has failed a few times, the last known records are kept.
+let retryTimer = null;
+let failures = 0;
+let haveRecords = false;
+const MAX_FAILURES_BEFORE_CLOCK = 3;
 
 function askEndOfDay() {
   const p = endOfDayPending();
@@ -35,13 +40,22 @@ export function startDayWatch() {
   if (stopWatch) stopWatch();
   const start = shiftISO(calendarToday(), -RECORD_WINDOW_DAYS);
   stopWatch = onSnapshot(query(collection(db, "nightCloses"), where("date", ">=", start)), (snap) => {
+    failures = 0;
+    haveRecords = true;
+    clearTimeout(retryTimer);
     const map = new Map();
     snap.forEach((d) => map.set(d.id, d.data().status));
     setDayRecords(map);
     askEndOfDay();
   }, () => {
-    // No permission to read the records: the business date follows the clock.
-    setDayRecords(null);
+    failures++;
+    console.warn("Day records listener failed", failures);
+    // Try again shortly: a sign-in still finishing or a dropped connection must not leave the business date stuck.
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(startDayWatch, Math.min(failures, 6) * 5000);
+    // The last known records are kept. Only when none were ever read, and reading keeps failing, does the business date
+    // fall back to the start date or the clock.
+    if (failures >= MAX_FAILURES_BEFORE_CLOCK && !haveRecords) setDayRecords(null);
     askEndOfDay();
   });
 }
