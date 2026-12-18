@@ -392,9 +392,12 @@ async function viewSettings(body) {
     "Money & tax": () => (settings.currency ? [] : ["currency code"]),
     "Automatic night run": () => (settings.nightRunEnabled && !settings.nightRunTime ? ["night run time"] : []),
   };
+  // A setting the super admin has locked is hidden from everyone except the super admin, and is never saved by them.
+  const settingVisible = (k) => session.superAdmin || !adminAccess.lockedSettings.includes(k);
   const GROUPS = [
     { key: "logo", title: "Shop logo", help: "Shown on the sign-in page, the sidebar, receipts, every email and as the app icon.", warn: "" },
-    ...FIELDS.map(([title], i) => {
+    // A group whose fields are all locked by the super admin is not listed at all.
+    ...FIELDS.map(([title, fields], i) => ({ title, i, fields })).filter((g) => g.fields.some(([k]) => settingVisible(k))).map(({ title, i }) => {
       const missing = MISSING[title]?.() || [];
       return { key: `g${i}`, title, help: SUMMARY[title]?.() || GROUP_HELP[title] || "", warn: missing.length ? `Missing: ${missing.join(", ")}` : "" };
     }),
@@ -470,7 +473,9 @@ async function viewSettings(body) {
 
   // One group of settings: its fields, saved on their own.
   const openGroup = (idx) => {
-    const [title, fields] = FIELDS[idx];
+    const [title, allFields] = FIELDS[idx];
+    // Locked fields are left out of the form entirely (the super admin still sees them).
+    const fields = allFields.filter(([k]) => settingVisible(k));
     openModal(title, `
       <form id="gf" class="settings-form">
         <div class="form-grid">
@@ -493,14 +498,6 @@ async function viewSettings(body) {
         <div class="form-actions"><button class="btn primary" type="submit">${icon("check")}<span>Save ${esc(title)}</span></button></div>
       </form>`, (host, close) => {
         const gf = host.querySelector("#gf");
-        // Fields the super admin has locked: shown greyed out with a note, and saved only by the super admin.
-        // The administrator does not see locked fields at all; the save skips them, so they are never changed.
-        gf.querySelectorAll("[name]").forEach((input) => {
-          if (session.superAdmin || !adminAccess.lockedSettings.includes(input.name)) return;
-          const label = input.closest("label");
-          if (label) label.hidden = true;
-          input.disabled = true;
-        });
         gf.querySelectorAll("[data-cal-input]").forEach((inp) => inp.addEventListener("change", () => {
           gf.querySelector(`[name="${inp.dataset.calInput}"]`).value = isoToDmySlash(inp.value);
         }));
@@ -514,7 +511,7 @@ async function viewSettings(body) {
           const patch = {};
           for (const [k, , type] of fields) {
             // A locked field is not sent, so the super admin's value stays as it is.
-            if (!session.superAdmin && adminAccess.lockedSettings.includes(k)) continue;
+            if (!settingVisible(k)) continue;
             if (type === "bool") patch[k] = f.get(k) === "on";
             else if (type === "dmy") patch[k] = dmySlashToIso(f.get(k));
             else if (type === "number") patch[k] = Number(f.get(k)) || 0;

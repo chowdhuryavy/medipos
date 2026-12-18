@@ -107,7 +107,7 @@ export async function render(el) {
       </nav>
       <div id="sa-body"></div>
       <div class="sa-bar" id="sa-bar" hidden>
-        <span><strong>Unsaved changes</strong> · Save applies them to every device at its next start</span>
+        <span><strong>Unsaved changes</strong></span>
         <span class="sa-bar-actions">
           <button type="button" class="btn ghost sm" id="sa-discard">Discard</button>
           <button type="button" class="btn primary sm" id="sa-save">Save changes</button>

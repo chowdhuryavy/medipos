@@ -3437,3 +3437,11 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 .sa-toolbar .sa-search { width: 100%; }
 .sa-navtabs { flex-wrap: wrap; margin-bottom: .6rem; }
 .sa-section-head { align-items: center; }
+
+/* Super admin save bar, phone width (1.5.25): one compact row above the app's bottom menu, and room at the end of the page so nothing hides under it. */
+.sa-wrap { padding-bottom: 7.5rem; }
+.sa-bar { bottom: calc(env(safe-area-inset-bottom, 0px) + 5.25rem); width: calc(100% - 1.5rem); padding: .55rem .75rem; border-radius: 14px; display: flex; align-items: center; justify-content: space-between; gap: .6rem; font-size: .9rem; }
+.sa-bar > span:first-child { min-width: 0; }
+.sa-bar-actions { flex: none; }
+.sa-bar-actions .btn { white-space: nowrap; }
+@media (min-width: 720px) { .sa-bar { bottom: 1rem; width: min(720px, calc(100% - 2rem)); } }
