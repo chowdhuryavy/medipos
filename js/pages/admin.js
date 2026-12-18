@@ -1288,7 +1288,7 @@ function viewRoles(body) {
 
   // How many screens allow each action, for the summary column.
   const actionTotals = (acts) => ACTIONS
-    .map((a) => ({ a, n: PAGE_KEYS.filter((p) => (acts[p] || []).includes(a)).length }))
+    .map((a) => ({ a, n: VISIBLE_KEYS().filter((p) => (acts[p] || []).includes(a)).length }))
     .filter((t) => t.n > 0)
     .map((t) => `${ROLE_ACT_LABEL[t.a]} ${t.n}`)
     .join(" · ");
@@ -1304,7 +1304,7 @@ function viewRoles(body) {
         <tr>
           <td><strong>${esc(r.label)}</strong></td>
           <td class="c">${staff}</td>
-          <td class="c">${Object.keys(acts).length} of ${PAGE_KEYS.length}</td>
+          <td class="c">${VISIBLE_KEYS().filter((p) => acts[p]).length} of ${VISIBLE_KEYS().length}</td>
           <td class="small muted">${esc(actionTotals(acts) || "None")}</td>
           <td class="c">
             <button class="btn ghost sm" type="button" data-edit-role="${esc(k)}">${icon("edit")}<span>${locked ? "View" : "Edit"}</span></button>
@@ -1715,8 +1715,8 @@ function renderStaffAccess(root, u, { close, reload }) {
   const sameAsRole = (p) => JSON.stringify([...(st.actions[p] || [])].sort()) === JSON.stringify([...(roleActions(st.role)[p] || [])].sort());
 
   const summaryHtml = () => {
-    const screens = isAdminRole() ? PAGE_KEYS.length : screensOn();
-    return `<div class="sa-stat"><strong>${screens}</strong><small>of ${PAGE_KEYS.length} screens</small></div>
+    const screens = isAdminRole() ? VISIBLE_KEYS().length : screensOn();
+    return `<div class="sa-stat"><strong>${screens}</strong><small>of ${VISIBLE_KEYS().length} screens</small></div>
             <div class="sa-stat"><strong>${isAdminRole() ? "All" : actionsOn()}</strong><small>actions allowed</small></div>`;
   };
 

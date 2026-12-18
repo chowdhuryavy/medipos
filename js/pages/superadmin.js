@@ -51,6 +51,7 @@ export async function render(el) {
   let saved = snapshotOf(adminAccess);
   let draft = structuredClone(saved);
   let view = "overview";
+  let screensSub = "screens"; // inside Screens & functions: "screens" or "navigation"
   const cat = catalogue();
   const refusedCount = () => Object.values(draft.denyActions).reduce((n, list) => n + list.length, 0);
   const isDirty = () => JSON.stringify(draft) !== JSON.stringify(saved);
@@ -66,7 +67,7 @@ export async function render(el) {
         <div class="sa-hero-meta"><span>Signed in as</span><strong>${esc(session.name || "Super admin")}</strong></div>
       </section>
       <nav class="sa-nav" role="tablist" id="sa-nav">
-        ${[["overview", "Overview", "dashboard"], ["licence", "Licence & client", "shield"], ["screens", "Screens & functions", "check"], ["locks", "Locked settings", "lock"], ["navigation", "Navigation", "menu"], ["activity", "Activity", "history"]]
+        ${[["overview", "Overview", "dashboard"], ["licence", "Licence & client", "shield"], ["screens", "Screens & functions", "check"], ["locks", "Locked settings", "lock"], ["activity", "Activity", "history"]]
           .map(([k, l, i]) => `<button type="button" class="sa-navbtn" role="tab" data-go="${k}">${icon(i)}<span>${l}</span></button>`).join("")}
       </nav>
       <div id="sa-body"></div>
@@ -177,10 +178,12 @@ export async function render(el) {
       <div class="sa-row"><div><strong>${esc(l)}</strong><small>${draft.tabs[k] === false ? "Hidden from property admin" : "Open for property admin"}</small></div>
         <label class="sa-switch"><input type="checkbox" data-area="${k}" ${draft.tabs[k] === false ? "" : "checked"}><span></span></label></div>`;
     const adminButtons = cat.filter((x) => x.page.startsWith("admin-"));
-    return `<section class="sa-panel">
+    const subTabs = `<div class="sa-nav sa-navtabs" role="tablist"><button type="button" class="sa-navbtn ${screensSub === "screens" ? "active" : ""}" data-subtab="screens" role="tab">Screens</button><button type="button" class="sa-navbtn ${screensSub === "navigation" ? "active" : ""}" data-subtab="navigation" role="tab">Navigation</button></div>`;
+    if (screensSub === "navigation") return subTabs + paintNavigation();
+    return subTabs + `<section class="sa-panel">
       <div class="sa-toolbar"><input type="search" id="sa-search" placeholder="Search a screen or button" autocomplete="off"></div>
       <p class="sa-label">A screen switched off is hidden everywhere for property admin and staff, and its data is kept. Open a screen to refuse single buttons. The super admin always sees everything.</p>
-      ${sections.map((sec) => `<h4 class="sa-subhead">${esc(sec.label)}</h4>${sec.keys.map(screenCard).join("")}`).join("")}
+      ${sections.map((sec) => `<h4 class="sa-subhead">${esc(sec.label)} <span class="sa-count">${sec.keys.length} screens</span></h4>${sec.keys.map(screenCard).join("")}`).join("")}
       <h4 class="sa-subhead">Administration tabs</h4>
       <p class="sa-label">Hide a tab from property admin. Its buttons are controlled below.</p>
       ${GROUPS.map((g) => `<div class="sa-section"><div class="sa-row sa-section-head"><div><strong>${esc(g.label)}</strong></div></div>${TABS.filter(([k]) => g.tabs.includes(k)).map(tabCard).join("")}</div>`).join("")}
@@ -328,7 +331,7 @@ export async function render(el) {
         ${panel}
       </section>`;
   }
-  const redrawNav = () => { body.innerHTML = paintNavigation(); };
+  const redrawNav = () => paintBody();
   // Where a screen is placed: the bottom bar, a group (by index), or under More.
   function placeOf(k) {
     initNavDraft();
@@ -507,9 +510,11 @@ export async function render(el) {
 
   el.addEventListener("click", (e) => {
     const navTabBtn = e.target.closest("[data-navtab]");
-    if (navTabBtn && view === "navigation") { navTab = navTabBtn.dataset.navtab; redrawNav(); return; }
+    const subBtn = e.target.closest?.("[data-subtab]");
+    if (subBtn && view === "screens") { screensSub = subBtn.dataset.subtab; paintBody(); return; }
+    if (navTabBtn && view === "screens" && screensSub === "navigation") { navTab = navTabBtn.dataset.navtab; redrawNav(); return; }
     const navBtn = e.target.closest("[data-nav]");
-    if (navBtn && navDraft !== undefined && view === "navigation") { handleNav(navBtn); return; }
+    if (navBtn && navDraft !== undefined && view === "screens" && screensSub === "navigation") { handleNav(navBtn); return; }
     const lockBulk = e.target.closest("[data-lock-section]");
     if (lockBulk) {
       const title = lockBulk.dataset.lockSection;
