@@ -2,7 +2,7 @@
 // A notification is shown to every role listed in its roles field. Admins always receive them.
 import { db, collection, doc, getDoc, getDocs, setDoc, query, where, limit, onSnapshot, writeBatch, arrayUnion, updateDoc, serverTimestamp } from "./firebase.js";
 import { session, roles, icon, esc, toast } from "./core.js";
-import { setBusy } from "./core.js";
+import { setBusy, fullAccess } from "./core.js";
 
 const KIND_ICON = { stock: "inventory", sale: "cart", float: "currency", report: "reports", expiry: "alert", system: "admin" };
 let unsub = null;
@@ -228,7 +228,7 @@ export function toggleNotifications() {
 
 /** Once a day per alert: low stock, out of stock, and batches that expire soon. Runs when staff with stock access open the app. */
 export async function runStockChecks() {
-  if (!rolesWith("inventory").includes(session.role) && session.role !== "admin") return;
+  if (!rolesWith("inventory").includes(session.role) && !fullAccess()) return;
   const today = new Date().toLocaleDateString("en-CA");
   // Once a day per person and browser is enough: the checks read every product and batch, so do not repeat them on each sign-in.
   if (stateLoaded) await stateLoaded;

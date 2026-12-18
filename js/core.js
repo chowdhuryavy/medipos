@@ -134,11 +134,18 @@ export async function loadLicense() {
   return license;
 }
 // A person's own screens and areas (set by an administrator) replace the role's lists; null means the role's lists apply.
-export const effectivePages = () => session.role === "admin" ? ADMIN_SCREENS : (session.access?.pages ?? roles[session.role]?.pages ?? []);
-export const effectiveWrite = () => session.role === "admin" ? [...WRITE_AREAS] : (session.access?.write ?? roles[session.role]?.write ?? []);
+// The super admin role name ("superadmin") is a label. Its power comes only from the superAdmin flag, set in the console.
+export const SUPER_ROLE = "superadmin";
+export const SUPER_ROLE_LABEL = "Super admin";
+// Full access: the admin role, or the super admin flag whatever the role name says.
+export const fullAccess = () => session.role === "admin" || session.superAdmin === true;
+// The name shown for a role: from the saved roles, else the super admin label.
+export const roleLabel = (k) => roles[k]?.label || (k === SUPER_ROLE ? SUPER_ROLE_LABEL : k || "");
+export const effectivePages = () => fullAccess() ? ADMIN_SCREENS : (session.access?.pages ?? roles[session.role]?.pages ?? []);
+export const effectiveWrite = () => fullAccess() ? [...WRITE_AREAS] : (session.access?.write ?? roles[session.role]?.write ?? []);
 
-export const can = (page) => session.role === "admin" || (!!session.role && effectivePages().includes(page));
-export const canWrite = (area) => session.role === "admin" || (!!session.role && effectiveWrite().includes(area));
+export const can = (page) => fullAccess() || (!!session.role && effectivePages().includes(page));
+export const canWrite = (area) => fullAccess() || (!!session.role && effectiveWrite().includes(area));
 
 /* Per-screen actions: view, add, edit, delete, print. Matches the rules: add/edit/delete follow the screen's data area. */
 export const ACTIONS = ["view", "add", "edit", "delete", "print", "close"];
@@ -224,7 +231,7 @@ export function actionsFromLists(pages = [], write = []) {
   return out;
 }
 // A person's own actions win; otherwise the role's actions; otherwise the older lists.
-export const effectiveActions = () => session.role === "admin"
+export const effectiveActions = () => fullAccess()
   ? actionsFromLists(ADMIN_SCREENS, WRITE_AREAS)
   : session.access
   ? (session.access.actions ?? actionsFromLists(session.access.pages || [], session.access.write || []))
@@ -243,7 +250,7 @@ export const moduleBlocks = (page, act) => moduleOff(page) && act !== "view";
 // A button refused to property admin by the super admin. Cashiers and other roles are not affected by this list.
 export const adminDenied = (page, act) => session.role === "admin" && !session.superAdmin && (adminAccess.denyActions?.[page] || []).includes(act);
 export const canAct = (page, act) => !moduleBlocks(page, act) && !adminDenied(page, act)
-  && (session.role === "admin" || (!!session.role && (effectiveActions()[page] || []).includes(act)));
+  && (fullAccess() || (!!session.role && (effectiveActions()[page] || []).includes(act)));
 
 // A saved role: its per-screen actions when the admin set them, otherwise the older screen and area lists.
 const DATA_ACTS = ["add", "edit", "delete"];

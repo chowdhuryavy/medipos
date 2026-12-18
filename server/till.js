@@ -28,7 +28,7 @@ export async function tillStaff(req) {
  * the person’s own actions, else the role’s actions, else the older page and area lists.
  */
 export async function staffActs(staff, page, act) {
-  if (staff.profile.role === "admin") return;
+  if (staff.profile.role === "admin" || staff.profile.superAdmin === true) return;
   const roles = (await adminDb().doc("settings/roles").get()).data() || {};
   const access = staff.profile.access || null;
   const actions = access != null ? (access.actions ?? null) : (roles[staff.profile.role]?.actions ?? null);
@@ -47,7 +47,7 @@ export async function staffActs(staff, page, act) {
 
 /** Throws unless the staff member may use this page, and may write to this area when one is given. */
 export async function staffCan(staff, page, writeArea) {
-  if (staff.profile.role === "admin") return;
+  if (staff.profile.role === "admin" || staff.profile.superAdmin === true) return;
   const roles = (await adminDb().doc("settings/roles").get()).data() || {};
   const access = staff.profile.access || null;
   const pages = access?.pages ?? roles[staff.profile.role]?.pages ?? [];

@@ -1,6 +1,6 @@
 import { COUNTRIES, zoneOfCountry, validZone, shopZone } from "../timezones.js";
 import { onSubmit, onAction, onDelegated, withBusy, reloadKeepingPage, fieldError } from "../core.js";
-import { setBusy } from "../core.js";
+import { setBusy, fullAccess, roleLabel, SUPER_ROLE, SUPER_ROLE_LABEL } from "../core.js";
 import { PAPER_OPTIONS } from "../print.js";
 import { VERSION } from "../version.js";
 import { waitForLiveVersion } from "../updates.js";
@@ -165,7 +165,7 @@ async function renderStaffCard(host, reload) {
           ${users.map((u, i) => `<tr class="row-in" style="--i:${i}">
             <td data-label="Name"><button type="button" class="profile-link" data-profile="${esc(u.id)}" aria-label="Open profile of ${esc(u.name)}"><strong>${esc(u.name)}</strong></button></td>
             <td data-label="Email">${esc(u.email)}</td>
-            <td data-label="Role"><span class="badge">${esc(roles[u.role]?.label || u.role)}</span>${u.requireOtp ? ' <span class="badge warn">Email code</span>' : ""}</td>
+            <td data-label="Role"><span class="badge">${esc(roleLabel(u.role))}</span>${u.requireOtp ? ' <span class="badge warn">Email code</span>' : ""}</td>
             <td data-label="Status"><span class="badge ${u.active ? "ok" : "danger"}">${u.active ? "Active" : "Disabled"}</span></td>
             <td class="actions">
               <button class="icon-btn sm" data-edit="${esc(u.id)}" aria-label="Edit access for ${esc(u.name)}" title="Edit access">${icon("edit")}</button>
@@ -220,7 +220,7 @@ async function viewLocked(body) {
           <tr>
             <td><strong>${esc(u.name || "Staff")}</strong></td>
             <td class="small">${esc(u.email || "")}</td>
-            <td class="small">${esc(roles[u.role]?.label || u.role || "")}</td>
+            <td class="small">${esc(roleLabel(u.role))}</td>
             <td class="small muted">${esc(when(u.lockedAt))}</td>
             <td class="c"><button class="btn primary sm" type="button" data-unlock="${esc(u.uid)}" data-name="${esc(u.name || u.email || "Staff")}">${icon("check")}<span>Unlock</span></button></td>
           </tr>`).join("")}</tbody>
@@ -246,7 +246,10 @@ async function viewUsers(body) {
 }
 
 function roleOptions(selected) {
-  return Object.entries(roles).map(([k, r]) => `<option value="${k}" ${k === selected ? "selected" : ""}>${esc(r.label)}</option>`).join("");
+  const opts = Object.entries(roles).map(([k, r]) => `<option value="${k}" ${k === selected ? "selected" : ""}>${esc(r.label)}</option>`);
+  // The super admin role is listed only for a person who already has it, so it is never picked by mistake.
+  if (selected === SUPER_ROLE) opts.push(`<option value="${SUPER_ROLE}" selected>${SUPER_ROLE_LABEL}</option>`);
+  return opts.join("");
 }
 
 function openUserForm(u, reload) {
@@ -275,7 +278,7 @@ function openUserForm(u, reload) {
       const active = f.get("active") === "on";
       const requireOtp = f.get("requireOtp") === "on";
       const phone = String(f.get("phone") || "").trim();
-      if (u && u.id === session.uid && (!active || role !== "admin")) {
+      if (u && u.id === session.uid && (!active || (role !== "admin" && role !== SUPER_ROLE))) {
         return toast("You cannot remove your own admin access", "error");
       }
       try {
@@ -1235,7 +1238,7 @@ async function viewButtonStyle(body) {
 
 const PAGE_KEYS = Object.keys(PAGE_NAMES);
 // The matrix shows a screen only to someone who can use it. Rows they cannot see keep what they had.
-const viewerSees = (p) => session.role === "admin" || canAct(p, "view");
+const viewerSees = (p) => fullAccess() || canAct(p, "view");
 const VISIBLE_KEYS = () => PAGE_KEYS.filter(viewerSees);
 const ROLE_ACT_LABEL = { view: "View", add: "Add", edit: "Edit", delete: "Delete", print: "Print", close: "Close" };
 const AREA_ACTS = ["add", "edit", "delete"];
@@ -1667,7 +1670,7 @@ async function openStaffAccess(uid, reload) {
 
 function renderStaffAccess(root, u, { close, reload }) {
   const uid = u.id;
-  const roleKeys = Object.keys(roles);
+  const roleKeys = [...Object.keys(roles), ...(u.role === SUPER_ROLE ? [SUPER_ROLE] : [])];
   const isSelf = uid === session.uid;
   const ACT_LABEL = { view: "View", add: "Add", edit: "Edit", delete: "Delete", print: "Print", close: "Close" };
   const AREA_ACTS = ["add", "edit", "delete"];
@@ -1686,7 +1689,7 @@ function renderStaffAccess(root, u, { close, reload }) {
       ? structuredClone(u.access.actions || actionsFromLists(u.access.pages || [], u.access.write || []))
       : roleActions(u.role || roleKeys[0]),
   };
-  const isAdminRole = () => st.role === "admin";
+  const isAdminRole = () => st.role === "admin" || st.role === SUPER_ROLE;
   const hasAct = (page, act) => isAdminRole() || (st.actions[page] || []).includes(act);
   const screensOn = () => Object.keys(st.actions).filter((p) => (st.actions[p] || []).includes("view")).length;
   const actionsOn = () => Object.values(st.actions).reduce((n, a) => n + a.length, 0);
@@ -1753,8 +1756,8 @@ function renderStaffAccess(root, u, { close, reload }) {
       ${roleKeys.map((k) => `
         <label class="sa-role ${st.role === k ? "on" : ""}">
           <input type="radio" name="role" value="${esc(k)}" ${st.role === k ? "checked" : ""} />
-          <strong>${esc(roles[k].label)}</strong>
-          <small>${k === "admin" ? "Everything, always" : `${(roles[k].pages || []).length} screens`}</small>
+          <strong>${esc(roleLabel(k))}</strong>
+          <small>${k === "admin" || k === SUPER_ROLE ? "Everything, always" : `${(roles[k].pages || []).length} screens`}</small>
         </label>`).join("")}
     </div>`;
 
@@ -1771,7 +1774,7 @@ function renderStaffAccess(root, u, { close, reload }) {
             <h2>${esc(st.name || "Unnamed")}</h2>
             <small class="muted">${esc(u.email || "")}</small>
             <div class="sa-chips">
-              <span class="role-pill">${esc(roles[st.role]?.label || st.role)}</span>
+              <span class="role-pill">${esc(roleLabel(st.role))}</span>
               <span class="badge ${st.active ? "ok" : "danger"}">${st.active ? "Active" : "Disabled"}</span>
               ${st.requireOtp ? `<span class="badge warn">Email code at sign-in</span>` : ""}
               ${st.custom && !isAdminRole() ? `<span class="badge">Custom access</span>` : ""}
@@ -1872,7 +1875,7 @@ function renderStaffAccess(root, u, { close, reload }) {
     onAction(root.querySelector("#sa-save"), async () => {
       const name = st.name.trim();
       if (!name) throw new Error("Give them a name.");
-      if (isSelf && st.role !== "admin") throw new Error("You cannot remove your own admin access.");
+      if (isSelf && st.role !== "admin" && st.role !== SUPER_ROLE) throw new Error("You cannot remove your own admin access.");
       if (isSelf && !st.active) throw new Error("You cannot disable your own account.");
       if (!isAdminRole() && st.custom && st.active && screensOn() === 0) throw new Error("Give them at least one screen, or turn the account off.");
       // The screen list and the area list are derived from the actions, so older checks keep working.

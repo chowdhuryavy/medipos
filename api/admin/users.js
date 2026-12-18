@@ -59,6 +59,7 @@ async function deleteUser(admin, body) {
 
   const profile = (await adminDb().doc(`users/${uid}`).get()).data();
   if (!profile) throw httpError(404, "Staff profile not found.");
+  if (profile.superAdmin === true) throw httpError(400, "The super admin account cannot be deleted from here.");
   if (profile.role === "admin" && profile.active !== false) {
     const admins = await adminDb().collection("users").where("role", "==", "admin").get();
     const others = admins.docs.filter((d) => d.id !== uid && d.data().active !== false);

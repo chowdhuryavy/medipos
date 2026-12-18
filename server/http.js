@@ -25,7 +25,8 @@ export async function requireAdmin(req) {
   const decoded = await adminAuth().verifyIdToken(m[1]);
   const snap = await adminDb().doc(`users/${decoded.uid}`).get();
   const p = snap.data();
-  if (!p || p.active !== true || p.role !== "admin") throw httpError(403, "Administrators only.");
+  // The super admin (the superAdmin flag, set in the console) counts as an administrator whatever the role name says.
+  if (!p || p.active !== true || (p.role !== "admin" && p.superAdmin !== true)) throw httpError(403, "Administrators only.");
   if (p.mustChangePassword === true) throw httpError(403, "Change your password before continuing.");
   return { uid: decoded.uid, name: p.name || decoded.email || "admin" };
 }

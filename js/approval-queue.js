@@ -70,7 +70,7 @@ export async function renderQueue(el, { title = "Approvals" } = {}) {
       <div id="aq-out"><div class="skeleton"></div></div>
     </section>`;
   const policy = await loadPolicy();
-  const me = { uid: session.uid || "", role: session.role || "", accountingEdit: canAct("accounting", "edit") };
+  const me = { uid: session.uid || "", role: session.role || "", superAdmin: session.superAdmin === true, accountingEdit: canAct("accounting", "edit") };
   const rows = await loadRows(policy, me);
   const out = el.querySelector("#aq-out");
   if (!rows.length) { out.innerHTML = emptyNote("Nothing waiting for you", "Requests appear here when a discount, void, refund, reopen or large journal entry needs someone else to approve it. Your own requests show here too, once you make one."); return; }

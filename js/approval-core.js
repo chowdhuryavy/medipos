@@ -89,7 +89,7 @@ export function isExempt(sec, me) {
 
 /** Can this person approve anything in this section? (Used to decide what the queue shows.) */
 export function canApproveAny(sec, me) {
-  if (me.role === "admin") return true;
+  if (me.role === "admin" || me.superAdmin === true) return true;
   if (!sec.approverRoles.length && !sec.approverUids.length) return sec.fallback === "accounting" && me.accountingEdit === true;
   return sec.approverRoles.includes(me.role) || sec.approverUids.includes(me.uid);
 }
@@ -127,7 +127,7 @@ export function stepLists(sec, step) {
  */
 export function canApproveStep(sec, step, me, requesterUid, approvedUids = []) {
   if (!me.uid || me.uid === requesterUid || approvedUids.includes(me.uid)) return false;
-  if (me.role === "admin") return true;
+  if (me.role === "admin" || me.superAdmin === true) return true;
   if (!sec.approverRoles.length && !sec.approverUids.length) return sec.fallback === "accounting" && me.accountingEdit === true;
   const { roles, uids } = stepLists(sec, step);
   if (!roles.length && !uids.length) return false;

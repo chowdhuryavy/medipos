@@ -4,7 +4,7 @@ import { billInputHtml, readBillsFrom, uploadBills, viewBills } from "../bills.j
 import { branding, shopNameFull } from "../branding.js";
 import { manageExpenseCategories, expenseCategories } from "../expense-categories.js";
 import { periodOf, closedDateCheck, assertPeriodsOpen, setOpenRange, openRange, openRangeText, isOpenMonth } from "../periods.js";
-import { onSubmit, onAction, downloadCSV, canAct, fieldError, kpiTone } from "../core.js";
+import { onSubmit, onAction, downloadCSV, canAct, fieldError, kpiTone, fullAccess } from "../core.js";
 import { printHtml, printReceipt, receiptBlock, previewReceipt, saleForPrint } from "../print.js";
 import { floatKey } from "../services.js";
 import { db, collection, doc, getDoc, getDocs, query, where, orderBy, limit, setDoc, updateDoc, deleteDoc, runTransaction, serverTimestamp } from "../firebase.js";
@@ -861,7 +861,7 @@ async function loadSegments() {
 }
 
 async function viewSegments(body) {
-  const canEdit = canWrite("accounting") || session.role === "admin";
+  const canEdit = canWrite("accounting") || fullAccess();
   const { list, t0 } = await loadSegments();
   const t0Opts = t0.map((s) => `<option value="${esc(s.code)}">${esc(s.code)} · ${esc(s.name)}</option>`).join("");
   body.innerHTML = `
@@ -1068,7 +1068,7 @@ async function refreshOpenRangeLine() {
 
 async function drawPeriods(body) {
   // The administrator, or anyone given the Close action on Accounting, sets the open range.
-  const isAdminUser = session.role === "admin" || canAct("accounting", "close");
+  const isAdminUser = fullAccess() || canAct("accounting", "close");
   const range = await openRange();
   const current = todayISO().slice(0, 7);
 

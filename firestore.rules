@@ -29,14 +29,17 @@ service cloud.firestore {
     function mustChange() {
       return myProfile().get('mustChangePassword', false) == true;
     }
+    // Full access: an administrator (role admin), or the super admin. The super admin is the superAdmin flag,
+    // whatever the role name says, so the role "superadmin" grants nothing by itself.
     function isAdmin() {
       return signedIn()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && myProfile().active == true
-        && myProfile().role == 'admin'
-        && !mustChange()
-        && otpOk()
-        && licenseOpen();
+        && (superAdminOn()
+            || (myProfile().role == 'admin'
+                && !mustChange()
+                && otpOk()
+                && licenseOpen()));
     }
     // Super admin (the app owner): a flag on the user record that only the Firebase console can set.
     // The app cannot write it, and the rules below stop an administrator from giving it or removing it.
@@ -226,11 +229,13 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || can('admin-staff', 'view'));
       // Only the super admin creates, removes, or changes the super admin flag or a super admin's record.
-      allow create: if can('admin-staff', 'add') && (request.resource.data.get('superAdmin', false) != true || superAdminOn());
+      allow create: if can('admin-staff', 'add') && (request.resource.data.get('superAdmin', false) != true || superAdminOn())
+        && (request.resource.data.get('role', '') != 'superadmin' || superAdminOn());
       allow delete: if can('admin-staff', 'delete') && (resource.data.get('superAdmin', false) != true || superAdminOn());
       // Admins manage profiles. A user may only clear their own "must change password" flag.
       allow update: if (can('admin-staff', 'edit')
-            && (superAdminOn() || (resource.data.get('superAdmin', false) != true && request.resource.data.get('superAdmin', false) != true)))
+            && (superAdminOn() || (resource.data.get('superAdmin', false) != true && request.resource.data.get('superAdmin', false) != true
+                && request.resource.data.get('role', '') != 'superadmin')))
         || (request.auth.uid == uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mustChangePassword', 'passwordChangedAt'])
             && request.resource.data.mustChangePassword == false);

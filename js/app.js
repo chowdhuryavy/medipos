@@ -12,7 +12,7 @@ import { startUpdateWatch, reloadFresh } from "./updates.js";
 import { firebaseConfig, APP_NAME, APP_VERSION } from "./config.js";
 import { designCredit } from "./credit.js";
 import { startIdleLogout, stopIdleLogout } from "./idle.js";
-import { session, roles, settings, whatsapp, icon, esc, can, loadSettings, DEFAULT_ROLES, openModal, toast, confirmBox, alertBox, withTimeout, gateButtons, todayISO, dmy, loadLicense, licenseBlocks, moduleOff, loadDayRecords } from "./core.js";
+import { session, roles, settings, whatsapp, icon, esc, can, fullAccess, SUPER_ROLE, loadSettings, DEFAULT_ROLES, openModal, toast, confirmBox, alertBox, withTimeout, gateButtons, todayISO, dmy, loadLicense, licenseBlocks, moduleOff, loadDayRecords } from "./core.js";
 import { startNotifications, toggleNotifications, runStockChecks } from "./notifications.js";
 import "./scanner.js";
 
@@ -651,7 +651,7 @@ function navGroups(items) {
 // Printed in the browser console for staff only. Administrators and the sign-in page print nothing.
 let staffWarned = false;
 function warnStaffConsole() {
-  if (staffWarned || !session || session.role === "admin") return;
+  if (staffWarned || !session || fullAccess()) return;
   staffWarned = true;
   console.log(
     "%c SECURITY WARNING %c This system is private. Unauthorised access, copying or changing of data is prohibited. Do not paste or run anything here that someone else gave you.",
@@ -1046,7 +1046,8 @@ async function handleAuthChange(user) {
       if (err.timeout) throw err; // a slow connection is not a permissions problem
       /* an inactive profile cannot read settings; the check below still applies */
     });
-    if (p.active !== true || !roles[p.role]) {
+    // The super admin role name is accepted only with the super admin flag, which only the console can set.
+    if (p.active !== true || !(roles[p.role] || (p.role === SUPER_ROLE && p.superAdmin === true))) {
       pendingMessage = `Profile is inactive or has an unknown role ("${p.role ?? "none"}"). Check active = true and role = admin in Firestore.`;
       await endStartup();
       return;
@@ -1064,7 +1065,7 @@ async function handleAuthChange(user) {
     const rolesExist = await withTimeout(loadSettings());
     // The closed-day records set the business date, so they are read before anything is drawn.
     await withTimeout(loadDayRecords()).catch(() => null);
-    if (session.role === "admin") await syncPublicBranding();
+    if (fullAccess()) await syncPublicBranding();
     // First sign-in after setup: create the role matrix from the defaults so it can be edited.
     if (!rolesExist && p.role === "admin") {
       await setDoc(doc(db, "settings", "roles"), structuredClone(DEFAULT_ROLES));

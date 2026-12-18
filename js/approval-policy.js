@@ -8,7 +8,7 @@ export { normalisePolicy, canApproveAny, canApproveStep, approvalsStillNeeded, s
 
 /** The person using the app, in the shape the shared rules expect. */
 export function me() {
-  return { uid: session.uid || "", role: session.role || "", accountingEdit: canAct("accounting", "edit") };
+  return { uid: session.uid || "", role: session.role || "", superAdmin: session.superAdmin === true, accountingEdit: canAct("accounting", "edit") };
 }
 
 export async function loadPolicy() {

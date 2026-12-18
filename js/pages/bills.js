@@ -4,7 +4,7 @@
 import { db, collection, doc, getDoc, getDocs, addDoc, deleteDoc, query, orderBy, limit, serverTimestamp, runTransaction, increment } from "../firebase.js";
 import { post } from "../api.js";
 import { withApproval } from "../approval-flow.js";
-import { onAction, esc, icon, toast, openModal, money, fmtDateTime, calcTotals, round2, audit, session, confirmBox, settings, buildJournal, todayISO, onSubmit, canAct, fieldError } from "../core.js";
+import { onAction, esc, icon, toast, openModal, money, fmtDateTime, calcTotals, round2, audit, session, confirmBox, settings, buildJournal, todayISO, onSubmit, canAct, fieldError, fullAccess } from "../core.js";
 import { reserveJv, writeVoucher } from "../journal.js";
 import { unitsOf } from "../packs.js";
 import { choosePrint, saleForPrint } from "../print.js";
@@ -251,7 +251,7 @@ const openRow = (b) => `
 
 const canDelete = () => canAct("pos", "delete");
 // Deleting a closed sale leaves its stock and journal entries in place, so only an administrator does it.
-const canDeleteSale = () => session.role === "admin";
+const canDeleteSale = () => fullAccess();
 
 /**
  * Voids a closed sale through the server, which checks the administrator's password and reverses the stock, the
