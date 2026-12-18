@@ -1302,7 +1302,7 @@ function viewRoles(body) {
       const staff = staffCount[k] || 0;
       return `
         <tr>
-          <td><strong>${esc(r.label)}</strong><small class="muted mono">${esc(k)}</small></td>
+          <td><strong>${esc(r.label)}</strong></td>
           <td class="c">${staff}</td>
           <td class="c">${Object.keys(acts).length} of ${PAGE_KEYS.length}</td>
           <td class="small muted">${esc(actionTotals(acts) || "None")}</td>
