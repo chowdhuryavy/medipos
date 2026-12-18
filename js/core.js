@@ -772,6 +772,8 @@ export function buildJournal({ date = todayISO(), memo, ref = "", lines }) {
 
 // Actions only the super admin takes. They go to superAdminLog (not the shared audit trail), and the shared Activity page hides them.
 export const SUPER_ACTIONS = ["license.update", "client.startDate", "adminAccess.update"];
+// Super admin profiles and actions are hidden from everyone except the super admin.
+export const hideSuperFrom = (rows, getProfile = (r) => r) => (session.superAdmin ? rows : rows.filter((r) => getProfile(r)?.superAdmin !== true));
 export const isSuperAction = (a) => SUPER_ACTIONS.includes(a?.action);
 /** Log of the super admin's own changes. Only the super admin can read it. */
 export async function superLog(action, details = {}) {

@@ -1,6 +1,6 @@
 import { COUNTRIES, zoneOfCountry, validZone, shopZone } from "../timezones.js";
 import { onSubmit, onAction, onDelegated, withBusy, reloadKeepingPage, fieldError } from "../core.js";
-import { setBusy, fullAccess, roleLabel, SUPER_ROLE, SUPER_ROLE_LABEL, adminDenied, hiddenFromViewer } from "../core.js";
+import { setBusy, fullAccess, roleLabel, SUPER_ROLE, SUPER_ROLE_LABEL, adminDenied, hiddenFromViewer, hideSuperFrom, isSuperAction } from "../core.js";
 import { PAPER_OPTIONS } from "../print.js";
 import { VERSION } from "../version.js";
 import { waitForLiveVersion } from "../updates.js";
@@ -146,7 +146,7 @@ export async function render(el) {
 
 async function loadStaff() {
   const snap = await getDocs(collection(db, "users"));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((x, y) => (x.name || "").localeCompare(y.name || ""));
+  return hideSuperFrom(snap.docs.map((d) => ({ id: d.id, ...d.data() })), (u) => u).sort((x, y) => (x.name || "").localeCompare(y.name || ""));
 }
 
 // One list of staff with Edit, Reset password and Delete on every person. Edit opens their access in a modal.
@@ -203,7 +203,7 @@ async function renderStaffCard(host, reload) {
 async function viewLocked(body) {
   const snap = await getDocs(collection(db, "users"));
   const locked = [];
-  snap.forEach((d) => { const p = d.data(); if (p.lockedAt) locked.push({ uid: d.id, ...p }); });
+  snap.forEach((d) => { const p = d.data(); if (p.lockedAt && (session.superAdmin || p.superAdmin !== true)) locked.push({ uid: d.id, ...p }); });
   const when = (ms) => (ms ? new Date(ms).toLocaleString([], { hourCycle: "h23" }) : "");
   body.innerHTML = `
     <section class="card">
@@ -1545,7 +1545,7 @@ function viewRoles(body) {
   // Count staff per role so the table shows how many people share each role.
   const loadStaffCounts = async () => {
     const snap = await getDocs(collection(db, "users"));
-    snap.forEach((d) => { const role = d.data().role; if (role) staffCount[role] = (staffCount[role] || 0) + 1; });
+    snap.forEach((d) => { const role = d.data().role; if (role && (session.superAdmin || d.data().superAdmin !== true)) staffCount[role] = (staffCount[role] || 0) + 1; });
   };
 
   draw();
@@ -2276,10 +2276,10 @@ async function viewAudit(body) {
     getDocs(collection(db, "users")).catch(() => null),
   ]);
   // Older entries stored the signed-in user's ID, so names are looked up from the staff list.
-  const nameOf = new Map((people?.docs || []).map((d) => [d.id, d.data().name || d.data().email || ""]));
+  const nameOf = new Map((people?.docs || []).filter((d) => session.superAdmin || d.data().superAdmin !== true).map((d) => [d.id, d.data().name || d.data().email || ""]));
   const looksLikeId = (s) => /^[A-Za-z0-9]{20,}$/.test(String(s || ""));
   const SESSION_LABELS = { "session.login": "Signed in", "session.resume": "Session resumed", "session.logout": "Signed out", "page.open": "Opened screen" };
-  const entries = snap.docs.map((d) => {
+  const entries = snap.docs.filter((d) => session.superAdmin || !isSuperAction(d.data())).map((d) => {
     const a = d.data();
     const when = a.at?.toDate ? a.at.toDate() : a.at ? new Date(a.at) : new Date();
     const action = String(a.action || "");
@@ -2636,10 +2636,11 @@ async function viewHealth(body) {
     });
     await check("Administrator accounts", async () => {
       const snap = await getDocs(query(collection(db, "users"), where("role", "==", "admin"), where("active", "==", true)));
-      if (snap.size === 0) return { status: "fail", detail: "No active administrator" };
-      return snap.size === 1
+      const count = hideSuperFrom(snap.docs, (d) => d.data()).length;
+      if (count === 0) return { status: "fail", detail: "No active administrator" };
+      return count === 1
         ? { status: "warn", detail: "One active administrator. Add a second one as a backup." }
-        : { status: "ok", detail: `${snap.size} active administrators` };
+        : { status: "ok", detail: `${count} active administrators` };
     });
     await check("Shop settings", async () => {
       const snap = await getDoc(doc(db, "settings", "general"));
