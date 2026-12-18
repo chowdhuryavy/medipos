@@ -987,6 +987,11 @@ async function handleAuthChange(user) {
       await endStartup();
       return;
     }
+    // Temporary password first: a new account cannot read the saved role list until it sets its own password, so this comes before the role check.
+    if (p.active === true && p.mustChangePassword === true) {
+      showForcePasswordChange(user);
+      return;
+    }
     // Load the saved role list first, so roles the admin created (not only the built-in ones) are recognised.
     await withTimeout(loadSettings()).catch((err) => {
       if (err.timeout) throw err; // a slow connection is not a permissions problem
@@ -1000,11 +1005,6 @@ async function handleAuthChange(user) {
     }
     // A correct sign-in clears any wrong-password count from earlier attempts.
     if ((p.failedLogins || 0) > 0) post("/api/auth/login-lock", { action: "ok" }, { secure: true }).catch(() => { /* try again next sign-in */ });
-    // Temporary password: nothing else is available until the user sets their own.
-    if (p.mustChangePassword === true) {
-      showForcePasswordChange(user);
-      return;
-    }
     if (p.requireOtp === true && !(await withTimeout(codePassed(user)))) return showSignInCode(user);
     const splashShownAt = Date.now();
     showSplash(root, "Loading your workspace…");
