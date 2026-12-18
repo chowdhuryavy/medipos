@@ -214,7 +214,7 @@ async function viewUsers(body) {
 }
 
 function roleOptions(selected) {
-  const opts = Object.entries(roles).filter(([k]) => k !== SUPER_ROLE).map(([k, r]) => `<option value="${k}" ${k === selected ? "selected" : ""}>${esc(r.label)}</option>`);
+  const opts = Object.entries(roles).filter(([k]) => k !== SUPER_ROLE && (k !== "admin" || k === selected)).map(([k, r]) => `<option value="${k}" ${k === selected ? "selected" : ""}>${esc(r.label)}</option>`);
   // The super admin role is listed only for a person who already has it, so it is never picked by mistake.
   if (selected === SUPER_ROLE) opts.push(`<option value="${SUPER_ROLE}" selected>${esc(roleLabel(SUPER_ROLE))}</option>`);
   return opts.join("");
@@ -259,7 +259,8 @@ function openUserForm(u, reload) {
           if (phone) extra.phone = phone;
           if (Object.keys(extra).length) await updateDoc(doc(db, "users", created.uid), extra);
         } else {
-          await updateDoc(doc(db, "users", u.id), { name, role, active, requireOtp, phone, updatedAt: serverTimestamp() });
+          // A super admin's role is never changed from here, so saving the form cannot turn the owner back into a property admin.
+          await updateDoc(doc(db, "users", u.id), { name, ...(u.superAdmin === true ? {} : { role }), active, requireOtp, phone, updatedAt: serverTimestamp() });
           await audit("user.update", { id: u.id, role, active, requireOtp });
         }
         toast("Saved", "success");
@@ -1293,7 +1294,8 @@ function viewRoles(body) {
     .join(" · ");
 
   const draw = () => {
-    const rows = Object.keys(working).filter((k) => k !== SUPER_ROLE || session.superAdmin).map((k) => {
+    // The role list shows only the super admin role (from the database). The administrator role is kept for sign-in and the rules, but not listed.
+    const rows = Object.keys(working).filter((k) => k === SUPER_ROLE && session.superAdmin).map((k) => {
       const locked = k === "admin" || k === SUPER_ROLE;
       const r = working[k];
       const acts = locked ? actionsFromLists(PAGE_KEYS, WRITE_AREAS) : (r.actions || actionsFromLists(r.pages || [], r.write || []));
@@ -1685,7 +1687,7 @@ async function openStaffAccess(uid, reload) {
 function renderStaffAccess(root, u, { close, reload }) {
   const uid = u.id;
   // The super admin role is never offered in the staff role list: only the owner's own record shows it.
-  const roleKeys = Object.keys(roles).filter((k) => k !== SUPER_ROLE || u.role === SUPER_ROLE);
+  const roleKeys = Object.keys(roles).filter((k) => k === u.role || (k !== SUPER_ROLE && k !== "admin"));
   const isSelf = uid === session.uid;
   const ACT_LABEL = { view: "View", add: "Add", edit: "Edit", delete: "Delete", print: "Print", close: "Close" };
   const AREA_ACTS = ["add", "edit", "delete"];
