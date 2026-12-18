@@ -255,66 +255,72 @@ export async function render(el) {
       groups: (navLayout.groups || DEFAULT_NAV_GROUPS.map(([label, keys]) => ({ label, keys }))).map((g) => ({ label: g.label, keys: [...g.keys] })),
     };
   }
+  // Navigation is split into its own tabs: the phone bottom bar, one tab per sidebar group, and Under More.
+  // Each tab shows only its own screens, so nothing needs a long scroll. One Save and one Reset sit at the top.
+  let navTab = "bottom";
+  const navTabs = () => [["bottom", "Phone bottom bar"], ...navDraft.groups.map((g, gi) => [`g${gi}`, g.label || `Group ${gi + 1}`]), ["more", "Under More"]];
   function paintNavigation() {
     initNavDraft();
     const placed = new Set(navDraft.groups.flatMap((g) => g.keys));
     const under = navPages().filter((k) => !placed.has(k));
     const onBar = new Set(navDraft.bottom);
     const addable = navPages().filter((k) => !onBar.has(k));
+    const tabs = navTabs();
+    if (!tabs.some(([k]) => k === navTab)) navTab = "bottom";
     const upDown = (act, i, n, extra = "") => `
       <button type="button" class="btn ghost sm" data-nav="${act}-up" data-i="${i}" ${extra} ${i === 0 ? "disabled" : ""} aria-label="Move up">▲</button>
       <button type="button" class="btn ghost sm" data-nav="${act}-down" data-i="${i}" ${extra} ${i >= n - 1 ? "disabled" : ""} aria-label="Move down">▼</button>`;
+    const moveTo = (k, from) => `
+      <select class="sa-select" data-nav-move="${k}" data-from="${from}" aria-label="Move to">
+        <option value="">Move…</option>
+        ${navDraft.groups.map((o, oi) => oi === from ? "" : `<option value="${oi}">${esc(o.label)}</option>`).join("")}
+        ${from >= 0 ? `<option value="more">Under More</option>` : ""}
+      </select>`;
+    const bottomPanel = `
+      <h4 class="sa-subhead">Phone bottom bar</h4>
+      <p class="sa-label">Up to ${MOBILE_MAX_TABS} screens sit on the bottom bar, in this order. Every other screen opens from More.</p>
+      ${navDraft.bottom.length ? navDraft.bottom.map((k, i) => `
+        <div class="sa-row"><div><strong>${esc(i + 1)}. ${esc(navTitle(k))}</strong><small>${esc(k)}</small></div>
+          <div class="sa-bulk">${upDown("bottom", i, navDraft.bottom.length)}
+            <button type="button" class="btn ghost sm" data-nav="bottom-remove" data-i="${i}">Remove</button></div></div>`).join("")
+        : `<p class="muted small">Nothing chosen: the first ${MOBILE_MAX_TABS} screens of the sidebar are used.</p>`}
+      ${navDraft.bottom.length < MOBILE_MAX_TABS && addable.length ? `
+        <div class="sa-row"><select id="nav-bottom-add" class="sa-select">${addable.map((k) => `<option value="${k}">${esc(navTitle(k))}</option>`).join("")}</select>
+          <button type="button" class="btn ghost sm" data-nav="bottom-add">Add to bottom bar</button></div>` : ""}`;
+    const groupPanel = (gi) => {
+      const g = navDraft.groups[gi];
+      if (!g) return "";
+      return `
+        <div class="sa-section">
+          <div class="sa-row sa-section-head">
+            <div style="flex:1"><input class="sa-search" data-nav-label="${gi}" value="${esc(g.label)}" aria-label="Group name" /></div>
+            <div class="sa-bulk">${upDown("group", gi, navDraft.groups.length)}
+              <button type="button" class="btn ghost sm" data-nav="group-del" data-i="${gi}">Delete group</button></div>
+          </div>
+          ${g.keys.length ? g.keys.map((k, ki) => `
+            <div class="sa-row"><div><strong>${esc(navTitle(k))}</strong><small>${esc(k)}</small></div>
+              <div class="sa-bulk">${upDown("item", ki, g.keys.length, `data-g="${gi}"`)}${moveTo(k, gi)}</div></div>`).join("")
+            : `<p class="muted small">No screens in this group yet. Move a screen here from another tab.</p>`}
+        </div>`;
+    };
+    const morePanel = `
+      <h4 class="sa-subhead">Under More</h4>
+      <p class="sa-label">Screens in no group. Move one into a group to show it in the sidebar.</p>
+      ${under.length ? under.map((k) => `
+        <div class="sa-row"><div><strong>${esc(navTitle(k))}</strong><small>${esc(k)}</small></div>${moveTo(k, -1)}</div>`).join("") : `<p class="muted small">Every screen is in a group.</p>`}`;
+    const panel = navTab === "bottom" ? bottomPanel : navTab === "more" ? morePanel : groupPanel(Number(navTab.slice(1)));
     return `
       <section class="sa-panel">
-        <p class="sa-label">Changes here apply to every staff member. Save to publish. Reset puts back the built-in layout.</p>
+        <p class="sa-label">Changes apply to every staff member once saved. Reset puts back the built-in layout.</p>
         <div class="form-actions sa-top-actions">
           <button type="button" class="btn ghost" data-nav="reset">Reset to built-in layout</button>
           <button type="button" class="btn primary" data-nav="save">Save navigation</button>
         </div>
-        <h4 class="sa-subhead">Phone bottom bar</h4>
-        <p class="sa-label">Up to ${MOBILE_MAX_TABS} screens sit on the bottom bar, in this order. Every other screen opens from More.</p>
-        ${navDraft.bottom.length ? navDraft.bottom.map((k, i) => `
-          <div class="sa-row"><div><strong>${esc(i + 1)}. ${esc(navTitle(k))}</strong><small>${esc(k)}</small></div>
-            <div class="sa-bulk">${upDown("bottom", i, navDraft.bottom.length)}
-              <button type="button" class="btn ghost sm" data-nav="bottom-remove" data-i="${i}">Remove</button></div></div>`).join("")
-          : `<p class="muted small">Nothing chosen: the first ${MOBILE_MAX_TABS} screens of the sidebar are used.</p>`}
-        ${navDraft.bottom.length < MOBILE_MAX_TABS && addable.length ? `
-          <div class="sa-row"><select id="nav-bottom-add" class="sa-select">${addable.map((k) => `<option value="${k}">${esc(navTitle(k))}</option>`).join("")}</select>
-            <button type="button" class="btn ghost sm" data-nav="bottom-add">Add to bottom bar</button></div>` : ""}
-
-        <h4 class="sa-subhead">Sidebar groups</h4>
-        <p class="sa-label">Groups and the screens in them, in this order. A screen in no group is listed under More.</p>
-        ${navDraft.groups.map((g, gi) => `
-          <div class="sa-section">
-            <div class="sa-row sa-section-head">
-              <div style="flex:1"><input class="sa-search" data-nav-label="${gi}" value="${esc(g.label)}" aria-label="Group name" /></div>
-              <div class="sa-bulk">${upDown("group", gi, navDraft.groups.length)}
-                <button type="button" class="btn ghost sm" data-nav="group-del" data-i="${gi}">Delete group</button></div>
-            </div>
-            ${g.keys.length ? g.keys.map((k, ki) => `
-              <div class="sa-row"><div><strong>${esc(navTitle(k))}</strong><small>${esc(k)}</small></div>
-                <div class="sa-bulk">${upDown("item", ki, g.keys.length, `data-g="${gi}"`)}
-                  <select class="sa-select" data-nav-move="${k}" data-from="${gi}" aria-label="Move to">
-                    <option value="">Move…</option>
-                    ${navDraft.groups.map((o, oi) => oi === gi ? "" : `<option value="${oi}">${esc(o.label)}</option>`).join("")}
-                    <option value="more">Under More</option>
-                  </select></div></div>`).join("")
-              : `<p class="muted small">No screens in this group yet.</p>`}
-          </div>`).join("")}
-        <div class="sa-row"><button type="button" class="btn ghost sm" data-nav="group-add">Add group</button></div>
-
-        <h4 class="sa-subhead">Under More (not in any group)</h4>
-        ${under.length ? under.map((k) => `
-          <div class="sa-row"><div><strong>${esc(navTitle(k))}</strong><small>${esc(k)}</small></div>
-            <select class="sa-select" data-nav-move="${k}" data-from="-1" aria-label="Move to">
-              <option value="">Move…</option>
-              ${navDraft.groups.map((o, oi) => `<option value="${oi}">${esc(o.label)}</option>`).join("")}
-            </select></div>`).join("") : `<p class="muted small">Every screen is in a group.</p>`}
-
-        <div class="form-actions">
-          <button type="button" class="btn ghost" data-nav="reset">Reset to built-in layout</button>
-          <button type="button" class="btn primary" data-nav="save">Save navigation</button>
+        <div class="sa-nav sa-navtabs" role="tablist">
+          ${tabs.map(([k, l]) => `<button type="button" class="sa-navbtn ${k === navTab ? "active" : ""}" data-navtab="${k}" role="tab">${esc(l)}</button>`).join("")}
+          <button type="button" class="sa-navbtn" data-nav="group-add">+ Add group</button>
         </div>
+        ${panel}
       </section>`;
   }
   const redrawNav = () => { body.innerHTML = paintNavigation(); };
@@ -333,7 +339,7 @@ export async function render(el) {
     else if (act === "group-up") swap(navDraft.groups, i, i - 1);
     else if (act === "group-down") swap(navDraft.groups, i, i + 1);
     else if (act === "group-del") navDraft.groups.splice(i, 1);
-    else if (act === "group-add") navDraft.groups.push({ label: `Group ${navDraft.groups.length + 1}`, keys: [] });
+    else if (act === "group-add") { navDraft.groups.push({ label: `Group ${navDraft.groups.length + 1}`, keys: [] }); navTab = `g${navDraft.groups.length - 1}`; }
     else if (act === "item-up") swap(navDraft.groups[g].keys, i, i - 1);
     else if (act === "item-down") swap(navDraft.groups[g].keys, i, i + 1);
     else if (act === "reset") { navDraft = null; initNavDraft(); saveNavigation(true); return; }
@@ -461,6 +467,8 @@ export async function render(el) {
   });
 
   el.addEventListener("click", (e) => {
+    const navTabBtn = e.target.closest("[data-navtab]");
+    if (navTabBtn && view === "navigation") { navTab = navTabBtn.dataset.navtab; redrawNav(); return; }
     const navBtn = e.target.closest("[data-nav]");
     if (navBtn && navDraft !== undefined && view === "navigation") { handleNav(navBtn); return; }
     const lockBulk = e.target.closest("[data-lock-section]");
