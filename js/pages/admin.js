@@ -1159,7 +1159,8 @@ const PAGE_KEYS = Object.keys(PAGE_NAMES);
 const viewerSees = (p) => !hiddenFromViewer(p) && (fullAccess() || canAct(p, "view"));
 // A screen the super admin has switched off (Locked settings or the Administration tabs) is not shown in any role's permissions, for any viewer.
 const switchedOff = (p) => (adminAccess.modulesOff || []).includes(p) || (p.startsWith("admin-") && adminAccess.tabs?.[p] === false);
-const VISIBLE_KEYS = () => PAGE_KEYS.filter((p) => !switchedOff(p) && viewerSees(p));
+// The super admin sees every screen, including switched-off ones, so it can manage them. Anyone else does not see switched-off screens.
+const VISIBLE_KEYS = () => PAGE_KEYS.filter((p) => viewerSees(p) && (session.superAdmin || !switchedOff(p)));
 const ROLE_ACT_LABEL = { view: "View", add: "Add", edit: "Edit", delete: "Delete", print: "Print", close: "Close" };
 const AREA_ACTS = ["add", "edit", "delete"];
 const slugRole = (name) => String(name).trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30);
@@ -1301,13 +1302,15 @@ function viewRoles(body) {
       const locked = k === "admin" || k === SUPER_ROLE;
       const r = working[k];
       const acts = locked ? actionsFromLists(PAGE_KEYS, WRITE_AREAS) : (r.actions || actionsFromLists(r.pages || [], r.write || []));
+      // Super admin has every screen. Any other role can use only the screens the super admin has not switched off.
+      const rowKeys = k === SUPER_ROLE ? PAGE_KEYS : PAGE_KEYS.filter((p) => !switchedOff(p));
       const staff = staffCount[k] || 0;
       return `
         <tr>
           <td><strong>${esc(r.label)}</strong></td>
           <td class="c">${staff}</td>
-          <td class="c">${VISIBLE_KEYS().filter((p) => acts[p]).length} of ${VISIBLE_KEYS().length}</td>
-          <td class="small muted">${esc(actionTotals(Object.fromEntries(Object.entries(acts).filter(([p]) => !switchedOff(p)))) || "None")}</td>
+          <td class="c">${rowKeys.filter((p) => acts[p]).length} of ${rowKeys.length}</td>
+          <td class="small muted">${esc(actionTotals(Object.fromEntries(Object.entries(acts).filter(([p]) => rowKeys.includes(p)))) || "None")}</td>
           <td class="c">
             <button class="btn ghost sm" type="button" data-edit-role="${esc(k)}">${icon("edit")}<span>${locked ? "View" : "Edit"}</span></button>
             ${locked ? "" : `<button class="icon-btn sm hover-danger" type="button" data-del-role="${esc(k)}" aria-label="Delete role ${esc(r.label)}" title="${staff ? "Move staff to another role first" : "Delete role"}">${icon("trash")}</button>`}
