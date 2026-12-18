@@ -10,11 +10,17 @@ let asked = false;
 let retryTimer = null;
 let failures = 0;
 let haveRecords = false;
+// Held while a day is being closed, so the prompt does not appear in the middle of that screen (the page reloads after it).
+let held = false;
+export function holdEodPrompt(on) {
+  held = !!on;
+  if (!on) askEndOfDay();
+}
 const MAX_FAILURES_BEFORE_CLOCK = 3;
 
 // Only asked once the closed-day list has been read. Before that, the start date or the clock is only a guess.
 function askEndOfDay() {
-  if (!haveRecords) return;
+  if (!haveRecords || held) return;
   const p = endOfDayPending();
   if (!p || asked) return;
   asked = true;

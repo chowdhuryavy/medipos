@@ -2,7 +2,7 @@ import { shopZone, shiftISO } from "../js/timezones.js";
 import { businessDateFrom, clampToStart, isDay, RECORD_WINDOW_DAYS, clockBusinessDate, nightRunDue } from "../js/business-date.js";
 // Night close: once a day is closed, its POS records (sales, returns, voids and cash shifts) are frozen.
 // Only someone with Close day or Reopen day (Night close on the Role access screen) can change that.
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldValue, FieldPath } from "firebase-admin/firestore";
 import { adminDb } from "./firebase-admin.js";
 import { httpError } from "./errors.js";
 import { localNow } from "./report-job.js";
@@ -43,6 +43,14 @@ async function summarize(db, date) {
   return { sales: sales.size, gross, returns: refunds, voids, net: round2(gross - refunds - voids), byMethod };
 }
 
+const fromISO = (iso) => { const [y, m, d] = String(iso).split("-"); return `${d}/${m}/${y}`; };
+
+/** Closed days after this date (latest first). A day can be reopened only when none of them is still closed. */
+async function closedAfter(db, date) {
+  const snap = await db.collection("nightCloses").where(FieldPath.documentId(), ">", date).get();
+  return snap.docs.filter((d) => d.data().status === "closed").map((d) => d.id).sort().reverse();
+}
+
 /** Closes or reopens one business day. body: { op: "close" | "reopen", date, reason }. canDo(page, act) checks the role's buttons. */
 export async function processNightClose(staff, body, canDo) {
   const op = body.op === "reopen" ? "reopen" : body.op === "close" ? "close" : "";
@@ -78,6 +86,8 @@ export async function processNightClose(staff, body, canDo) {
   if (!(await canDo("nightclose", "reopenDay"))) throw httpError(403, "You do not have permission to reopen a day.");
   const reason = String(body.reason || "").trim();
   if (reason.length < 3) throw httpError(400, "Write the reason for reopening (at least 3 letters).");
+  const later = await closedAfter(db, date);
+  if (later.length) throw httpError(409, `${fromISO(date)} can be reopened only after the later closed days are reopened, latest first: ${later.map(fromISO).join(", ")}.`);
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists || snap.data().status !== "closed") throw httpError(400, `${date} is not closed.`);

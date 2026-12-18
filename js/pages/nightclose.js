@@ -1,11 +1,12 @@
 // Night close, in three tabs: End of day report (view, preview, print), End of day process (close and reopen days,
 // with a review first), and Reopen log (every reopening, with its reason).
 import { db, collection, doc, getDoc, getDocs, query, where, orderBy, limit } from "../firebase.js";
-import { onAction, esc, money, icon, toast, confirmBox, openModal, todayISO, calendarToday, settings, session, dmy, shopZoneNow, setDayRecords } from "../core.js";
+import { onAction, esc, money, icon, toast, confirmBox, alertBox, openModal, todayISO, calendarToday, settings, session, dmy, shopZoneNow, setDayRecords } from "../core.js";
 import { post } from "../api.js";
 import { dateIn, minutesIn, shiftISO } from "../timezones.js";
 import { nightRunDue } from "../business-date.js";
 import { branding, shopNameFull } from "../branding.js";
+import { holdEodPrompt } from "../day-watch.js";
 
 /** A day as DD/MM/YYYY, for display only. Stored and linked values stay as YYYY-MM-DD. */
 const slashDate = (iso) => { const [y, m, d] = String(iso || "").split("-"); return y ? `${d}/${m}/${y}` : ""; };
@@ -47,7 +48,8 @@ export async function render(el) {
     <div id="nc-view"><p class="muted">Loading…</p></div>`;
   el.querySelectorAll("[data-nctab]").forEach((b) => b.addEventListener("click", () => showTab(el, b.dataset.nctab)));
   const loaded = await loadCloses(el);
-  if (!loaded) return;
+  // The page may have been left while the records loaded.
+  if (!loaded || !el.querySelector("#nc-view")) return;
   setToday(el);
   nightRunWarning().then((msg) => {
     const p = el.querySelector("#nc-nightwarn");
@@ -72,7 +74,8 @@ async function loadCloses(el) {
     setDayRecords(new Map([...closes].map(([id, d]) => [id, d.status])));
     return true;
   } catch (err) {
-    el.querySelector("#nc-view").innerHTML = `<p class="muted">${esc(err.message)}</p>`;
+    const view = el.querySelector("#nc-view");
+    if (view) view.innerHTML = `<p class="muted">${esc(err.message)}</p>`;
     return false;
   }
 }
@@ -80,6 +83,8 @@ async function loadCloses(el) {
 /** Reloads the day records and redraws the tab that is open. The business date is worked out again, so a closed day moves on. */
 async function refresh(el) {
   await loadCloses(el);
+  // The page may have been left while the records loaded: then there is nothing to draw.
+  if (!el.querySelector("#nc-view")) return;
   setToday(el);
   showTab(el, active);
 }
@@ -119,6 +124,7 @@ function showTab(el, tab, { quiet = false } = {}) {
   active = tab;
   el.querySelectorAll("[data-nctab]").forEach((b) => b.classList.toggle("active", b.dataset.nctab === tab));
   const view = el.querySelector("#nc-view");
+  if (!view) return; // The page was left before this tab could be drawn.
   if (tab === "report") return reportView(el, view);
   if (tab === "process") {
     processView(el, view);
@@ -615,6 +621,7 @@ function openReview(el, date) {
         st[5].state = "running";
         draw(working);
         timer = setInterval(() => { if (box.isConnected && st.some((x) => x.state === "running")) draw(working); }, 1000);
+        holdEodPrompt(true);
         const r = await post("/api/till", { action: "nightclose", op: "close", date, warnings: [] }, { secure: true });
         clearInterval(timer);
         const net = money(r.summary?.net || 0);
@@ -628,6 +635,7 @@ function openReview(el, date) {
         setTimeout(() => { location.hash = "#/dashboard"; location.reload(); }, 1500);
       } catch (err) {
         clearInterval(timer);
+        holdEodPrompt(false);
         st.forEach((x) => { if (x.state === "running") x.state = "failed"; });
         // Each stop from the server gets a button to the screen that fixes it. The process comes back from that screen.
         const msg = String(err.message || "");
@@ -642,7 +650,26 @@ function openReview(el, date) {
   });
 }
 
-function reopenDay(el, date) {
+// Days after this one that are still closed. They must be reopened first, latest first.
+async function closedAfter(date) {
+  try {
+    const snap = await getDocs(query(collection(db, "nightCloses"), where("date", ">", date)));
+    return snap.docs.map((d) => d.data()).filter((r) => r.status === "closed").map((r) => r.date).sort().reverse();
+  } catch {
+    return []; // If the page cannot read the days, the server still refuses the reopen in the wrong order.
+  }
+}
+
+async function reopenDay(el, date) {
+  const later = await closedAfter(date);
+  if (later.length) {
+    alertBox({
+      title: "Reopen the later days first",
+      tone: "warn",
+      message: `${slashDate(date)} can be reopened only after the later closed days are reopened, latest first: ${later.map(slashDate).join(", ")}.`,
+    });
+    return;
+  }
   openModal(`Reopen ${slashDate(date)}`, `
     <form id="nc-reopen" class="form-grid">
       <p class="muted small span-2">The day becomes editable again. Make the adjustments, then run the end of day process once more.</p>
