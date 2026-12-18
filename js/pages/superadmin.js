@@ -359,9 +359,9 @@ export async function render(el) {
       await setDoc(doc(db, "settings", "navigation"), { bottom, groups, updatedAt: serverTimestamp(), updatedBy: session.name || "" });
       Object.assign(navLayout, { bottom: bottom?.length ? bottom : null, groups: groups?.length ? groups : null });
       await superLog("navigation.update", { reset: !!toDefault, bottom: bottom ? bottom.length : 0, groups: groups ? groups.length : 0 });
-      toast(toDefault ? "Navigation reset to the built-in layout" : "Navigation saved. Staff see it the next time they open the app.", "success");
-      navDraft = null;
-      redrawNav();
+      toast(toDefault ? "Navigation reset. Reloading to apply it." : "Navigation saved. Reloading to apply it.", "success");
+      // The sidebar and bottom bar are built once at start, so reload to show the new layout here as well as on every device.
+      setTimeout(() => location.reload(), 1200);
     } catch (err) {
       toast(err.message, "error");
     }

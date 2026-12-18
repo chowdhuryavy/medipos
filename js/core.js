@@ -301,12 +301,13 @@ export async function loadSettings() {
     getDoc(doc(db, "settings", "adminAccess")).catch(() => null),
     getDoc(doc(db, "settings", "navigation")).catch(() => null),
   ]);
+  // Helpers come first: they are used below, and a const used before its line throws and stops start-up.
+  const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? { ...v } : {});
+  const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
   const nav = nv?.exists() ? nv.data() : {};
   const groupsIn = Array.isArray(nav.groups) ? nav.groups.filter((x) => x && typeof x.label === "string" && Array.isArray(x.keys)).map((x) => ({ label: x.label, keys: list(x.keys) })) : null;
   Object.assign(navLayout, { bottom: Array.isArray(nav.bottom) ? list(nav.bottom) : null, groups: groupsIn?.length ? groupsIn : null });
   const ad = a?.exists() ? a.data() : {};
-  const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? { ...v } : {});
-  const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
   Object.assign(adminAccess, { tabs: obj(ad.tabs), denyActions: obj(ad.denyActions), lockedSettings: list(ad.lockedSettings), modulesOff: list(ad.modulesOff) });
   Object.assign(settings, structuredClone(DEFAULT_SETTINGS), g.exists() ? g.data() : {});
   applyAppFont();
