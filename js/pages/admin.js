@@ -17,7 +17,7 @@ import { shopLabel, branding } from "../branding.js";
 import { nextExpenseCode, expenseCategories } from "../expense-categories.js";
 import { showRouteLoader, hideRouteLoader, LOADING_STYLES } from "../splash.js";
 import {
-  session, roles, DEFAULT_ROLES, WRITE_AREAS, settings, DEFAULT_SETTINGS, esc, icon, toast, openModal, confirmBox, alertBox,
+  session, adminTabAllowed, roles, DEFAULT_ROLES, WRITE_AREAS, settings, DEFAULT_SETTINGS, esc, icon, toast, openModal, confirmBox, alertBox,
   audit, ensureChartOfAccounts, fmtDateTime, money, ACTIONS, AREA_OF_PAGE, actionsFromLists, actOn, canAct, BUTTONS, BUTTON_LABEL,
 } from "../core.js";
 
@@ -80,7 +80,7 @@ const GROUPS = [
   { key: "whatsapp", label: "WhatsApp", icon: "whatsapp", tabs: ["whatsapp"] },
 ];
 const TAB_INFO = Object.fromEntries(TABS.map(([k, l, ic]) => [k, { label: l, icon: ic }]));
-const tabShown = (k) => session.role === "admin" || canAct(TAB_PAGE[k], "view");
+const tabShown = (k) => session.superAdmin || (session.role === "admin" ? adminTabAllowed(TAB_PAGE[k]) : canAct(TAB_PAGE[k], "view"));
 const SHOWN_GROUPS = GROUPS.map((g) => ({ ...g, shown: g.tabs.filter(tabShown) })).filter((g) => g.shown.length);
 
 export async function render(el) {

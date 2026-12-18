@@ -107,7 +107,29 @@ export const ADMIN_SCREENS = [...new Set([...DEFAULT_ROLES.admin.pages, "import"
 // Filled by loadSettings() from settings/roles in Firestore; edited by the admin.
 export const roles = structuredClone(DEFAULT_ROLES);
 
-export const session = { uid: null, name: "", email: "", role: null, access: null, branch: "" };
+export const session = { uid: null, name: "", email: "", role: null, access: null, branch: "", superAdmin: false };
+// Licence (settings/license, readable before sign-in, so the loading screens can show it) and the Administration areas the
+// super admin has switched off for property admin (settings/adminAccess). Super admin is never restricted.
+export const license = { expiresAtMs: 0, expiresOn: "", keepPages: ["reports", "salesreports"], loaded: false };
+export const adminAccess = { tabs: {} };
+export const licenseState = (now = Date.now()) => {
+  const ms = license.expiresAtMs || 0;
+  if (!ms) return { set: false, expired: false, daysLeft: null, expiresOn: "" };
+  return { set: true, expired: now > ms, daysLeft: Math.ceil((ms - now) / 86400000), expiresOn: license.expiresOn };
+};
+// True when this person may not open the page because the licence has expired (super admin and kept screens excepted).
+export const licenseBlocks = (page) => licenseState().expired && !session.superAdmin && !license.keepPages.includes(page);
+// Property admin may open an Administration area unless the super admin switched it off.
+export const adminTabAllowed = (page) => session.superAdmin || adminAccess.tabs?.[page] !== false;
+export async function loadLicense() {
+  const snap = await getDoc(doc(db, "settings", "license")).catch(() => null);
+  const d = snap?.exists() ? snap.data() : {};
+  license.expiresAtMs = Number(d.expiresAtMs) || 0;
+  license.expiresOn = typeof d.expiresOn === "string" ? d.expiresOn : "";
+  license.keepPages = Array.isArray(d.keepPages) ? d.keepPages : ["reports", "salesreports"];
+  license.loaded = true;
+  return license;
+}
 // A person's own screens and areas (set by an administrator) replace the role's lists; null means the role's lists apply.
 export const effectivePages = () => session.role === "admin" ? ADMIN_SCREENS : (session.access?.pages ?? roles[session.role]?.pages ?? []);
 export const effectiveWrite = () => session.role === "admin" ? [...WRITE_AREAS] : (session.access?.write ?? roles[session.role]?.write ?? []);
@@ -244,11 +266,13 @@ export function withTimeout(promise, ms = 15000) {
 /** Loads shop settings and role permissions from Firestore, merged over the defaults. */
 export async function loadSettings() {
   // The three settings documents are read together, so start-up waits for one round trip, not three.
-  const [g, w, r] = await Promise.all([
+  const [g, w, r, a] = await Promise.all([
     getDoc(doc(db, "settings", "general")),
     getDoc(doc(db, "settings", "whatsapp")).catch(() => null),
     getDoc(doc(db, "settings", "roles")),
+    getDoc(doc(db, "settings", "adminAccess")).catch(() => null),
   ]);
+  adminAccess.tabs = a?.exists() && a.data().tabs && typeof a.data().tabs === "object" ? { ...a.data().tabs } : {};
   Object.assign(settings, structuredClone(DEFAULT_SETTINGS), g.exists() ? g.data() : {});
   applyAppFont();
   const wd = w?.exists() ? w.data() : {};

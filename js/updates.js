@@ -52,7 +52,7 @@ function showBanner(latest) {
  * see the newer version again. So the shell is removed first; the reload fetches every file from the server,
  * and the app registers its shell again on the way back.
  */
-async function reloadFresh() {
+export async function reloadFresh() {
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
     if (reg) await reg.unregister();

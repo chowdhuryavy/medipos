@@ -35,7 +35,43 @@ service cloud.firestore {
         && myProfile().active == true
         && myProfile().role == 'admin'
         && !mustChange()
+        && otpOk()
+        && licenseOpen();
+    }
+    // Super admin (the app owner): a flag on the user record that only the Firebase console can set.
+    // The app cannot write it, and the rules below stop an administrator from giving it or removing it.
+    function superAdminOn() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && myProfile().active == true
+        && myProfile().get('superAdmin', false) == true
+        && !mustChange()
         && otpOk();
+    }
+    // The licence (settings/license): expiresAtMs is the end of the last licensed day, in milliseconds since 1970.
+    // keepPages lists the screens that stay open to view after expiry (default: reports only).
+    function licenseDoc() {
+      return exists(/databases/$(database)/documents/settings/license)
+        ? get(/databases/$(database)/documents/settings/license).data : {};
+    }
+    function licenseExpired() {
+      return 'expiresAtMs' in licenseDoc() && request.time.toMillis() > licenseDoc().expiresAtMs;
+    }
+    // Open means not expired, or the person is super admin (who can always work and renew).
+    function licenseOpen() {
+      return superAdminOn() || !licenseExpired();
+    }
+    function keepPages() {
+      return licenseDoc().get('keepPages', ['reports', 'salesreports']);
+    }
+    // Administration tabs can be switched off for administrators by the super admin (settings/adminAccess.tabs).
+    // Pages starting with admin- are the only ones affected. Super admin is never restricted.
+    function grantOpen(page) {
+      return superAdminOn()
+        || !page.matches('^admin-.*')
+        || (exists(/databases/$(database)/documents/settings/adminAccess)
+            ? get(/databases/$(database)/documents/settings/adminAccess).data.get('tabs', {}).get(page, true) == true
+            : true);
     }
     // Active staff whose role exists in settings/roles. Admins do not need the roles document,
     // so an admin can always sign in and create it.
@@ -74,12 +110,15 @@ service cloud.firestore {
     // The one check every rule uses: may this active person do this action on this screen?
     // page = a screen name (pos, inventory, purchasing, partners, accounting, reports, returns, dashboard ...)
     // act  = "view" | "add" | "edit" | "delete" | "print"
+    // After the licence expires, only the screens in keepPages can be viewed (by anyone, not only administrators).
     function can(page, act) {
-      return isAdmin() || (isActive() && (
-        actionsOf() != null
-          ? (page in actionsOf() && act in actionsOf()[page])
-          : ((act == 'view' || act == 'print') ? page in listPages() : page in listWrite())
-      ));
+      return grantOpen(page)
+        && (licenseOpen() || (act == 'view' && page in keepPages()))
+        && (isAdmin() || (isActive() && (
+          actionsOf() != null
+            ? (page in actionsOf() && act in actionsOf()[page])
+            : ((act == 'view' || act == 'print') ? page in listPages() : page in listWrite())
+        )));
     }
     // Shorthands kept for readability in the rules below.
     function canPage(page) {
@@ -164,10 +203,12 @@ service cloud.firestore {
     // ───── staff ─────
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || can('admin-staff', 'view'));
-      allow create: if can('admin-staff', 'add');
-      allow delete: if can('admin-staff', 'delete');
+      // Only the super admin creates, removes, or changes the super admin flag or a super admin's record.
+      allow create: if can('admin-staff', 'add') && (request.resource.data.get('superAdmin', false) != true || superAdminOn());
+      allow delete: if can('admin-staff', 'delete') && (resource.data.get('superAdmin', false) != true || superAdminOn());
       // Admins manage profiles. A user may only clear their own "must change password" flag.
-      allow update: if can('admin-staff', 'edit')
+      allow update: if (can('admin-staff', 'edit')
+            && (superAdminOn() || (resource.data.get('superAdmin', false) != true && request.resource.data.get('superAdmin', false) != true)))
         || (request.auth.uid == uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mustChangePassword', 'passwordChangedAt'])
             && request.resource.data.mustChangePassword == false);
@@ -515,6 +556,19 @@ service cloud.firestore {
       // The discount limit (maxDiscountPct) is changed only with Settings, never with lists alone: the cashier limit is a control.
       allow write: if can('admin-settings', 'edit')
         || (can('admin-lists', 'edit') && (resource == null || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['maxDiscountPct'])));
+    }
+    // Licence (one document). Read by everyone, including the start-up and sign-in screens, so it holds only the expiry, the kept screens and who changed it.
+    // Only the super admin writes it.
+    match /settings/license {
+      allow read: if true;
+      allow write: if superAdminOn()
+        && request.resource.data.keys().hasOnly(['expiresAtMs', 'expiresOn', 'keepPages', 'updatedAt', 'updatedBy'])
+        && (!('keepPages' in request.resource.data) || request.resource.data.keepPages is list);
+    }
+    // Administration tabs the super admin has switched off for administrators: tabs.{admin-page} = false.
+    match /settings/adminAccess {
+      allow read: if isActive();
+      allow write: if superAdminOn() && request.resource.data.keys().hasOnly(['tabs', 'updatedAt', 'updatedBy']);
     }
     // Which segment levels are mandatory on income and expense lines (set by the admin or Accounting).
     match /settings/segments {

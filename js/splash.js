@@ -1,6 +1,6 @@
 import { APP_VERSION, APP_NAME } from "./config.js";
 import { branding, logoHtml } from "./branding.js";
-import { icon, esc } from "./core.js";
+import { icon, esc, licenseState, dmy } from "./core.js";
 import { designCredit } from "./credit.js";
 
 /** Loading screen styles an administrator chooses in Branding & email. Each one is a medical scene with its own motion. */
@@ -87,6 +87,17 @@ const HERO = {
 };
 
 /** The loading screen: a medical scene for the chosen style, with the shop name below it. */
+// Licence line shown on every loading screen: the valid-until date, a warning near the end, or the expired notice.
+function licenseLine() {
+  const st = licenseState();
+  if (!st.set) return "";
+  const when = dmy(st.expiresOn);
+  const text = st.expired ? `Licence expired on ${when}. Only reports stay open until it is renewed.`
+    : st.daysLeft <= 30 ? `Licence ends ${when} (${st.daysLeft} day${st.daysLeft === 1 ? "" : "s"} left).`
+    : `Licence valid until ${when}.`;
+  return `<p class="splash-lic" style="font-size:.8rem;opacity:.85;margin-top:.5rem;${st.expired || st.daysLeft <= 30 ? "color:#fbbf24;opacity:1;" : ""}">${esc(text)}</p>`;
+}
+
 export function splashHtml(message, style) {
   const name = branding.shopName || "Health Dose Pharmacy";
   const msg = message || branding.loadingMessage || "Loading…";
@@ -102,6 +113,7 @@ export function splashHtml(message, style) {
         <div class="splash-text">
           <h1 class="splash-name">${esc(name)}</h1>
           <p class="splash-sub">POS &amp; Accounts</p>
+          ${licenseLine()}
           <p class="splash-msg" id="splash-msg">${esc(msg)}</p>
         </div>
         ${extra}

@@ -8,11 +8,11 @@ import { startDayWatch, behindNote } from "./day-watch.js";
 import { passwordFields } from "./password-ui.js";
 import { post } from "./api.js";
 import { showSplash, showRouteLoader, hideRouteLoader } from "./splash.js";
-import { startUpdateWatch } from "./updates.js";
+import { startUpdateWatch, reloadFresh } from "./updates.js";
 import { firebaseConfig, APP_NAME, APP_VERSION } from "./config.js";
 import { designCredit } from "./credit.js";
 import { startIdleLogout, stopIdleLogout } from "./idle.js";
-import { session, roles, settings, whatsapp, icon, esc, can, loadSettings, DEFAULT_ROLES, openModal, toast, confirmBox, alertBox, withTimeout, gateButtons, todayISO, dmy } from "./core.js";
+import { session, roles, settings, whatsapp, icon, esc, can, loadSettings, DEFAULT_ROLES, openModal, toast, confirmBox, alertBox, withTimeout, gateButtons, todayISO, dmy, loadLicense, licenseBlocks } from "./core.js";
 import { startNotifications, toggleNotifications, runStockChecks } from "./notifications.js";
 import "./scanner.js";
 
@@ -49,20 +49,21 @@ const PAGES = {
   salesreports: "Till reports",
   returns: "Returns",
   admin: "Admin",
+  superadmin: "Super admin",
 };
 const PAGE_TITLE = { ...PAGES, pos: "Point of Sale", partners: "Customers & Suppliers", admin: "Administration" };
 const PAGE_ICON = {
   dashboard: "dashboard", pos: "cart", nightclose: "calendar", bills: "receipt", shift: "clock", import: "upload", activity: "history",
   reorder: "refresh", expiryactions: "calendar", aging: "wallet", vat: "file", alerts: "alert", staffsessions: "users", deliveries: "whatsapp", approvals: "check", livetoday: "sun", branches: "building", refill: "whatsapp", cyclecount: "sync",
   prescriptions: "pill", whatsapp: "whatsapp", phonebook: "phone", inventory: "inventory", purchasing: "truck",
-  partners: "partners", accounting: "accounting", reports: "chart", salesreports: "currency", returns: "arrowLeft", admin: "admin",
+  partners: "partners", accounting: "accounting", reports: "chart", salesreports: "currency", returns: "arrowLeft", admin: "admin", superadmin: "shield",
 };
 // Each sidebar page has its own colour: a coloured tile behind its white icon.
 const PAGE_COLOR = {
   dashboard: "#0ea5e9", pos: "#22c55e", nightclose: "#0f766e", bills: "#f97316", shift: "#6366f1", import: "#a855f7", activity: "#64748b",
   reorder: "#0d9488", expiryactions: "#b45309", aging: "#db2777", vat: "#0369a1", alerts: "#dc2626", staffsessions: "#475569", deliveries: "#128C7E", approvals: "#16a34a", livetoday: "#38bdf8", branches: "#0f766e", refill: "#075E54", cyclecount: "#a16207",
   prescriptions: "#ec4899", whatsapp: "#25D366", phonebook: "#14b8a6", inventory: "#ca8a04", purchasing: "#65a30d",
-  partners: "#2563eb", accounting: "#7c3aed", reports: "#78716c", salesreports: "#c026d3", returns: "#be123c", admin: "#1e3a8a",
+  partners: "#2563eb", accounting: "#7c3aed", reports: "#78716c", salesreports: "#c026d3", returns: "#be123c", admin: "#1e3a8a", superadmin: "#0f766e",
 };
 const MOBILE_MAX_TABS = 4;
 
@@ -536,6 +537,9 @@ function openAccountMenu(anchor) {
         <button class="account-action" type="button" data-act="password">
           ${icon("key")}<span><strong>Change password</strong><small>Confirm your current password, then choose a new one</small></span>
         </button>
+        <button class="account-action" type="button" data-act="refresh">
+          ${icon("sync")}<span><strong>Clear cache and reload</strong><small>Reloads the app on this device and picks up any change to your access. Your data is not affected.</small></span>
+        </button>
         <button class="account-action danger" type="button" data-act="signout">
           ${icon("logout")}<span><strong>Sign out</strong><small>Leave ${esc(shopLabel(settings))} on this device</small></span>
         </button>
@@ -546,6 +550,12 @@ function openAccountMenu(anchor) {
       setLang(getLang() === "bn" ? "en" : "bn");
       close();
       openAccountMenu();
+    });
+    body.querySelector('[data-act="refresh"]').addEventListener("click", async () => {
+      // Clears the saved app files on this device and loads everything again. Access is read again at start-up.
+      if (!(await confirmBox("Clear the app cache on this device and reload? Your data stays as it is.", { title: "Clear cache and reload", confirmText: "Clear and reload" }))) return;
+      close();
+      await reloadFresh();
     });
     body.querySelector('[data-act="signout"]').addEventListener("click", async () => {
       if (!(await confirmBox(`Sign out of ${shopLabel(settings)} on this device?`))) return;
@@ -596,7 +606,9 @@ const LOGO_STYLE_KEYS = ["glow", "spin", "shine", "float"];
 
 // The admin-* keys are sub-permissions for Administration tabs. They are not screens, so they never appear in the menu or as a landing page.
 // The WhatsApp page appears only when an administrator has switched it on in Administration > WhatsApp.
-const screenPages = () => effectivePages().filter((p) => !p.startsWith("admin-") && (p !== "whatsapp" || whatsapp.enabled));
+// The super admin page is for the app owner only. After the licence expires, only the kept screens stay open (the rules enforce this too).
+const screenPages = () => [...effectivePages(), ...(session.superAdmin ? ["superadmin"] : [])]
+  .filter((p) => !p.startsWith("admin-") && (p !== "whatsapp" || whatsapp.enabled) && !licenseBlocks(p));
 
 function navItems() {
   // Staff sessions is a view inside Staff activity, so it has no sidebar entry of its own.
@@ -615,7 +627,7 @@ const NAV_GROUPS = [
   ["Customers & suppliers", ["partners", "phonebook"]],
   ["WhatsApp", ["whatsapp", "deliveries", "refill"]],
   ["Accounting & reports", ["accounting", "aging", "vat", "reports", "salesreports", "branches"]],
-  ["Team & admin", ["approvals", "activity", "admin"]],
+  ["Team & admin", ["approvals", "activity", "admin", "superadmin"]],
 ];
 // Every screen has one group above. "More" only catches a screen that is in none of them.
 // Groups kept at the bottom of the sidebar, under the other pages.
@@ -785,11 +797,11 @@ async function route(opts = {}) {
   document.title = `${PAGE_TITLE[page]} · ${settings.shopName}`;
 
   // Sales reports open from the Sell and Bills screens, so anyone who can use either of them can read it.
-  const canOpen = page === "salesreports" ? (can("pos") || can("bills")) : page === "whatsapp" ? (whatsapp.enabled && can("whatsapp")) : page === "activity" ? (can("activity") || can("staffsessions")) : can(page);
+  const canOpen = page === "superadmin" ? session.superAdmin : licenseBlocks(page) ? false : page === "salesreports" ? (can("pos") || can("bills")) : page === "whatsapp" ? (whatsapp.enabled && can("whatsapp")) : page === "activity" ? (can("activity") || can("staffsessions")) : can(page);
   if (!canOpen) {
     el.innerHTML = `
-      <div class="empty-state card">${icon("alert")}<h3>Access denied</h3>
-      <p class="muted">Your role (${esc(roles[session.role].label)}) cannot open this page. Ask an administrator if you need it.</p></div>`;
+      <div class="empty-state card">${icon("alert")}<h3>${licenseBlocks(page) ? "Licence expired" : "Access denied"}</h3>
+      <p class="muted">${licenseBlocks(page) ? "The licence has expired, so only reports stay open. Ask the software provider to renew it." : `Your role (${esc(roles[session.role]?.label || "")}) cannot open this page. Ask an administrator if you need it.`}</p></div>`;
     return;
   }
 
@@ -877,8 +889,9 @@ document.addEventListener("pointerover", (e) => {
 showSplash(root, "Loading…");
 // Branding must never hold up the sign-in page: wait at most 4 seconds for it.
 const brandingFetch = loadBranding();
+const licenseFetch = loadLicense();
 const brandingReady = Promise.race([
-  brandingFetch,
+  Promise.all([brandingFetch, licenseFetch]),
   new Promise((resolve) => setTimeout(resolve, 4000)),
 ]);
 
@@ -1055,7 +1068,7 @@ async function handleAuthChange(user) {
       await setDoc(doc(db, "settings", "roles"), structuredClone(DEFAULT_ROLES));
       await loadSettings();
     }
-    Object.assign(session, { uid: user.uid, name: p.name || user.email, email: user.email, role: p.role, access: p.access || null, branch: p.branch || "" });
+    Object.assign(session, { uid: user.uid, name: p.name || user.email, email: user.email, role: p.role, access: p.access || null, branch: p.branch || "", superAdmin: p.superAdmin === true });
     // Keep the loading scene on screen long enough to be seen, even on a fast connection.
     await new Promise((r) => setTimeout(r, Math.max(0, 1200 - (Date.now() - splashShownAt))));
     buildShell();

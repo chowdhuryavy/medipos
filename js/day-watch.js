@@ -12,7 +12,9 @@ let failures = 0;
 let haveRecords = false;
 const MAX_FAILURES_BEFORE_CLOCK = 3;
 
+// Only asked once the closed-day list has been read. Before that, the start date or the clock is only a guess.
 function askEndOfDay() {
+  if (!haveRecords) return;
   const p = endOfDayPending();
   if (!p || asked) return;
   asked = true;
