@@ -137,7 +137,7 @@ async function renderStaffCard(host, reload) {
             <td data-label="Status"><span class="badge ${u.active ? "ok" : "danger"}">${u.active ? "Active" : "Disabled"}</span></td>
             <td class="actions">
               <button class="icon-btn sm" data-edit="${esc(u.id)}" aria-label="Edit access for ${esc(u.name)}" title="Edit access">${icon("edit")}</button>
-              <button class="icon-btn sm" data-reset="${esc(u.id)}" aria-label="Send password reset email" title="Send password reset email">${icon("sync")}</button>
+              ${u.id !== session.uid ? `<button class="icon-btn sm" data-reset="${esc(u.id)}" aria-label="Send password reset email" title="Send password reset email">${icon("sync")}</button>` : ""}
               ${u.id !== session.uid ? `<button class="icon-btn sm hover-danger" data-delete-user="${esc(u.id)}" aria-label="Delete ${esc(u.name)}" title="Delete staff account">${icon("trash")}</button>` : ""}
             </td></tr>`).join("") || `<tr><td colspan="5" class="muted center">No staff yet</td></tr>`}
         </tbody>

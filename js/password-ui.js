@@ -12,12 +12,12 @@ export function passwordFields(host, { confirm = true, label = "New password" } 
         <input type="password" name="password" autocomplete="new-password" placeholder="New password" required />
         <button type="button" class="eye" data-eye aria-label="Show password">${icon("eye")}</button>
       </span></label>
-    <div class="pw-req">
-      <p class="pw-req-title">Your password must have:</p>
-      <ul class="rules" aria-live="polite">
-        ${PASSWORD_RULES.map((r) => `<li data-rule="${r.key}">${esc(r.label)}</li>`).join("")}
+    <div class="pw-meter" data-meter data-level="none">
+      <div class="pw-meta"><span class="pw-strength" data-strength>Start typing a password</span><span class="pw-count" data-count aria-live="polite"></span></div>
+      <div class="pw-bar" aria-hidden="true"><span data-bar></span></div>
+      <ul class="pw-chips">
+        ${PASSWORD_RULES.map((r) => `<li data-rule="${r.key}"><span class="pw-tick" aria-hidden="true">${icon("check")}</span>${esc(r.label)}</li>`).join("")}
       </ul>
-      <p class="rules-count" data-count aria-live="polite"></p>
     </div>
     ${confirm ? `
     <label class="field"><span class="field-label">Confirm new password</span>
@@ -38,8 +38,13 @@ export function passwordFields(host, { confirm = true, label = "New password" } 
       host.querySelector(`[data-rule="${c.key}"]`)?.classList.toggle("ok", c.ok);
     }
     const met = checks.filter((c) => c.ok).length;
-    count.textContent = `${met} of ${checks.length} requirements met`;
-    count.className = `rules-count ${met === checks.length ? "ok" : ""}`;
+    const pct = checks.length ? Math.round((met / checks.length) * 100) : 0;
+    const level = !pw.value ? "none" : pct < 40 ? "weak" : pct < 80 ? "fair" : pct < 100 ? "good" : "strong";
+    const meter = host.querySelector("[data-meter]");
+    meter.dataset.level = level;
+    meter.querySelector("[data-bar]").style.width = `${pct}%`;
+    meter.querySelector("[data-strength]").textContent = { none: "Start typing a password", weak: "Weak", fair: "Fair", good: "Good", strong: "Strong" }[level];
+    count.textContent = `${met} of ${checks.length} met`;
     if (cf && match) {
       const filled = cf.value.length > 0;
       match.textContent = !filled ? "" : cf.value === pw.value ? "✓ Passwords match" : "✗ Passwords do not match";

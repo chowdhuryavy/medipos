@@ -3385,3 +3385,26 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 .mx-check { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 6px 8px; border-radius: 8px; background: var(--surface-2); cursor: pointer; }
 .mx-check input { width: 18px; height: 18px; accent-color: var(--brand); flex: none; }
 .mx-check input:disabled { opacity: .5; }
+
+/* Password meter: strength bar, live label and requirement chips (shared by every password form). */
+.pw-meter { display: grid; gap: 8px; margin: 4px 0 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2, rgba(15, 23, 42, .04)); border: 1px solid rgba(127, 127, 127, .15); }
+.pw-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+.pw-strength { font-weight: 700; color: var(--text, #0f172a); }
+.pw-count { font-size: 12px; opacity: .7; }
+.pw-bar { height: 8px; border-radius: 999px; background: rgba(127, 127, 127, .18); overflow: hidden; }
+.pw-bar span { display: block; height: 100%; width: 0; border-radius: inherit; transition: width .35s ease, background .35s ease; background: #94a3b8; }
+.pw-meter[data-level="weak"] .pw-bar span { background: #ef4444; }
+.pw-meter[data-level="weak"] .pw-strength { color: #b91c1c; }
+.pw-meter[data-level="fair"] .pw-bar span { background: #f59e0b; }
+.pw-meter[data-level="fair"] .pw-strength { color: #b45309; }
+.pw-meter[data-level="good"] .pw-bar span { background: #22c55e; }
+.pw-meter[data-level="good"] .pw-strength { color: #15803d; }
+.pw-meter[data-level="strong"] .pw-bar span { background: linear-gradient(90deg, #0d9488, #14b8a6); }
+.pw-meter[data-level="strong"] .pw-strength { color: #0f766e; }
+.pw-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.pw-chips li { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 12px; background: rgba(127, 127, 127, .12); opacity: .75; transition: background .25s, opacity .25s, transform .25s; }
+.pw-chips li.ok { opacity: 1; background: rgba(34, 197, 94, .18); transform: translateY(-1px); }
+.pw-tick { display: inline-flex; width: 14px; height: 14px; align-items: center; justify-content: center; border-radius: 50%; border: 1.5px solid currentColor; opacity: .5; transition: all .25s; }
+.pw-tick .ico { width: 10px; height: 10px; opacity: 0; transition: opacity .25s; }
+.pw-chips li.ok .pw-tick { background: #16a34a; border-color: #16a34a; color: #fff; opacity: 1; }
+.pw-chips li.ok .pw-tick .ico { opacity: 1; }

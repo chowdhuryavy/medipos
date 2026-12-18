@@ -80,6 +80,8 @@ async function deleteUser(admin, body) {
 async function resetPassword(admin, body) {
   const uid = String(body?.uid || "");
   if (!uid) throw httpError(400, "Choose a staff member.");
+  // Nobody gets a temporary password for their own account from here, even with full access.
+  if (uid === admin.uid) throw httpError(400, "You cannot reset your own password from here.");
 
   const profile = (await adminDb().doc(`users/${uid}`).get()).data();
   if (!profile) throw httpError(404, "Staff profile not found.");
