@@ -51,7 +51,7 @@ const PAGE_NAMES = {
 // Administration is grouped: each group is one main tab, and its screens are navigation tabs inside it.
 const TAB_INFO = Object.fromEntries(TABS.map(([k, l, ic]) => [k, { label: l, icon: ic }]));
 // A tab is listed only when its screen is on for this viewer: switched-off screens (Open switch) and switched-off Administration areas are hidden.
-const tabShown = (k) => session.superAdmin || (!moduleOff(TAB_PAGE[k]) && (session.role === "admin" ? adminTabAllowed(TAB_PAGE[k]) && adminTabAllowed(k) : canAct(TAB_PAGE[k], "view")));
+const tabShown = (k) => session.superAdmin || (adminAccess.tabs?.["tab:" + k] !== false && !moduleOff(TAB_PAGE[k]) && (session.role === "admin" ? adminTabAllowed(TAB_PAGE[k]) && adminTabAllowed(k) : canAct(TAB_PAGE[k], "view")));
 const SHOWN_GROUPS = GROUPS.map((g) => ({ ...g, shown: g.tabs.filter(tabShown) })).filter((g) => g.shown.length);
 
 export async function render(el) {

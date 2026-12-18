@@ -33,7 +33,7 @@ export const PAGES = {
   admin: "Admin",
   superadmin: "Control centre",
 };
-export const PAGE_TITLE = { ...PAGES, pos: "Point of Sale", partners: "Customers & Suppliers", admin: "Administration" };
+export const PAGE_TITLE = { ...PAGES, pos: "Point of Sale", partners: "Customers & Suppliers", admin: "Settings" };
 export const PAGE_ICON = {
   dashboard: "dashboard", pos: "cart", nightclose: "calendar", bills: "receipt", shift: "clock", import: "upload", activity: "history",
   reorder: "refresh", expiryactions: "calendar", aging: "wallet", vat: "file", alerts: "alert", staffsessions: "users", deliveries: "whatsapp", approvals: "check", livetoday: "sun", branches: "building", refill: "whatsapp", cyclecount: "sync",

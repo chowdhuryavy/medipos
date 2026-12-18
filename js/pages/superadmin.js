@@ -5,7 +5,7 @@ import { db, doc, setDoc, getDocs, collection, query, orderBy, limit, serverTime
 import { isDay } from "../business-date.js";
 import { SHOP_FIELDS } from "../shop-fields.js";
 import { PAGES, PAGE_TITLE, MOBILE_MAX_TABS, DEFAULT_NAV_GROUPS } from "../nav-layout.js";
-import { GROUPS, TAB_PAGE } from "../admin-tabs.js";
+import { GROUPS, TAB_PAGE, TABS } from "../admin-tabs.js";
 
 // Sidebar screens the super admin can switch off (the Administration hub and this page are not in the list).
 const SCREEN_KEYS = Object.keys(PAGES).filter((k) => k !== "admin" && k !== "superadmin");
@@ -157,7 +157,7 @@ export async function render(el) {
 
   // ───── Screens & functions ─────
   const subTabs = () => `<div class="sa-nav sa-navtabs" role="tablist">
-    ${[["screens", "Screens & buttons"], ["navigation", "Menu arrangement"]].map(([k, l]) => `<button type="button" class="sa-navbtn ${screensSub === k ? "active" : ""}" data-subtab="${k}" role="tab">${l}</button>`).join("")}
+    ${[["screens", "Screens & buttons"], ["navigation", "Menu arrangement"], ["settings", "Settings page"]].map(([k, l]) => `<button type="button" class="sa-navbtn ${screensSub === k ? "active" : ""}" data-subtab="${k}" role="tab">${l}</button>`).join("")}
   </div>`;
 
   // One card: a switch for the page itself, then its refused buttons. Used for screens and Administration pages alike.
@@ -203,8 +203,31 @@ export async function render(el) {
     switchAttr: `data-area="${esc(page)}"`, acts: cat.find((x) => x.page === page)?.acts || [],
   });
 
+  // Settings page for the client: one tick per Administration function. Unticked functions are hidden from the client.
+  // A function is closed in the database only when every function on its page is unticked (shared pages stay open otherwise).
+  const tabOn = (k) => draft.access.tabs["tab:" + k] !== false;
+  function clientSettingsHtml() {
+    const label = Object.fromEntries(TABS.map(([k, l, ic]) => [k, { l, ic }]));
+    return `<section class="sa-panel sa-cs">
+      <p class="sa-label">Tick the functions the client's Settings page shows. Unticked functions are hidden from every role except you. Changes apply after Save changes.</p>
+      ${GROUPS.map((g) => `
+        <div class="sa-cs-group">
+          <h4>${esc(g.label)}</h4>
+          <div class="sa-cs-grid">
+            ${g.tabs.map((k) => `
+              <label class="sa-cs-tile ${tabOn(k) ? "on" : "off"}">
+                <span class="sa-cs-name">${esc(label[k]?.l || k)}</span>
+                <span class="sa-cs-state">${tabOn(k) ? "Shown" : "Hidden"}</span>
+                <span class="sa-switch"><input type="checkbox" data-tabtick="${esc(k)}" ${tabOn(k) ? "checked" : ""}><span></span></span>
+              </label>`).join("")}
+          </div>
+        </div>`).join("")}
+    </section>`;
+  }
+
   function screensHtml() {
     if (screensSub === "navigation") return subTabs() + navigationHtml();
+    if (screensSub === "settings") return subTabs() + clientSettingsHtml();
     const placed = new Set(draft.nav.groups.flatMap((g) => g.keys));
     const sections = [
       ...draft.nav.groups.map((g) => ({ label: g.label, keys: g.keys.filter((k) => SCREEN_KEYS.includes(k)) })),
@@ -498,7 +521,16 @@ export async function render(el) {
   async function saveAll() {
     const btn = el.querySelector("#sa-save");
     const a = draft.access;
-    const access = { tabs: { ...a.tabs }, denyActions: cleanDeny(a.denyActions), lockedSettings: [...a.lockedSettings], modulesOff: [...a.modulesOff] };
+    const tabsOut = { ...a.tabs };
+    // Function ticks: a page is closed in the database only when all its functions are unticked. "auto:" marks a page we closed ourselves.
+    const pageTabs = {};
+    for (const [k] of TABS) if (TAB_PAGE[k]) (pageTabs[TAB_PAGE[k]] ||= []).push(k);
+    for (const [page, keys] of Object.entries(pageTabs)) {
+      const allHidden = keys.every((k) => a.tabs["tab:" + k] === false);
+      if (allHidden && a.tabs[page] !== false) { tabsOut[page] = false; tabsOut["auto:" + page] = true; }
+      else if (!allHidden && a.tabs["auto:" + page] === true) { delete tabsOut[page]; delete tabsOut["auto:" + page]; }
+    }
+    const access = { tabs: tabsOut, denyActions: cleanDeny(a.denyActions), lockedSettings: [...a.lockedSettings], modulesOff: [...a.modulesOff] };
     const accessChanged = JSON.stringify(access) !== JSON.stringify(saved.access);
     const navChanged = JSON.stringify(draft.nav) !== JSON.stringify(saved.nav) || draft.navDefault !== saved.navDefault;
     if (!accessChanged && !navChanged) return;
@@ -573,6 +605,11 @@ export async function render(el) {
       return paint();
     }
     if (x.matches?.("input[data-area]")) { draft.access.tabs[x.dataset.area] = x.checked; return paint(); }
+    if (x.matches?.("input[data-tabtick]")) {
+      const key = "tab:" + x.dataset.tabtick;
+      if (x.checked) delete draft.access.tabs[key]; else draft.access.tabs[key] = false;
+      return paint();
+    }
     if (x.matches?.("input[data-dpage]")) {
       const list = new Set(denied(x.dataset.dpage));
       if (x.checked) list.delete(x.dataset.dact); else list.add(x.dataset.dact);
