@@ -3492,6 +3492,9 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
   .sa-navbtn { padding: .55rem .6rem; }
 }
 
+/* Administration: the per-function "Show to client" tick (rework) */
+.adm-tick { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+
 /* Control tab: the client's Settings page ticks, arranged by section (step 2). */
 .sa-cs { display: grid; gap: 16px; }
 .sa-cs-group h4 { margin: 0 0 8px; font-size: .95rem; color: var(--brand); }

@@ -54,6 +54,22 @@ const TAB_INFO = Object.fromEntries(TABS.map(([k, l, ic]) => [k, { label: l, ico
 const tabShown = (k) => session.superAdmin || (adminAccess.tabs?.["tab:" + k] !== false && !moduleOff(TAB_PAGE[k]) && (session.role === "admin" ? adminTabAllowed(TAB_PAGE[k]) && adminTabAllowed(k) : canAct(TAB_PAGE[k], "view")));
 const SHOWN_GROUPS = GROUPS.map((g) => ({ ...g, shown: g.tabs.filter(tabShown) })).filter((g) => g.shown.length);
 
+// Show or hide one Administration function for the client. Saved at once. A page is closed in the database only when all its functions are hidden.
+async function setClientShown(k, on) {
+  const tabs = { ...(adminAccess.tabs || {}) };
+  if (on) delete tabs["tab:" + k]; else tabs["tab:" + k] = false;
+  const page = TAB_PAGE[k];
+  if (page) {
+    const keys = TABS.map(([t]) => t).filter((t) => TAB_PAGE[t] === page);
+    const allHidden = keys.every((t) => tabs["tab:" + t] === false);
+    if (allHidden && tabs[page] !== false) { tabs[page] = false; tabs["auto:" + page] = true; }
+    else if (!allHidden && tabs["auto:" + page] === true) { delete tabs[page]; delete tabs["auto:" + page]; }
+  }
+  const access = { tabs, denyActions: adminAccess.denyActions || {}, lockedSettings: adminAccess.lockedSettings || [], modulesOff: adminAccess.modulesOff || [] };
+  await setDoc(doc(db, "settings", "adminAccess"), { ...access, updatedAt: serverTimestamp(), updatedBy: session.name || "" });
+  Object.assign(adminAccess, structuredClone(access));
+}
+
 export async function render(el) {
   el.innerHTML = `
     <div class="tabs" role="tablist" id="adm-groups">
@@ -63,11 +79,38 @@ export async function render(el) {
     <div class="adm-search"><input id="adm-find" type="search" placeholder="Find a screen, e.g. tax, email, backup, approvals" autocomplete="off" aria-label="Find an Administration screen" /></div>
     <div id="adm-hits" class="adm-hits"></div>
     <div id="adm-sub"></div>
+    <div id="adm-tick"></div>
     <div id="adm-body"></div>`;
   const sub = el.querySelector("#adm-sub");
   const body = el.querySelector("#adm-body");
+  // Super admin: each function has a "Show to client" tick at its top. Unticked functions are hidden from the client's Settings page.
+  const tickBox = el.querySelector("#adm-tick");
+  let tickKey = null;
+  const renderTick = (k) => {
+    tickKey = k;
+    const known = TABS.some(([t]) => t === k);
+    if (!session.superAdmin || !known) { tickBox.innerHTML = ""; return; }
+    const shown = adminAccess.tabs?.["tab:" + k] !== false;
+    tickBox.innerHTML = `<section class="card adm-tick">
+      <div><strong>Show to client</strong><small class="muted">${shown ? "Shown on the client's Settings page." : "Hidden from the client's Settings page."}</small></div>
+      <label class="sa-switch"><input type="checkbox" data-client-tick="${esc(k)}" ${shown ? "checked" : ""}><span></span></label>
+    </section>`;
+  };
+  tickBox.addEventListener("change", async (e) => {
+    const i = e.target.closest?.("input[data-client-tick]");
+    if (!i || !tickKey) return;
+    try {
+      await setClientShown(tickKey, i.checked);
+      toast(i.checked ? "Shown to the client" : "Hidden from the client", "success");
+    } catch (err) {
+      i.checked = !i.checked;
+      toast(err.message, "error");
+    }
+    renderTick(tickKey);
+  });
   const views = { hardware: viewHardware, approvals: viewApprovalPolicy, users: viewUsers, locked: viewLocked, settings: viewSettings, versions: viewVersions, health: viewHealth, emailtest: viewEmailTest, lists: viewLists, discounts: viewDiscounts, roles: viewRoles, branding: viewBranding, reports: viewScheduledReports, backup: viewBackup, integrations: viewIntegrations, whatsapp: viewWhatsAppGroup, audit: viewAudit, buttons: viewButtonStyle, reset: viewReset };
   const go = async (tab) => {
+    renderTick(tab);
     sub.querySelectorAll("[data-tab]").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
     body.innerHTML = `<div class="skeleton"></div>`;
     try {
@@ -84,8 +127,9 @@ export async function render(el) {
     if (key === "control") {
       el.querySelectorAll("#adm-groups .tab").forEach((t) => t.classList.toggle("active", t.dataset.group === key));
       sub.innerHTML = "";
+      tickBox.innerHTML = "";
       body.innerHTML = `<div id="adm-control"></div>`;
-      renderControl(body.querySelector("#adm-control"));
+      renderControl(body.querySelector("#adm-control"), { embedded: true });
       return;
     }
     const g = SHOWN_GROUPS.find((x) => x.key === key);
