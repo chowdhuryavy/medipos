@@ -1020,7 +1020,7 @@ async function handleAuthChange(user) {
     // A reload returns to the same page. Any other sign-in opens the dashboard.
     // A new tab or a link to a page opens that page, if this person may see it.
     const back = (takeReturnPage() || location.hash).replace(/^#\/?/, "");
-    const home = back && screenPages().includes(back) ? back : (can("dashboard") ? "dashboard" : screenPages()[0]);
+    const home = back && screenPages().includes(back) ? back : (screenPages().includes("dashboard") ? "dashboard" : screenPages()[0]);
     if (location.hash !== `#/${home}`) location.hash = `#/${home}`;
     else route();
   } catch (err) {

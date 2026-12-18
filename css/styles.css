@@ -3419,3 +3419,21 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 .sa-fold-tools { display: flex; gap: 8px; padding: 0 16px 10px; flex-wrap: wrap; }
 .sa-lock-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 16px; border-top: 1px solid var(--line, #2a3446); }
 .sa-lock-name { font-size: 0.95rem; line-height: 1.35; }
+
+/* Super admin page, rebuilt in 1.5.24: cards for each screen and Administration page, status pills, grouped sections. */
+.sa-screen { border-radius: 14px; border: 1px solid rgba(127, 127, 127, .2); background: rgba(127, 127, 127, .04); }
+.sa-screen[hidden] { display: none; }
+.sa-screen > summary::-webkit-details-marker { display: none; }
+.sa-screen-name { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.sa-screen-name small { font-weight: 400; opacity: .65; font-size: .78rem; }
+.sa-screen-meta { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; justify-content: flex-end; }
+.sa-screen-body { padding: 0 .9rem .9rem; display: grid; gap: .35rem; }
+.sa-pill { margin-left: 0; padding: .18rem .6rem; border-radius: 999px; font-size: .72rem; font-weight: 700; letter-spacing: .02em; }
+.sa-pill.on { background: rgba(16, 185, 129, .16); color: #047857; }
+.sa-pill.off { background: rgba(239, 68, 68, .16); color: #b91c1c; }
+.sa-group { margin-top: .9rem; }
+.sa-group-title { margin: .6rem 0 .2rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; opacity: .7; }
+.sa-toolbar { margin-bottom: .6rem; }
+.sa-toolbar .sa-search { width: 100%; }
+.sa-navtabs { flex-wrap: wrap; margin-bottom: .6rem; }
+.sa-section-head { align-items: center; }
