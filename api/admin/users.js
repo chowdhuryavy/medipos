@@ -23,7 +23,8 @@ async function createUser(admin, body) {
   if (!name) throw httpError(400, "Enter the staff member's name.");
   if (!/^\S+@\S+\.\S+$/.test(email)) throw httpError(400, "Enter a valid email address.");
   const roleDoc = (await adminDb().doc("settings/roles").get()).data() || {};
-  if (!role || !(role in roleDoc)) throw httpError(400, "Choose a valid role.");
+  // The super admin role is set only in the Firebase console, never from the app.
+  if (!role || role === "superadmin" || !(role in roleDoc)) throw httpError(400, "Choose a valid role.");
 
   const tempPassword = generateTempPassword();
   let created;

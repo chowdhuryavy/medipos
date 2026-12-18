@@ -214,7 +214,7 @@ async function viewUsers(body) {
 }
 
 function roleOptions(selected) {
-  const opts = Object.entries(roles).map(([k, r]) => `<option value="${k}" ${k === selected ? "selected" : ""}>${esc(r.label)}</option>`);
+  const opts = Object.entries(roles).filter(([k]) => k !== SUPER_ROLE).map(([k, r]) => `<option value="${k}" ${k === selected ? "selected" : ""}>${esc(r.label)}</option>`);
   // The super admin role is listed only for a person who already has it, so it is never picked by mistake.
   if (selected === SUPER_ROLE) opts.push(`<option value="${SUPER_ROLE}" selected>${esc(roleLabel(SUPER_ROLE))}</option>`);
   return opts.join("");
@@ -493,7 +493,7 @@ async function viewSettings(body) {
       </form>`, (host, close) => {
         const gf = host.querySelector("#gf");
         // Fields the super admin has locked: shown greyed out with a note, and saved only by the super admin.
-        // Property admin does not see locked fields at all; the save skips them, so they are never changed.
+        // The administrator does not see locked fields at all; the save skips them, so they are never changed.
         gf.querySelectorAll("[name]").forEach((input) => {
           if (session.superAdmin || !adminAccess.lockedSettings.includes(input.name)) return;
           const label = input.closest("label");
@@ -1272,6 +1272,8 @@ function recountPermissions(host) {
 function viewRoles(body) {
   // Each role is one saved entry: a name and an exact grid of screens and actions. Administrator is always full.
   const working = structuredClone(roles);
+  // A new or renamed role may not use a name another role already has (capitals and spaces ignored).
+  const nameTaken = (name, exceptKey) => Object.entries(working).some(([k, r]) => k !== exceptKey && String(r.label || "").trim().toLowerCase() === String(name || "").trim().toLowerCase());
   const staffCount = {}; // role key -> number of staff who use it
 
   const roleHost = document.createElement("div");
@@ -1291,8 +1293,8 @@ function viewRoles(body) {
     .join(" · ");
 
   const draw = () => {
-    const rows = Object.keys(working).map((k) => {
-      const locked = k === "admin";
+    const rows = Object.keys(working).filter((k) => k !== SUPER_ROLE || session.superAdmin).map((k) => {
+      const locked = k === "admin" || k === SUPER_ROLE;
       const r = working[k];
       const acts = locked ? actionsFromLists(PAGE_KEYS, WRITE_AREAS) : (r.actions || actionsFromLists(r.pages || [], r.write || []));
       const staff = staffCount[k] || 0;
@@ -1325,7 +1327,7 @@ function viewRoles(body) {
             <tbody>${rows}</tbody>
           </table>
         </div>
-        <p class="muted small">Property admin always has every screen and every action, so it cannot be locked out. A role that still has staff cannot be deleted.</p>
+        <p class="muted small">${esc(roleLabel("admin"))} always has every screen and every action, so it cannot be locked out. A role that still has staff cannot be deleted.</p>
       </section>`;
     bind();
   };
@@ -1340,7 +1342,7 @@ function viewRoles(body) {
   // Editing: the name and the matrix are shown together. key is null for a new role.
   function openRoleForm(key) {
     const isNew = key === null;
-    const locked = key === "admin";
+    const locked = key === "admin" || key === SUPER_ROLE;
     const r = isNew ? { label: "", actions: { dashboard: ["view", "print"] } } : working[key];
     const staff = isNew ? 0 : (staffCount[key] || 0);
     const title = locked ? `View ${r.label}` : isNew ? "New role" : `Edit ${r.label}`;
@@ -1367,7 +1369,7 @@ function viewRoles(body) {
           const label = String(new FormData(e.target).get("label") || "").trim();
           if (!label) throw new Error("Enter a role name.");
           if (!slugRole(label)) throw new Error("Enter a name with letters or numbers.");
-          if (slugRole(label) === "admin" || slugRole(label) in working) throw new Error("A role with this name already exists.");
+          if (nameTaken(label, key)) throw new Error("A role with this name already exists.");
           r.label = label;
           showMatrix();
         });
@@ -1380,7 +1382,7 @@ function viewRoles(body) {
             ${locked ? "" : nameField(r.label)}
             ${actionGrid(r.actions || {}, locked)}
             <p class="muted small">${locked
-              ? "Property admin always has every screen and every action."
+              ? `${esc(roleLabel(key))} always has every screen and every action.`
               : `Acting on a screen needs View. Everyone with this role gets exactly these actions. A person can still be given more or less on their own page.${!isNew && staff ? ` ${staff} staff use this role now.` : ""}`}</p>
             <div class="form-actions">
               <button class="btn ghost" type="button" data-cancel>${locked ? "Close" : isNew ? "Back" : "Cancel"}</button>
@@ -1414,7 +1416,7 @@ function viewRoles(body) {
 
           const roleKey = isNew ? slugRole(label) : key;
           if (!roleKey) throw new Error("Enter a name with letters or numbers.");
-          if (roleKey === "admin" || (isNew && roleKey in working)) throw new Error("A role with this name already exists.");
+          if (nameTaken(label, key) || roleKey === "admin" || (isNew && roleKey in working)) throw new Error("A role with this name already exists.");
 
           working[roleKey] = {
             label,
@@ -1436,7 +1438,7 @@ function viewRoles(body) {
     const out = {};
     for (const k of Object.keys(working)) {
       const r = working[k];
-      if (k === "admin") { out.admin = { label: r.label || "Property admin", pages: [...PAGE_KEYS], write: [...WRITE_AREAS], actions: actionsFromLists(PAGE_KEYS, WRITE_AREAS) }; continue; }
+      if (k === "admin") { out.admin = { label: r.label || k, pages: [...PAGE_KEYS], write: [...WRITE_AREAS], actions: actionsFromLists(PAGE_KEYS, WRITE_AREAS) }; continue; }
       out[k] = { label: r.label, pages: r.pages, write: r.write, actions: r.actions || actionsFromLists(r.pages, r.write) };
     }
     if (!out.admin) throw new Error("The administrator role is required.");
@@ -1447,7 +1449,7 @@ function viewRoles(body) {
   }
 
   const deleteRole = async (key, btn) => {
-    if (key === "admin") return;
+    if (key === "admin" || key === SUPER_ROLE) return;
     await withBusy(btn, async () => {
       const snap = await getDocs(staffQuery(where("role", "==", key)));
       if (snap.size > 0) return alertBox({ title: "Role is in use", tone: "warn", message: `${snap.size} staff member${snap.size === 1 ? " uses" : "s use"} this role. Move them to another role first.` });
@@ -1682,7 +1684,8 @@ async function openStaffAccess(uid, reload) {
 
 function renderStaffAccess(root, u, { close, reload }) {
   const uid = u.id;
-  const roleKeys = [...Object.keys(roles), ...(u.role === SUPER_ROLE ? [SUPER_ROLE] : [])];
+  // The super admin role is never offered in the staff role list: only the owner's own record shows it.
+  const roleKeys = Object.keys(roles).filter((k) => k !== SUPER_ROLE || u.role === SUPER_ROLE);
   const isSelf = uid === session.uid;
   const ACT_LABEL = { view: "View", add: "Add", edit: "Edit", delete: "Delete", print: "Print", close: "Close" };
   const AREA_ACTS = ["add", "edit", "delete"];
@@ -1822,7 +1825,7 @@ function renderStaffAccess(root, u, { close, reload }) {
 
         ${matrixCard()}
 
-        ${isAdminRole() ? `<p class="muted small center">Property admins always have every screen and action. Change their role to limit them.</p>` : ""}
+        ${isAdminRole() ? `<p class="muted small center">${esc(roleLabel("admin"))} always has every screen and action. Change their role to limit them.</p>` : ""}
 
         <div class="form-actions sa-actions">
           <button class="btn ghost" data-back>Cancel</button>
@@ -2192,7 +2195,7 @@ async function viewAudit(body) {
   ]);
   // Older entries stored the signed-in user's ID, so names are looked up from the staff list.
   const nameOf = new Map((people?.docs || []).filter((d) => session.superAdmin || d.data().superAdmin !== true).map((d) => [d.id, d.data().name || d.data().email || ""]));
-  // The super admin's ordinary actions show as "Property admin" to everyone else.
+  // The super admin's ordinary actions show under the administrator's role name to everyone else.
   const superUids = new Set((people?.docs || []).filter((d) => d.data().superAdmin === true).map((d) => d.id));
   const looksLikeId = (s) => /^[A-Za-z0-9]{20,}$/.test(String(s || ""));
   const SESSION_LABELS = { "session.login": "Signed in", "session.resume": "Session resumed", "session.logout": "Signed out", "page.open": "Opened screen" };
@@ -2212,7 +2215,7 @@ async function viewAudit(body) {
       device,
       area: action.startsWith("session.") ? "Sessions" : action.startsWith("page.") ? "Screens" : (AUDIT_AREAS[action.split(".")[0]] || "Other"),
       label: pageName ? `Opened ${pageName}` : SESSION_LABELS[action] || AUDIT_LABELS[action] || humanize(action),
-      who: !session.superAdmin && superUids.has(a.byUid) ? "Property admin" : nameOf.get(a.byUid) || nameOf.get(a.by) || (a.by && !looksLikeId(a.by) ? a.by : "Unknown user"),
+      who: !session.superAdmin && superUids.has(a.byUid) ? roleLabel("admin") : nameOf.get(a.byUid) || nameOf.get(a.by) || (a.by && !looksLikeId(a.by) ? a.by : "Unknown user"),
       details: device ? [device] : action.startsWith("session.") || action.startsWith("page.")
         ? [] : Object.entries(raw).map(([k, v]) => detailText(k, v)).filter(Boolean),
     };
@@ -2551,7 +2554,7 @@ async function viewHealth(body) {
         ? { status: "ok", detail: `${Object.keys(snap.data()).length} roles saved` }
         : { status: "fail", detail: "The admin role has lost Administration" };
     });
-    await check("Property admin accounts", async () => {
+    await check(`${roleLabel("admin")} accounts`, async () => {
       const snap = await getDocs(staffQuery(where("role", "==", "admin"), where("active", "==", true)));
       const count = hideSuperFrom(snap.docs, (d) => d.data()).length;
       if (count === 0) return { status: "fail", detail: "No active administrator" };

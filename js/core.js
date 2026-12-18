@@ -94,11 +94,7 @@ export const WRITE_AREAS = ["pos", "inventory", "purchasing", "partners", "accou
 // Administration is split into one screen per area, so each can be ticked in the matrix.
 export const ADMIN_PAGES = ["admin-staff", "admin-settings", "admin-lists", "admin-discounts", "admin-roles", "admin-branding", "admin-email", "admin-reports", "admin-backup", "admin-integrations", "admin-audit", "admin-reset"];
 export const DEFAULT_ROLES = {
-  admin:       { label: "Property admin", pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "purchasing", "partners", "accounting", "reports", "whatsapp", "phonebook", "reorder", "expiryactions", "aging", "vat", "alerts", "staffsessions", "deliveries", "approvals", "livetoday", "branches", "refill", "cyclecount", "admin", ...ADMIN_PAGES], write: [...WRITE_AREAS] },
-  pharmacist:  { label: "Pharmacist",    pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "reorder", "expiryactions", "purchasing", "partners", "reports", "whatsapp", "deliveries", "livetoday", "refill", "cyclecount", "phonebook"], write: ["pos", "inventory", "purchasing", "partners"] },
-  cashier:     { label: "Cashier",       pages: ["dashboard", "pos", "bills", "shift", "returns", "partners", "phonebook"], write: ["pos", "partners"] },
-  storekeeper: { label: "Storekeeper",   pages: ["inventory", "cyclecount", "purchasing", "partners", "phonebook"], write: ["inventory", "purchasing"] },
-  accountant:  { label: "Accountant",    pages: ["dashboard", "accounting", "reports", "aging", "vat", "purchasing", "partners", "phonebook", "approvals"], write: ["accounting"] },
+  admin:       { pages: ["dashboard", "pos", "bills", "shift", "returns", "inventory", "purchasing", "partners", "accounting", "reports", "whatsapp", "phonebook", "reorder", "expiryactions", "aging", "vat", "alerts", "staffsessions", "deliveries", "approvals", "livetoday", "branches", "refill", "cyclecount", "admin", ...ADMIN_PAGES], write: [...WRITE_AREAS] },
 };
 
 // Every screen the Administrator gets, always: the built-in list, the screens that were added later, and all of Administration.
@@ -130,7 +126,7 @@ export const licenseState = (now = Date.now()) => {
 };
 // True when this person may not open the page because the licence has expired (super admin and kept screens excepted).
 export const licenseBlocks = (page) => licenseState().expired && !session.superAdmin && !license.keepPages.includes(page);
-// Property admin may open an Administration area unless the super admin switched it off.
+// The administrator role may open an Administration area unless the super admin switched it off.
 export const adminTabAllowed = (page) => session.superAdmin || adminAccess.tabs?.[page] !== false;
 export async function loadLicense() {
   const snap = await getDoc(doc(db, "settings", "license")).catch(() => null);
@@ -144,13 +140,11 @@ export async function loadLicense() {
 // A person's own screens and areas (set by an administrator) replace the role's lists; null means the role's lists apply.
 // The super admin role name ("superadmin") is a label. Its power comes only from the superAdmin flag, set in the console.
 export const SUPER_ROLE = "superadmin";
-// The super admin's label, saved in settings/roles under superadmin. Empty until saved there.
-export let superLabel = "";
 // Full access: the admin role, or the super admin flag whatever the role name says.
 export const fullAccess = () => session.role === "admin" || session.superAdmin === true;
 // The name shown for a role: from the saved roles, else the super admin label.
 // Names come only from the database (settings/roles). Until a name is saved, the key itself is shown.
-export const roleLabel = (k) => (k === SUPER_ROLE ? superLabel || SUPER_ROLE : roles[k]?.label || k || "");
+export const roleLabel = (k) => roles[k]?.label || k || "";
 export const effectivePages = () => fullAccess() ? ADMIN_SCREENS : (session.access?.pages ?? roles[session.role]?.pages ?? []);
 export const effectiveWrite = () => fullAccess() ? [...WRITE_AREAS] : (session.access?.write ?? roles[session.role]?.write ?? []);
 
@@ -257,9 +251,9 @@ export function gateButtons(root) {
 // A module switched off for the shop: nothing is added, edited or deleted in it (its data stays readable). The super admin is not limited.
 export const moduleOff = (page) => !session.superAdmin && (adminAccess.modulesOff || []).includes(page);
 export const moduleBlocks = (page, act) => moduleOff(page) && act !== "view";
-// A button refused to property admin by the super admin. Cashiers and other roles are not affected by this list.
+// A button refused to the administrator by the super admin. Cashiers and other roles are not affected by this list.
 export const adminDenied = (page, act) => session.role === "admin" && !session.superAdmin && (adminAccess.denyActions?.[page] || []).includes(act);
-// Property admin (the admin role without the super admin flag) is restricted by the super admin's switches.
+// The administrator role (without the super admin flag) is restricted by the super admin's switches.
 export const restrictedFor = () => session.role === "admin" && !session.superAdmin;
 // A screen the super admin has switched off, or an Administration area switched off, that property admin must not see at all.
 export const hiddenFromViewer = (page) => restrictedFor() && (moduleOff(page) || (page.startsWith("admin-") && !adminTabAllowed(page)));
@@ -321,8 +315,7 @@ export async function loadSettings() {
   // Every role in the database is loaded, including roles the admin created.
   // Once roles are saved, the database is the only list: a role the admin deleted stays deleted.
   // Only what is saved in the database is listed. The admin key is always loaded, because sign-in and the rules need it.
-  superLabel = typeof saved[SUPER_ROLE]?.label === "string" ? saved[SUPER_ROLE].label : "";
-  const keys = new Set(["admin", ...Object.keys(saved).filter((k) => k !== SUPER_ROLE)]);
+  const keys = new Set(["admin", ...Object.keys(saved)]);
   for (const key of Object.keys(roles)) if (!keys.has(key)) delete roles[key];
   for (const key of keys) {
     // Mirror the database exactly; the rules deny anything not listed there.
