@@ -759,6 +759,18 @@ export function buildJournal({ date = todayISO(), memo, ref = "", lines }) {
   return { date, memo, ref, lines: norm, debit, credit, by: session.name, byUid: session.uid, createdAt: serverTimestamp() };
 }
 
+// Actions only the super admin takes. They go to superAdminLog (not the shared audit trail), and the shared Activity page hides them.
+export const SUPER_ACTIONS = ["license.update", "client.startDate", "adminAccess.update"];
+export const isSuperAction = (a) => SUPER_ACTIONS.includes(a?.action);
+/** Log of the super admin's own changes. Only the super admin can read it. */
+export async function superLog(action, details = {}) {
+  try {
+    await addDoc(collection(db, "superAdminLog"), { action, details, sid: sessionId(), by: session.name, byUid: session.uid, at: serverTimestamp() });
+  } catch (err) {
+    console.warn("Super admin log write failed", err);
+  }
+}
+
 export async function audit(action, details = {}) {
   try {
     await addDoc(collection(db, "audit"), { action, details, sid: sessionId(), by: session.name, byUid: session.uid, at: serverTimestamp() });

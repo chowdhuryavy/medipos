@@ -3,7 +3,7 @@
 //   Sessions: entries grouped by sign-in session, with the most common actions in each.
 // Staff sessions (its own menu item) opens this page on the Sessions view.
 import { db, collection, getDocs, query, where, orderBy, limit } from "../firebase.js";
-import { esc, icon, emptyNote, can, settings } from "../core.js";
+import { esc, icon, emptyNote, can, settings, isSuperAction } from "../core.js";
 import { shopZone } from "../timezones.js";
 import { daysAgoISO } from "../sales-rate.js";
 
@@ -35,7 +35,8 @@ const fmt = (t) => (t ? new Date(t).toLocaleString("en-GB", { timeZone: shopZone
 
 async function showLog(body) {
   const snap = await getDocs(query(collection(db, "audit"), orderBy("at", "desc"), limit(300)));
-  const all = snap.docs.map((d) => d.data());
+  // Super admin changes are kept in their own log, so they are hidden here.
+  const all = snap.docs.map((d) => d.data()).filter((a) => !isSuperAction(a));
   body.innerHTML = `
     <p class="muted small">The newest 300 entries. Search by name, action or detail.</p>
     <label>Search<input id="act-q" type="search" placeholder="Name, action or detail" /></label>

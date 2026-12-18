@@ -696,6 +696,13 @@ service cloud.firestore {
       allow delete: if can('admin-reset', 'delete');
     }
 
+    // The super admin's own log. Only the super admin reads it; entries are added, never changed or removed.
+    match /superAdminLog/{id} {
+      allow read: if superAdminOn();
+      allow create: if superAdminOn() && request.resource.data.byUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
     // Everything else is closed.
     // Open bills: kept by the till until they are closed (charged) or voided.
     match /openBills/{id} {

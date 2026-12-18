@@ -1,6 +1,6 @@
 // Super admin (the app owner only). Controls what the shop's property admin may open, change and press,
 // which modules are switched on, which settings are locked, and the licence.
-import { esc, icon, toast, session, settings, license, licenseState, adminAccess, onSubmit, audit, dmy, confirmBox, BUTTONS, AREA_OF_PAGE, EXTRA_ACTS } from "../core.js";
+import { esc, icon, toast, session, settings, license, licenseState, adminAccess, onSubmit, superLog, dmy, confirmBox, BUTTONS, AREA_OF_PAGE, EXTRA_ACTS } from "../core.js";
 import { db, doc, setDoc, getDocs, collection, query, orderBy, limit, serverTimestamp } from "../firebase.js";
 import { isDay } from "../business-date.js";
 
@@ -61,7 +61,6 @@ const SCREEN_NAME = {
   "admin-integrations": "Administration · Integrations", "admin-audit": "Administration · Audit", "admin-reset": "Administration · Reset",
 };
 const ACT_NAME = { add: "Add new", edit: "Edit", delete: "Delete", close: "Close" };
-const SAVED_ACTIONS = ["superadmin.update", "license.update", "adminAccess.update"];
 
 /** Every screen with buttons or data actions, and the actions property admin can be refused (view stays with the screen). */
 function catalogue() {
@@ -225,13 +224,13 @@ export async function render(el) {
 
   async function paintActivity() {
     body.innerHTML = `<section class="sa-panel"><p class="sa-label">Loading recent changes…</p></section>`;
-    const snap = await getDocs(query(collection(db, "audit"), orderBy("at", "desc"), limit(80))).catch(() => null);
+    const snap = await getDocs(query(collection(db, "superAdminLog"), orderBy("at", "desc"), limit(100))).catch(() => null);
     if (view !== "activity") return;
-    const rows = (snap?.docs || []).map((d) => d.data()).filter((x) => SAVED_ACTIONS.includes(x.action)).slice(0, 15);
+    const rows = (snap?.docs || []).map((d) => d.data()).slice(0, 100);
     body.innerHTML = `<section class="sa-panel">
-      <p class="sa-label">Recent changes made from this page</p>
+      <p class="sa-label">Everything the super admin has changed. Only you can see this log; property admin and other staff never see it.</p>
       ${rows.length ? rows.map((x) => `
-        <div class="sa-row"><div><strong>${esc(x.action)}</strong><small>${esc(x.by || "")} · ${esc(x.at?.toDate ? x.at.toDate().toLocaleString() : "")}</small></div></div>`).join("")
+        <div class="sa-row"><div><strong>${esc(x.action)}</strong><small>${esc(x.by || "")} · ${esc(x.at?.toDate ? x.at.toDate().toLocaleString() : "")}${x.details && Object.keys(x.details).length ? ` · ${esc(JSON.stringify(x.details).slice(0, 160))}` : ""}</small></div></div>`).join("")
         : `<p class="muted small">No changes recorded yet.</p>`}</section>`;
   }
 
@@ -251,7 +250,7 @@ export async function render(el) {
         if (until) Object.assign(payload, { expiresAtMs, expiresOn: until });
         await setDoc(doc(db, "settings", "license"), payload);
         Object.assign(license, { expiresAtMs, expiresOn: until, keepPages });
-        await audit("license.update", { expiresOn: until || "none", keepPages });
+        await superLog("license.update", { expiresOn: until || "none", keepPages });
         toast("Licence saved.");
         paintBody();
       });
@@ -263,7 +262,7 @@ export async function render(el) {
         if (!ok) return;
         await setDoc(doc(db, "settings", "general"), { operationStart: start, updatedAt: serverTimestamp(), updatedBy: session.name }, { merge: true });
         settings.operationStart = start;
-        await audit("client.startDate", { operationStart: start || "none" });
+        await superLog("client.startDate", { operationStart: start || "none" });
         toast("Start date saved.");
         paintBody();
       });
@@ -330,7 +329,7 @@ export async function render(el) {
     try {
       await setDoc(doc(db, "settings", "adminAccess"), payload);
       Object.assign(adminAccess, structuredClone({ tabs: payload.tabs, denyActions, lockedSettings: payload.lockedSettings, modulesOff: payload.modulesOff }));
-      await audit("adminAccess.update", { modulesOff: payload.modulesOff, lockedSettings: payload.lockedSettings, refused: Object.fromEntries(Object.entries(denyActions).map(([k, v]) => [k, v.length])), areasOff: AREAS.filter(([k]) => payload.tabs[k] === false).map(([k]) => k) });
+      await superLog("adminAccess.update", { modulesOff: payload.modulesOff, lockedSettings: payload.lockedSettings, refused: Object.fromEntries(Object.entries(denyActions).map(([k, v]) => [k, v.length])), areasOff: AREAS.filter(([k]) => payload.tabs[k] === false).map(([k]) => k) });
       saved = snapshotOf(adminAccess);
       draft = structuredClone(saved);
       toast("Saved. Changes apply on each device at its next start.");
