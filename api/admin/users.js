@@ -7,8 +7,10 @@ import { generateTempPassword } from "../../server/secrets.js";
 
 // One admin endpoint for staff logins: create, delete and reset password. Kept in one file to stay within the hosting plan's function limit.
 export default handle(async (req) => {
-  const admin = await requireAdmin(req, "admin-staff");
+  // Each action needs its own button on Staff (Add staff, Delete, Reset password) and is refused when the super admin refuses it.
   const action = req.body?.action;
+  const act = action === "create" ? "add" : action === "delete" ? "delete" : "edit";
+  const admin = await requireAdmin(req, "admin-staff", act);
   if (action === "create") return createUser(admin, req.body);
   if (action === "delete") return deleteUser(admin, req.body);
   if (action === "reset") return resetPassword(admin, req.body);
