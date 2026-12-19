@@ -3518,3 +3518,10 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 .adm-tickhelp { margin: 0 0 8px; }
 .adm-field-ticks { display: grid; gap: 6px; margin-bottom: 12px; padding: 10px; border: 1px dashed var(--border); border-radius: 12px; }
 .adm-field-tick { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: .9rem; }
+
+/* Activity rows wrap long details on a phone instead of running off the screen. */
+.sa-row > div { min-width: 0; flex: 1 1 auto; }
+.sa-row small { overflow-wrap: anywhere; word-break: break-word; }
+
+/* One knob per switch: the newer switch (input + track) draws its own knob, so the older knob on the label is turned off for it. */
+.sa-switch:has(> input)::after { content: none; }

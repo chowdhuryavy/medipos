@@ -158,12 +158,29 @@ export async function render(el) {
     try {
       await views[tab](body);
     } catch (err) {
-      // Shown on screen so a missing deployment or rule is visible, not a blank page.
       console.error(err);
+      // The database refused this screen for this sign-in: hide it (and its group if nothing else is left) instead of showing an error.
+      if (!session.superAdmin && /permission|insufficient/i.test(err?.message || "")) {
+        hideRefused(tab);
+        return;
+      }
+      // Any other failure is shown on screen so a missing deployment or rule is visible, not a blank page.
       body.innerHTML = `<section class="card"><h3>This screen could not load</h3>
-        <p class="muted">${esc(err.message || "Unknown error")}</p>
-        <p class="muted small">The database refused this screen for your sign-in. Ask the super admin to check this screen's switch and actions in the Control centre.</p></section>`;
+        <p class="muted">${esc(err?.message || "Unknown error")}</p></section>`;
     }
+  };
+  // Remove a screen the database refused, then open the next one that is allowed.
+  const hideRefused = (tab) => {
+    const g = SHOWN_GROUPS.find((x) => x.shown.includes(tab));
+    if (!g) return;
+    g.shown = g.shown.filter((k) => k !== tab);
+    if (g.shown.length) return openGroup(g.key);
+    SHOWN_GROUPS.splice(SHOWN_GROUPS.indexOf(g), 1);
+    el.querySelector(`#adm-groups [data-group="${g.key}"]`)?.remove();
+    if (SHOWN_GROUPS.length) return openGroup(SHOWN_GROUPS[0].key);
+    sub.innerHTML = "";
+    tickBox.innerHTML = "";
+    body.innerHTML = `<section class="card"><p class="muted">Nothing on this page is open to your sign-in.</p></section>`;
   };
   const openGroup = (key) => {
     if (key === "control") {

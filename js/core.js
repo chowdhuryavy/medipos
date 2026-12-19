@@ -289,6 +289,19 @@ export function withTimeout(promise, ms = 15000) {
 }
 
 /** Loads shop settings and role permissions from Firestore, merged over the defaults. */
+// Re-read the Administration switches (settings/adminAccess). Returns true when they changed, so the menu can be redrawn.
+// Used for every signed-in person except the super admin, so a switch the super admin changes applies without signing out.
+export async function refreshAdminAccess() {
+  if (session.superAdmin) return false;
+  const a = await getDoc(doc(db, "settings", "adminAccess")).catch(() => null);
+  if (!a) return false;
+  const ad = a.exists() ? a.data() : {};
+  const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? { ...v } : {});
+  const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
+  const before = JSON.stringify(adminAccess);
+  Object.assign(adminAccess, { tabs: obj(ad.tabs), denyActions: obj(ad.denyActions), lockedSettings: list(ad.lockedSettings), modulesOff: list(ad.modulesOff) });
+  return JSON.stringify(adminAccess) !== before;
+}
 export async function loadSettings() {
   // The three settings documents are read together, so start-up waits for one round trip, not three.
   const [g, w, r, a, nv] = await Promise.all([

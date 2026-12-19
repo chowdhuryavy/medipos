@@ -12,7 +12,7 @@ import { startUpdateWatch, reloadFresh } from "./updates.js";
 import { firebaseConfig, APP_NAME, APP_VERSION } from "./config.js";
 import { designCredit } from "./credit.js";
 import { startIdleLogout, stopIdleLogout } from "./idle.js";
-import { session, roles, settings, whatsapp, icon, esc, can, fullAccess, SUPER_ROLE, roleLabel, loadSettings, openModal, toast, confirmBox, alertBox, withTimeout, gateButtons, todayISO, dmy, loadLicense, licenseBlocks, moduleOff, loadDayRecords, navLayout } from "./core.js";
+import { session, roles, settings, whatsapp, icon, esc, can, fullAccess, SUPER_ROLE, roleLabel, loadSettings, refreshAdminAccess, openModal, toast, confirmBox, alertBox, withTimeout, gateButtons, todayISO, dmy, loadLicense, licenseBlocks, moduleOff, loadDayRecords, navLayout } from "./core.js";
 import { startNotifications, toggleNotifications, runStockChecks } from "./notifications.js";
 import "./scanner.js";
 import { PAGES, PAGE_TITLE, PAGE_ICON, PAGE_COLOR, MOBILE_MAX_TABS, DEFAULT_NAV_GROUPS } from "./nav-layout.js";
@@ -728,6 +728,11 @@ const QUICK_ACTIONS = {
 };
 
 async function route(opts = {}) {
+  // Switches the super admin changed since sign-in apply on the next page open; the menu is redrawn when they changed.
+  if (!session.superAdmin && !opts.switchesChecked && await refreshAdminAccess()) {
+    buildShell();
+    return route({ ...opts, switchesChecked: true });
+  }
   const allowed = screenPages();
   const [hashKey, hashQuery = ""] = location.hash.replace(/^#\/?/, "").split("?");
   const key = hashKey || allowed[0];
