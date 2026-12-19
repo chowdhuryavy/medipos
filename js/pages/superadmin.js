@@ -107,7 +107,7 @@ export async function render(el, opts = {}) {
         <div class="sa-hero-meta"><span>Signed in as</span><strong>${esc(session.name || "Super admin")}</strong></div>
       </section>`}
       <nav class="sa-nav" role="tablist">
-        ${[["overview", "Overview", "dashboard"], ["screens", "Screens & functions", "check"], ["locks", "Locked settings", "lock"], ["licence", "Licence & client", "shield"], ["activity", "Activity", "history"]]
+        ${[["overview", "Overview", "dashboard"], ["screens", "Screens & functions", "check"], ["menu", "Menu arrangement", "menu"], ["locks", "Locked settings", "lock"], ["licence", "Licence & client", "shield"], ["activity", "Activity", "history"]]
           .map(([k, l, i]) => `<button type="button" class="sa-navbtn" role="tab" data-go="${k}">${icon(i)}<span>${l}</span></button>`).join("")}
       </nav>
       <div id="sa-body"></div>
@@ -129,7 +129,7 @@ export async function render(el, opts = {}) {
     el.querySelectorAll(".sa-navbtn[data-go]").forEach((b) => b.classList.toggle("active", b.dataset.go === view));
     bar.hidden = !isDirty();
     if (view === "activity") return paintActivity();
-    body.innerHTML = { overview: overviewHtml, screens: screensHtml, locks: locksHtml, licence: licenceHtml }[view]();
+    body.innerHTML = { overview: overviewHtml, screens: screensHtml, menu: navigationHtml, locks: locksHtml, licence: licenceHtml }[view]();
     body.querySelectorAll("details[data-key]").forEach((d) => { if (open.has(d.dataset.key)) d.open = true; });
     const s = body.querySelector("#sa-search");
     if (s) s.value = searchText;

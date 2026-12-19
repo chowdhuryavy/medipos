@@ -3,7 +3,7 @@
 // (1 to 5, in order) and who gives each one, and who is exempt. Saved to settings/approvals; the database rules and the
 // server read the same document.
 import { db, collection, doc, getDoc, getDocs, setDoc, serverTimestamp } from "./firebase.js";
-import { esc, onSubmit, toast, audit, session, settings, hideSuperFrom, staffQuery } from "./core.js";
+import { esc, onSubmit, toast, audit, session, settings, hideSuperFrom, staffQuery, SUPER_ROLE, roles } from "./core.js";
 import { KINDS, MAX_APPROVALS, normalisePolicy } from "./approval-core.js";
 
 const INFO = {
@@ -17,10 +17,9 @@ const TOGGLE = ["void", "return", "reopen"];
 
 const unique = (xs) => [...new Set(xs)];
 
+// The same roles the Roles page shows (the app loads them at sign-in). The super admin role is not a role people are given.
 async function loadRoles() {
-  const snap = await getDoc(doc(db, "settings", "roles")).catch(() => null);
-  const data = snap?.exists() ? snap.data() : {};
-  return Object.entries(data).map(([key, r]) => ({ key, label: r?.label || key }));
+  return Object.entries(roles).filter(([key]) => key !== SUPER_ROLE).map(([key, r]) => ({ key, label: r?.label || key }));
 }
 
 async function loadPeople() {
@@ -109,9 +108,10 @@ export async function viewApprovalPolicy(body) {
   const snap = await getDoc(doc(db, "settings", "approvals")).catch(() => null);
   const p = normalisePolicy(snap?.exists() ? snap.data() : {}, 100);
   const roles = await loadRoles();
+  const roleName = (k) => roles.find((r) => r.key === k)?.label || k;
   const people = (await loadPeople()).map((u) => ({
     value: u.uid,
-    label: `${u.name}${u.role ? ` · ${u.role}` : ""}${u.active ? "" : " (inactive)"}`,
+    label: `${u.name}${u.role ? ` · ${roleName(u.role)}` : ""}${u.active ? "" : " (inactive)"}`,
   }));
   const roleItems = roles.map((r) => ({ value: r.key, label: r.label }));
 
