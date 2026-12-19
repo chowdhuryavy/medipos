@@ -3525,3 +3525,13 @@ html[data-theme="light"] .login-card .link-btn { color: #0f766e; }
 
 /* One knob per switch: the newer switch (input + track) draws its own knob, so the older knob on the label is turned off for it. */
 .sa-switch:has(> input)::after { content: none; }
+
+/* Dashboard panels rise into place. Transform only, so a panel is never left transparent if the animation does not run. */
+@keyframes dashRise { from { transform: translateY(12px); } to { transform: none; } }
+.dash-page > section { animation: dashRise .5s var(--ease) backwards; }
+.dash-page > section:nth-child(2) { animation-delay: 60ms; }
+.dash-page > section:nth-child(3) { animation-delay: 120ms; }
+.dash-page > section:nth-child(4) { animation-delay: 180ms; }
+.dash-page > section:nth-child(5) { animation-delay: 240ms; }
+.dash-page > section:nth-child(n+6) { animation-delay: 300ms; }
+@media (prefers-reduced-motion: reduce) { .dash-page > section { animation: none; } }

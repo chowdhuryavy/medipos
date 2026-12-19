@@ -122,6 +122,7 @@ export async function render(el) {
   const firstName = (session.name || "there").split(" ")[0];
   const quick = QUICK.filter(([page]) => can(page));
 
+  el.classList.add("dash-page");
   el.innerHTML = `
     <section class="card hero">
       <div>
